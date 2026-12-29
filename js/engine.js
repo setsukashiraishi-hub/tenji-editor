@@ -1217,25 +1217,27 @@
           for (let k = 0; k < run.length;) {
             const up = isUpperL(run[k]);
             let e = k; while (e < run.length && isUpperL(run[e]) === up) e++;
+            // 小文字が続く大文字の続き（VTuber）は、一般の書き方では1字ずつ ⠠（点字の手本 68：3）。UEB では ⠠⠠ … ⠠⠄
+            const sgl = !ueb && e - k >= 2 && e < run.length;
             if (up && !inPassage) {
-              if (e - k >= 2) { out += '⠠⠠'; }
+              if (e - k >= 2 && !sgl) { out += '⠠⠠'; }
             }
             for (let m = k; m < e; m++) {
               const L = run[m];
               const low = L.toLowerCase();
-              if (up && !inPassage && e - k < 2) out += '⠠';
+              if (up && !inPassage && (e - k < 2 || sgl)) out += '⠠';
               const d = low.normalize('NFD');
               const base = d[0];
               if (num && m === 0 && /[a-j]/.test(base) && !up && d.length === 1) out += '⠰';
               num = false;
               if (!ueb && /[œæßø]/.test(low)) { out += ({ 'œ': '⠕⠑', 'æ': '⠁⠑', 'ß': '⠎⠎', 'ø': '⠈⠕' })[low]; continue; }
               if (!ueb && d.length > 1) { out += '⠈' + (EN_LETTER[base] || ''); continue; }
-              if (EN_SPECIAL[low]) { out += (up && !inPassage && e - k < 2 && /^.⠘⠖/.test(EN_SPECIAL[low])) ? EN_SPECIAL[low].replace('⠘⠖', '⠠⠘⠖') : EN_SPECIAL[low]; continue; }
+              if (EN_SPECIAL[low]) { out += (up && !inPassage && (e - k < 2 || sgl) && /^.⠘⠖/.test(EN_SPECIAL[low])) ? EN_SPECIAL[low].replace('⠘⠖', '⠠⠘⠖') : EN_SPECIAL[low]; continue; }
               for (const mk of d.slice(1)) out += EN_MOD[mk] || '';
               out += EN_LETTER[base] || '';
             }
-            // 2文字以上の大文字のすぐ後に小文字が続くときは大文字終止符
-            if (up && !inPassage && e - k >= 2 && e < run.length) out += '⠠⠄';
+            // 2文字以上の大文字のすぐ後に小文字が続くときは大文字終止符（UEB）
+            if (up && !inPassage && e - k >= 2 && e < run.length && !sgl) out += '⠠⠄';
             k = e;
           }
           num = false;
@@ -1339,6 +1341,8 @@
   const isChem = body => {
     const els = body.match(/[A-Z][a-z]?/g) || [];
     if (!els.length || !els.every(e => ELEMENTS.has(e))) return false;
+    if (els.some((e, k) => k && e === els[k - 1]) && !/[₀-₉⁺⁻]/.test(body)) return false; // 同じ元素が続く F6F（飛行機の型番）は化学式にしない
+    if (/^[A-GI-MO-Z]2[A-Z]$/.test(body)) return false; // V2H・B2C（〜 to 〜 の略）は化学式にしない（H2O・H2S・N2O は化学式）
     return /[₀-₉⁺⁻]/.test(body) || (els.length >= 2 && /[A-Za-z)][0-9]/.test(body)); // H₂O・CO2・H2SO4・Na⁺（A4・B5 は化学式にしない）
   };
   function chemBraille(raw) {
@@ -1634,6 +1638,7 @@
       if (isSpace(c)) { out += SIGN.BLANK; inNum = false; inLatin = false; continue; }
       // 年号の略（'80年代）：数符のあとにアポストロフィ（⠼⠄⠓⠚。日本点字委員会『日本の点字』）
       if ((c === "'" || c === '’') && next && isDigit(next) && !inNum && !inLatin) { out += SIGN.NUM + '⠄'; inNum = true; continue; }
+      if (c === '.' && next && isDigit(next) && !inNum && !inLatin && !isDigit(s[i - 1] || '')) { out += SIGN.NUM + '⠂'; inNum = true; continue; } // .5（⠼⠂⠑）
       if (isDigit(c)) {
         if (!inNum) out += SIGN.NUM;
         inNum = true;
@@ -1646,7 +1651,8 @@
       }
       if (c === '・' && inNum && next && isDigit(next)) { inNum = false; continue; } // 2・3 → 数2数3
       if (isLatin(c)) {
-        if (!inLatin && s[i - 1] !== '\u02bc') {
+        // 英字の語の中でも、数字のあとの英字は外字符から（G221AKS ⠰⠠⠛⠼⠃⠃⠁⠰⠠⠠⠁⠅⠎、F6F、WKT41S。日点図の用具カタログ・千葉県文書館）
+        if ((!inLatin || inNum) && s[i - 1] !== '\u02bc') {
           let j = i;
           while (j < s.length && isLatin(s[j])) j++;
           const run = s.slice(i, j).join('');
@@ -2196,6 +2202,7 @@
             if (j + 1 >= s.length || s[j + 1] === '⠀' || s[j + 1] === '⠲' || (s[j + 1] === '⠰' && blank(j + 2))) break; // あとが区切り・句読点なら閉じカギ
             if (s[j + 1] === '⠆' || s[j + 1] === '⠤') break; // ⠤⠆ は二重カギの閉じ（『M37』）、⠤⠤ は波線（A～E）
             if (s[j + 1] === '⠼' && word) { word += '-'; j++; continue; } // II-1・LV-1・A-014：英字のあとの ⠤⠼ はハイフン
+            if (s[j + 1] === '⠰' && word && (REV_LETTER[s[j + 2]] || (s[j + 2] === '⠠' && (REV_LETTER[s[j + 3]] || s[j + 3] === '⠠')))) { word += '-'; capAll = false; j += 2; continue; } // CS-G221・IHK-WKT
             // 「BASIC」や・「L/C」と：カギの中が英字だけで、あとが助詞1つなら閉じカギ（行の残りのカギが対になるときだけ）
             if (kagi && word && s[i - 1] === '⠤') {
               let k = 0; for (let m = j + 1; m < s.length; m++) if (s[m] === '⠤' && s[m - 1] !== '⠤' && s[m + 1] !== '⠤') k++;
@@ -2204,13 +2211,14 @@
             j++; break; // つなぎ符：ここから仮名
           }
           if (d === '⠌' && word && (REV_LETTER[s[j + 1]] || s[j + 1] === '⠠')) { word += '/'; capAll = false; j++; continue; } // mg/dl・L/C・DOS/V
+          if (d === '⠌' && word && /[A-Za-z]$/.test(word) && s[j + 1] === '⠶') { word += '/'; j++; break; } // m/（秒）：英字のすぐあとの ⠌ は仮名ではない
           if (d === '⠼') { // 英字の中の数字
             j++;
             while (REV_DIGIT[s[j]] !== undefined) { word += REV_DIGIT[s[j]]; j++; }
             if (s[j] === '⠤' && s[j + 1] === '⠼') { word += '-'; j++; continue; } // fig-02-06
             if (s[j] === '⠤' && s[j + 1] === '⠰' && REV_LETTER[s[j + 2]]) { word += '-'; j += 2; continue; } // 01-p044
             if (s[j] === '⠤') { if (s[j + 1] === '⠆' || s[j + 1] === '⠤' || blank(j + 1) || s[j + 1] === '⠲') break; j++; break; } // ⠤⠆ は 』
-            if (s[j] === '⠰') { j++; continue; } // 数字のあとも英字（a〜j）
+            if (s[j] === '⠰' && (REV_LETTER[s[j + 1]] || s[j + 1] === '⠠')) { j++; continue; } // 数字のあとも英字（a〜j）。⠰⠀ は読点
             break; // 数字のあとは仮名（H17ネン）
           }
           if (d === '⠲') { word += '.'; j++; continue; }
@@ -2792,7 +2800,9 @@
         if (n === 14 || n === 24) return { kana: n + 'カ' + kan, eatNext: true, day: true };
       }
       // 「第百号」「百分の一」の 百 は数字（ダイ100ゴー、100ブンノ 1。公式の点字）
-      numberToKana.numCtx = /^[百千]$/.test(surf) && ((prev && prev.surface_form === '第') || (next && /^(号|分|分の|条|項)$/.test(next.surface_form)));
+      // 「百人」「百円」：ひとつだけの 百 も助数詞の前では数字（点字の手本：100ニン 324・ヒャクニン 8、100エン 359・ヒャクエン 1）。千円 はセンエン（名古屋 270：101）
+      numberToKana.numCtx = /^[百千]$/.test(surf) && ((prev && prev.surface_form === '第') || (next && /^(号|分|分の|条|項)$/.test(next.surface_form)) ||
+        (surf === '百' && next && next.pos === '名詞' && next.pos_detail_1 === '接尾' && /^(人|円|年|件|回|日|個|本|枚|歳|才|冊|匹|頭|台|点|名|社|校|種|戸|軒|度|周年|倍|通り)$/.test(next.surface_form)));
       const k = numberToKana(surf);
       numberToKana.numCtx = false;
       if (k !== null) return { kana: k };
@@ -2874,6 +2884,8 @@
     if (prev.fuse) return true; // 伏せ字のあとの助詞なども区切る（○○ ガ）
     if (t.fuse && !OPEN_BRACKETS.has(ps) && !PUNCTS.has(ps) && !ATTACH.has(ps) && prev.pos !== '接頭詞' && !prev.isNumber) return true;
     if (t.wd && !prev.wd && /^(名詞|接頭詞)$/.test(prev.pos) && !prev.isNumber && !OPEN_BRACKETS.has(ps) && !PUNCTS.has(ps) && !ATTACH.has(ps)) return true;
+    // 法令の「附則（平成二十五年…）」「附則（抄）」：附則 のあとのカッコは1マスあける（厚生労働省の点字：フソク （ 183：0）
+    if (ps === '附則' && /^[（(]$/.test(surf)) return true;
     // 「子供みたいに」「行くみたいだ」：みたい は前に続ける（モビール 名詞のあと 3,297：112・動詞のあと 748：8）
     if (surf === 'みたい' && p === '名詞' && d1 === '非自立' && !OPEN_BRACKETS.has(ps) && !PUNCTS.has(ps) && !/^[\s　]+$/.test(ps)) return false;
     if (prev.pos === '連体詞' && p === '名詞' && !/^(よう|ほか|他)$/.test(surf)) return true;
@@ -3054,11 +3066,14 @@
     'そういった': 'ソー イッタ', 'こういった': 'コー イッタ', 'ああいった': 'アー イッタ', 'どういった': 'ドー イッタ', 'それにしても': 'ソレニ シテモ', 'いずれにしても': 'イズレニ シテモ',
     'お変わりありません': 'オカワリ アリマセン', '言うまでもなく': 'イウマデモ ナク', '異穴': 'イケツ', '経穴': 'ケイケツ', '各氏': 'カク シ', 'あはき': 'アハキ', 'あはき師': 'アハキシ',
     '両先生': 'リョーセンセイ', '両氏': 'リョーシ', '六つ星': 'ムツボシ', '全視情協': 'ゼンシジョーキョー', '非営利': 'ヒ エイリ', '日本シリーズ': 'ニッポン シリーズ',
-    '日本放送出版協会': 'ニッポン ホーソー シュッパン キョーカイ', '日本点訳奉仕団': 'ニッポン テンヤク ホーシダン', '直居': 'ナオイ', '訓盲院': 'クンモーイン', 'てびき': 'テビキ', '前置': 'ゼンチ', '一文': '1ブン', 'N響': 'Nキョー', '日本国': 'ニホンコク', '百人一首': 'ヒャクニン イッシュ', 'まちづくり': 'マチヅクリ', '街づくり': 'マチヅクリ', '根付い': 'ネヅイ', '根付く': 'ネヅク', '根付き': 'ネヅキ', '根付か': 'ネヅカ', '大通': 'オオドオリ', '視標': 'シヒョー', '補助犬': 'ホジョケン', '牛丼': 'ギュードン', '豚丼': 'ブタドン', '親子丼': 'オヤコドン', '中華丼': 'チューカドン', '旧字体': 'キュージタイ', '新字体': 'シンジタイ', '東金': 'トーガネ', '東金市': 'トーガネシ', '一番星': 'イチバンボシ', '数多く': 'カズ オオク', '数多い': 'カズ オオイ', '大活字本': 'ダイカツジボン', 'みなサーチ': 'ミナサーチ', '切れ続き': 'キレツヅキ',
+    '日本放送出版協会': 'ニッポン ホーソー シュッパン キョーカイ', '日本点訳奉仕団': 'ニッポン テンヤク ホーシダン', '直居': 'ナオイ', '訓盲院': 'クンモーイン', 'てびき': 'テビキ', '前置': 'ゼンチ', '一文': '1ブン', 'N響': 'Nキョー', '日本国': 'ニホンコク', '百人一首': '100ニン 1シュ', 'まちづくり': 'マチヅクリ', '街づくり': 'マチヅクリ', '根付い': 'ネヅイ', '根付く': 'ネヅク', '根付き': 'ネヅキ', '根付か': 'ネヅカ', '大通': 'オオドオリ', '視標': 'シヒョー', '補助犬': 'ホジョケン', '牛丼': 'ギュードン', '豚丼': 'ブタドン', '親子丼': 'オヤコドン', '中華丼': 'チューカドン', '旧字体': 'キュージタイ', '新字体': 'シンジタイ', '東金': 'トーガネ', '東金市': 'トーガネシ', '一番星': 'イチバンボシ', '数多く': 'カズ オオク', '数多い': 'カズ オオイ', '大活字本': 'ダイカツジボン', 'みなサーチ': 'ミナサーチ', '切れ続き': 'キレツヅキ',
     // 日視連点字図書館ニュース（点字版とテキスト版）で確かめた読みと区切り
     '今号': 'コンゴー', '日視連': 'ニチシレン', '日視連点図': 'ニチシレン テント', '東京都知事': 'トーキョート チジ', '勝海舟': 'カツ カイシュー',
     '川辺': 'カワベ', '広聴': 'コーチョー', '斜塔': 'シャトー', '高脂血症': 'コーシケツショー', '釣り好き': 'ツリズキ', '釣好き': 'ツリズキ',
     '磯場': 'イソバ', '薬膳': 'ヤクゼン', '胸焼け': 'ムネヤケ', '胸やけ': 'ムネヤケ', '薬草風呂': 'ヤクソーブロ',
+    // 厚生労働省の点字（障害者の等級表・法令）で確かめた読みと区切り
+    '体幹': 'タイカン', '心疾患': 'シン シッカン', '前各号': 'ゼン カクゴー', '前各項': 'ゼン カッコー', '各省各庁': 'カクショー カクチョー',
+    '一上肢': '1ジョーシ', '一下肢': '1カシ', '両上肢': 'リョージョーシ', '両下肢': 'リョーカシ', '非進行性': 'ヒ シンコーセイ',
     // 小説の点字（名古屋点訳ネットワーク・モビールの点字図書）で確かめた読みと区切り
     '躯': 'カラダ', '軀': 'カラダ', '脛': 'スネ', '伝通院': 'デンズーイン', '二言三言': 'フタコト ミコト', '一夜': '1ヤ', '一夜漬け': 'イチヤヅケ', '一夜漬': 'イチヤヅケ',
     '二度と': '2ドト', '一度': '1ド', 'いちど': '1ド', 'もういちど': 'モー 1ド', '一人前': 'イチニンマエ', '明くる日': 'アクル ヒ', 'あくる日': 'アクル ヒ', '暢びり': 'ノンビリ', '暢気': 'ノンキ',
@@ -3249,6 +3264,8 @@
     if (surf === '年' && t.pos === '名詞' && !(p1 && p1.isNumber) && n1 && (n1.isNumber || (n1.surface_form === 'に' && tokens[i + 2] && tokens[i + 2].isNumber))) return { surface: '年', kana: 'ネン', options: ['ネン', 'トシ'] };
     // 「当該数」「定める数」：スー（法令・統計の書き方）。「〜の数」「その数」はふつうカズ（日本点字委員会：ページノ カズ、テンノ カズ。小説の振り仮名もカズ 9：5）
     if (surf === '数' && p1 && (/^(当該|同|総)$/.test(p1.surface_form) || p1.pos === '動詞') && t.reading === 'カズ') return { surface: '数', kana: 'スー', options: ['スー', 'カズ'] };
+    // 法令の文では、「その数」「〜した数未満」の 数 もスー（厚生労働省の点字）
+    if (surf === '数' && t.reading === 'カズ' && legalText(tokens) && p1 && (/^(その|この|当該)$/.test(p1.surface_form) || p1.pos === '助動詞')) return { surface: '数', kana: 'スー', options: ['スー', 'カズ'] };
     if (surf === '数' && p1 && /^(の|その|この)$/.test(p1.surface_form) && t.reading === 'カズ') {
       // 法令や統計の文（当該・規定・算定・端数・乗じ・未満 などがある文）はスー（厚生労働省の点字：労働者の数 スー 87：0）
       if (legalText(tokens)) return { surface: '数', kana: 'スー', options: ['スー', 'カズ'] };
