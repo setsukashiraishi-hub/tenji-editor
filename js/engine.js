@@ -572,9 +572,17 @@
     const r = (v ? VOICED : UNVOICED)[kata] || kata;
     return /[ぁ-ゖ]/.test(c) ? r.replace(/[ァ-ヶ]/g, x => String.fromCharCode(x.charCodeAt(0) - 0x60)) : r;
   };
+  // 旧字体・字の形がちがう字（剝・嚙・醬・學・國 など）は、辞書が読める今の字の形にする（剝がす → 剥がす、學校 → 学校）。
+  // 表（symbols-data.js）の置き換えより先に通す（濵 → 浜、繡 → 繍）
+  const JP_VAR = new Map();
+  { const p = '剝剥嚙噛摑掴繫繋搔掻醬醤鹼鹸蠟蝋屛屏繡繍簞箪禱祷潑溌瀆涜焰焔驒騨俠侠俱倶啞唖頰頬軀躯撹攪頸頚萊莱醱醗曽曾濵浜廣広學学實実經経濟済亞亜惡悪圍囲爲為壹壱隱隠營営榮栄衞衛驛駅圓円鹽塩緣縁艷艶歐欧毆殴奧奥櫻桜溫温價価假仮畫画會会壞壊懷懐擴拡殼殻覺覚樂楽卷巻陷陥寬寛關関歡歓觀観氣気歸帰僞偽戲戯犧犠舊旧據拠擧挙峽峡狹狭曉暁區区驅駆勳勲徑径惠恵溪渓莖茎螢蛍輕軽鷄鶏藝芸缺欠儉倹劍剣圈圏檢検權権獻献硏研縣県險険顯顕驗験嚴厳效効恆恒鑛鉱號号國国碎砕齋斎劑剤雜雑參参慘惨棧桟蠶蚕贊賛殘残絲糸齒歯兒児辭辞濕湿寫写釋釈壽寿收収從従澁渋獸獣縱縦肅粛處処敍叙將将稱称燒焼證証奬奨條条狀状乘乗淨浄剩剰疊畳孃嬢讓譲釀醸觸触囑嘱寢寝眞真盡尽圖図粹粋醉酔隨随髓髄數数樞枢聲声靜静齊斉攝摂竊窃專専戰戦淺浅潛潜纖繊踐践錢銭禪禅雙双壯壮搜捜插挿爭争總総聰聡莊荘裝装騷騒藏蔵臟臓卽即屬属續続墮堕體体對対帶帯滯滞臺台瀧滝擇択澤沢單単擔担膽胆團団彈弾斷断癡痴遲遅晝昼蟲虫鑄鋳廳庁聽聴敕勅鎭鎮遞逓鐵鉄轉転點点傳伝黨党盜盗燈灯當当鬪闘德徳獨独讀読屆届繩縄貳弐惱悩腦脳霸覇廢廃拜拝賣売麥麦發発髮髪拔抜蠻蛮祕秘濱浜甁瓶拂払佛仏竝並變変邊辺邉辺辨弁瓣弁辯弁舖舗步歩穗穂寶宝萠萌襃褒豐豊沒没飜翻每毎萬万滿満默黙彌弥譯訳藥薬與与豫予餘余譽誉搖揺樣様謠謡來来賴頼亂乱覽覧兩両獵猟綠緑壘塁淚涙勵励禮礼隸隷靈霊齡齢戀恋爐炉勞労樓楼錄録灣湾黃黄黑黒鷗鴎'; for (let i = 0; i < p.length; i += 2) JP_VAR.set(p[i], p[i + 1]); }
+  const JP_VAR_RE = new RegExp('[' + [...JP_VAR.keys()].join('') + ']', 'g');
+  const JP_VAR_TEST = new RegExp('[' + [...JP_VAR.keys()].join('') + ']');
   function normalizeChars(s) {
     s = String(s || '');
     if (/[^\u0000-\u024f\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]/.test(s)) s = s.normalize('NFC');
+    // 名の終わりの 廣（戸倉廣 → ヒロシ）はそのまま。廣島・廣瀬 は 広 にする
+    if (JP_VAR_TEST.test(s)) s = s.replace(JP_VAR_RE, (c, k) => c === '廣' && !/[一-鿿]/.test(s[k + 1] || '') ? c : JP_VAR.get(c));
     if (!/[^ -~、-〄〆-〰ぁ-ゖァ-ヶー一-鿿！-～]/.test(s)) return s; // ふつうの字だけなら何もしない
     s = s.replace(INVISIBLE_RE, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
       .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u2028\u2029]/g, ' ')
@@ -2735,15 +2743,71 @@
     }
     return res;
   }
+  // 時や数の語のあとに助詞なしで続く短い名詞（明日家に、毎朝パンを、一度家に、当時金が、今日駅で）は、ひとつの語として区切り、
+  // 1語のときの読みにする（家 カ → イエ、店 テン → ミセ。国立国会図書館のデータで 311回のうち310回が区切り）
+  const TIME_WORDS = new Set(('明日 明後日 あした あす 今日 今朝 今夜 今晩 今年 今度 今回 今週 今月 昨日 昨夜 昨晩 昨年 去年 一昨日 一昨年 毎朝 毎晩 毎日 ' +
+    '毎週 毎月 毎年 毎回 毎度 毎夜 当時 以前 最近 先日 先週 先月 先年 午前 午後 夕方 翌日 翌朝 翌年 翌週 翌月 結局 実際 全員 全部 普段 現在 長年 ' +
+    '近年 例年 今後 前日 後日 当日 終日 早朝 深夜 夜中 日中 夜間 昼間 朝方 夕刻 正午 週末 その後 そのころ その頃 先ほど 先程 さっき 後ほど 毎朝晩').split(' '));
+  const TIME_KEEP = /^(中|的|性|来|分|版|頃|ごろ|以降|以来|限り|限|付|付け|後|前|内|間|期|末|初|明け|ぶり|ごと|毎|様|号|目|度|回|番|方|時|便|過ぎ|すぎ|以前|以後|以内|程度|前後|現在|時点|段階|刊|発|着|迄|等|達|側|用|製|産|式|型|系|風|流|外|上|下|頭|半ば|生|戦|暮れ|中旬|上旬|下旬|号車|休み|生まれ|限定|予定|一杯|いっぱい)$/;
+  const TIME_PERSON = /^(母|父|妻|夫|姉|兄|弟|妹|子|娘|息子|彼|彼女|私|僕|俺|皆|祖母|祖父|孫|主人|家族|友人|客)$/;
+  function splitAfterTime(tokens, tokenize) {
+    if (typeof tokenize !== 'function') return tokens;
+    // 「数年前妻と」：年・日などのあとの 前妻 は 前（マエ）＋妻（ツマ）
+    for (let i = 1; i < tokens.length; i++) {
+      if (tokens[i].surface_form === '前妻' && tokens[i - 1].pos_detail_1 === '接尾' && /^(日|年|月|週間|か月|ヶ月|カ月)$/.test(tokens[i - 1].surface_form)) {
+        const t = tokens[i];
+        tokens.splice(i, 1, { ...t, surface_form: '前', basic_form: '前', pos_detail_1: '副詞可能', reading: 'マエ', pronunciation: 'マエ' },
+          { ...t, surface_form: '妻', basic_form: '妻', pos_detail_1: '一般', reading: 'ツマ', pronunciation: 'ツマ', timeSep: true });
+      }
+    }
+    for (let i = 1; i < tokens.length - 1; i++) {
+      const t = tokens[i], p = tokens[i - 1], n = tokens[i + 1];
+      if (t.pos !== '名詞' || /^(非自立|数|代名詞)$/.test(t.pos_detail_1) || t.isNumber || t.wd || t.fixKana) continue;
+      if (!/^([一-鿿々]{1,2}|[ァ-ヺー]{1,4})$/.test(t.surface_form) || TIME_KEEP.test(t.surface_form)) continue;
+      if (!(n.pos === '助詞' && /^(に|を|が|は|で|と|も|へ|の|や|から|まで|より|だけ|しか|でも|には|では|とは)$/.test(n.surface_form))) continue;
+      const ps = p.surface_form, p2 = tokens[i - 2], p3 = tokens[i - 3];
+      // 時の語・数のあとの 度 頃（一度家に、三時頃家を）・「次の日」・1字の時の語のあとの人（朝母に、夜父が）
+      const time = TIME_WORDS.has(ps) || /^[一二三四五六七八九十何数]+度$/.test(ps) || (/^(度|頃|ごろ)$/.test(ps) && p2 && (p2.isNumber || p2.pos === '名詞' && p2.pos_detail_1 === '数' || /^[一二三四五六七八九十何数]+時$/.test(p2.surface_form) || p2.pos_detail_1 === '接尾')) ||
+        (ps === '日' && p2 && p2.surface_form === 'の' && p3 && /^(次|翌|前|あくる|明くる)$/.test(p3.surface_form)) ||
+        (/^(朝|昼|夜|晩)$/.test(ps) && TIME_PERSON.test(t.surface_form) && !(p2 && /^(の|な)$/.test(p2.surface_form)));
+      if (!time) continue;
+      const r = tokenize(t.surface_form);
+      if (r.length !== 1 || r[0].pos !== '名詞' || /^(接尾|非自立|数)$/.test(r[0].pos_detail_1)) continue;
+      const rd = r[0].pronunciation && r[0].pronunciation !== '*' ? r[0].pronunciation : r[0].reading;
+      if (!rd || rd === '*') continue;
+      tokens[i] = { ...t, pos_detail_1: r[0].pos_detail_1, pos_detail_2: r[0].pos_detail_2, reading: r[0].reading, pronunciation: rd, timeSep: true };
+    }
+    return tokens;
+  }
   // 辞書が知らないひらがなのかたまり（き｜ゅうりとほうれんそうととうふ、とうき｜ょうのびょういん：小さい字から始まる知らない語）は、
   // ひらがなの一覧（hira）の語を点字の仮名（キューリ）に置きかえて、そのひらがなの続きだけを解析し直す。
   // 一覧の語の選び方は、長い語ほどよい（語の字数の2乗の和がいちばん大きい分け方）。3字以上の語だけを使う
   function fixHiraBlobs(tokens, tokenize) {
     const H = SPACING && SPACING.hira;
+    if (!H || typeof tokenize !== 'function') return tokens;
     const isH = t => /^[ぁ-ゖー]+$/.test(t.surface_form || '');
-    // 知らない語か、小さい字（っ のほか）から始まる語（ゅうり…・ょう）。って・っきり のような っ で始まる語はふつうの語
-    const bad = t => isH(t) && t.surface_form.length >= 2 && (t.word_type === 'UNKNOWN' || /^[ゃゅょぁぃぅぇぉゎ]/.test(t.surface_form));
-    if (!H || typeof tokenize !== 'function' || !tokens.some(bad)) return tokens;
+    // 句の頭（文の頭・読点や開きかっこのあと・大きな などのあと）。ここに助詞・助動詞・非自立の名詞が来るのはおかしい
+    const phraseStart = pv => !pv || (pv.pos === '記号' && !/^[」』）)〕］】”〉》]$/.test(pv.surface_form)) || pv.pos === 'フィラー' ||
+      (pv.pos === '連体詞' && !/^(この|その|あの|どの|こんな|そんな|あんな|どんな|こういう|そういう|ああいう|どういう|こうした|そうした|ああした)$/.test(pv.surface_form));
+    // 辞書がおかしく切ったかけらの字数（知らない語・小さい字で始まる語・1字の名詞や形容詞・ありえない1字の動詞・名詞の前でない接頭詞・
+    // 数のない助数詞・を や「がある」の前の動詞・句の頭の助詞など）。置きかえた語（カタカナ）はかけらにしない
+    const junkOf = (toks, pv, after) => {
+      let j = 0;
+      for (let k = 0; k < toks.length; k++) {
+        const t = toks[k], sf = t.surface_form, prev = k ? toks[k - 1] : pv, nx = toks[k + 1] || after, nx2 = toks[k + 2];
+        if (!/^[ぁ-ゖー]+$/.test(sf) || t.hiraLex) continue;
+        const bad = (t.word_type === 'UNKNOWN' && sf.length >= 2) || /^[ゃゅょぁぃぅぇぉゎ]/.test(sf) ||
+          (sf.length === 1 && ((t.pos === '名詞' && !/^(非自立|接尾|代名詞|数)$/.test(t.pos_detail_1)) || t.pos === '形容詞' || (t.pos === '動詞' && !/^[しさせすいきこくみえねでにへひ]$/.test(sf)))) ||
+          (t.pos === '接頭詞' && ((sf.length === 1 && !/^[おご]$/.test(sf)) || !nx || nx.pos !== '名詞')) ||
+          (t.pos === '名詞' && t.pos_detail_2 === '助数詞' && !(prev && (prev.isNumber || prev.pos_detail_1 === '数'))) ||
+          (t.pos === '動詞' && t.pos_detail_1 === '自立' && nx && (nx.surface_form === 'を' || (nx.surface_form === 'が' && nx2 && /^(ある|あり|あっ|ない|なかっ|いる|い|でき)/.test(nx2.surface_form)))) ||
+          (t.pos === '動詞' && nx && nx.pos === '名詞' && /^(さま|さん|くん|ちゃん)$/.test(nx.surface_form)) ||
+          (sf === 'ん' && t.pos === '名詞' && prev && prev.pos === '名詞' && !/^(な|の)$/.test(prev.surface_form)) ||
+          (k === 0 && phraseStart(pv) && (/^(助詞|助動詞)$/.test(t.pos) || (t.pos === '名詞' && /^(非自立|接尾)$/.test(t.pos_detail_1))));
+        if (bad) j += sf.length;
+      }
+      return j;
+    };
     // 助詞の字で始まり、残りがよく使う1語になる語（の｜うち、と｜うら）は、助詞＋語 と見る
     const one = new Map();
     const isWord = w => {
@@ -2755,14 +2819,15 @@
       if (!isH(tokens[i])) { out.push(tokens[i]); i++; continue; }
       let j = i;
       while (j < tokens.length && isH(tokens[j])) j++;
-      const run = tokens.slice(i, j);
+      const run = tokens.slice(i, j), pv = tokens[i - 1], after = tokens[j];
       i = j;
-      if (!run.some(bad)) { out.push(...run); continue; }
+      const origJunk = junkOf(run, pv, after);
+      if (!origJunk) { out.push(...run); continue; }
       const s = run.map(t => t.surface_form).join(''), n = s.length;
-      // かけら（知らない語・小さい字で始まる語・1字の名詞など）の字数。少ないほどよい
-      const junkOf = (t, sf, afterW) => /^[ぁ-ゖー]+$/.test(sf) && (t.word_type === 'UNKNOWN' || /^[ゃゅょぁぃぅぇぉゎ]/.test(sf) || (sf.length === 1 && /^(名詞|形容詞)$/.test(t.pos)) ||
-        (afterW && sf.length === 1 && t.pos === '動詞' && /^[いうえ]$/.test(sf)));
-      const origJunk = run.reduce((a, t) => a + (junkOf(t, t.surface_form, false) ? t.surface_form.length : 0), 0);
+      // もとの解析で助詞・助動詞などだった並び（し｜まし｜た の まし＋た）を、ちょうどおおう語には置きかえない
+      const fwTok = t => /^(助詞|助動詞)$/.test(t.pos) || (t.pos === '動詞' && t.pos_detail_1 === '非自立') || (t.pos === '名詞' && /^(非自立|接尾)$/.test(t.pos_detail_1));
+      const bounds = []; { let q = 0; run.forEach((t, k) => { bounds.push({ st: q, en: q + t.surface_form.length, fw: fwTok(t) && !junkOf([t], k ? run[k - 1] : pv, run[k + 1] || after) }); q += t.surface_form.length; }); }
+      const funcSpan = (p0, p1) => { const ov = bounds.filter(b => b.en > p0 && b.st < p1); return ov.length && ov[0].st === p0 && ov[ov.length - 1].en === p1 && ov.every(b => b.fw); };
       const ban = new Set();
       let best = null;
       for (let iter = 0; iter < 6; iter++) {
@@ -2774,8 +2839,8 @@
           if (dp[p] > dp[p + 1]) { dp[p + 1] = dp[p]; back[p + 1] = { from: p, w: null }; }
           for (let L = 3; L <= 12 && p + L <= n; L++) {
             const w = s.slice(p, p + L);
-            if (!H[w] || ban.has(p + ':' + L)) continue;
-            if (/^[のをがにとではもへやか]/.test(w) && isWord(w.slice(1))) continue;
+            if (!H[w] || ban.has(p + ':' + L) || funcSpan(p, p + L)) continue;
+            if (/^[のをがにとではもへやか]/.test(w) && !(p === 0 && phraseStart(pv)) && isWord(w.slice(1))) continue;
             if (p > 0 && /^(そう|よう|ろう)/.test(w) && !/[のをがにとではもへや]/.test(s[p - 1])) continue; // 〜そうだ・〜ようす・〜たろう
             const sc = dp[p] + L * L;
             if (sc > dp[p + L]) { dp[p + L] = sc; back[p + L] = { from: p, w: H[w] }; }
@@ -2789,27 +2854,38 @@
         for (const x of segs) txt += x.w || s.slice(x.st, x.en);
         const nt = tokenize(txt);
         // 置きかえた語の位置にぴったり合う語は、ひらがなの語（読みは一覧の形）に戻す。2語以上がひとつになったら分ける
-        const cand = [], junks = [];
-        let pos = 0, junk = 0;
+        const cand = [], spans = [];
+        let pos = 0;
         for (const t of nt) {
           const st = pos, en = pos + t.surface_form.length;
           pos = en;
           const inside = words.filter(x => x.st >= st && x.en <= en);
           if (inside.length && inside[0].st === st && inside[inside.length - 1].en === en && inside.every((x, k) => k === 0 || inside[k - 1].en === x.st)) {
-            for (const x of inside) cand.push({ ...t, surface_form: s.slice(x.st, x.en), basic_form: s.slice(x.st, x.en), pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: x.w, pronunciation: x.w, word_type: 'KNOWN', hiraLex: true });
+            for (const x of inside) { cand.push({ ...t, surface_form: s.slice(x.st, x.en), basic_form: s.slice(x.st, x.en), pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: x.w, pronunciation: x.w, word_type: 'KNOWN', hiraLex: true }); spans.push({ st: x.st, en: x.en }); }
             continue;
           }
-          const sf = s.slice(st, en);
-          if (junkOf(t, sf, words.some(x => x.en === st))) { junk += sf.length; junks.push({ st, en }); }
-          cand.push({ ...t, surface_form: sf });
+          cand.push({ ...t, surface_form: s.slice(st, en) }); spans.push({ st, en });
         }
+        const junk = junkOf(cand, pv, after);
+        // 置きかえた語を元のひらがなに戻すと、助詞・助動詞などの並びになる語（ベンキョーし｜ました）は置きかえない
+        const funcW = words.filter(x => {
+          let t2 = '';
+          for (const y of segs) t2 += (y.w && y !== x) ? y.w : s.slice(y.st, y.en);
+          let q = 0; const ov = [];
+          for (const t of tokenize(t2)) { const st = q; q += t.surface_form.length; if (q > x.st && st < x.en) ov.push({ t, st, en: q }); }
+          return ov.length && ov[0].st === x.st && ov[ov.length - 1].en === x.en && ov.every(o => fwTok(o.t));
+        });
+        if (funcW.length) { for (const x of funcW) ban.add(x.st + ':' + (x.en - x.st)); continue; }
         if (!best || junk < best.junk) best = { toks: cand, junk };
+        if (!junk) break;
         // 置きかえた語のとなりにかけらがあれば、その語をやめてやり直す
-        const near = words.filter(x => junks.some(j => x.en === j.st || x.st === j.en));
+        const junkPos = [];
+        cand.forEach((t, k) => { if (!t.hiraLex && junkOf([t], k ? cand[k - 1] : pv, cand[k + 1] || after)) junkPos.push(spans[k]); });
+        const near = words.filter(x => junkPos.some(q => x.en === q.st || x.st === q.en));
         if (!near.length) break;
         for (const x of near) ban.add(x.st + ':' + (x.en - x.st));
       }
-      out.push(...(best && (best.junk < origJunk || best.junk === 0) ? best.toks : run));
+      out.push(...(best && best.junk < origJunk ? best.toks : run));
     }
     return out;
   }
@@ -2820,21 +2896,25 @@
     if (!H || !tokens.length) return tokens;
     const out = [];
     for (let i = 0; i < tokens.length;) {
-      let best = -1, s = '', bestS = '';
+      const ends = [];
+      let s = '';
       for (let j = i; j < tokens.length && j < i + 6; j++) {
         const sf = tokens[j].surface_form || '';
         if (!/^[ぁ-ゖー]+$/.test(sf)) break;
         s += sf;
         if (s.length > 12) break;
-        if (H[s]) { best = j; bestS = s; }
+        if (H[s]) ends.push([j, s]);
       }
-      if (best < 0) { out.push(tokens[i]); i++; continue; }
+      // 長い語から順に、まとめてよいかを見る
+      let done = false;
+      for (let e = ends.length - 1; e >= 0 && !done; e--) {
+      const [best, bestS] = ends[e];
       const span = tokens.slice(i, best + 1), W = H[bestS];
       let ok;
       if (span.length === 1) {
         // 1語のときは読みだけを直す（品詞はそのまま）
         const t = span[0], pr = t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : (t.reading || '');
-        if (/^(名詞|副詞|連体詞|感動詞|接続詞)$/.test(t.pos) && pr !== W) { out.push({ ...t, reading: W, pronunciation: W, hiraLex: true }); i++; continue; }
+        if (/^(名詞|副詞|連体詞|感動詞|接続詞)$/.test(t.pos) && pr !== W) { out.push({ ...t, reading: W, pronunciation: W, hiraLex: true }); i++; done = true; continue; }
         ok = false;
       } else if (span[0].pos === '助詞') {
         // 助詞で始まる形（ひまわり｜のよう）は、語のあとならまとめない。文の頭・記号のあと（が｜いとう）や、
@@ -2851,9 +2931,11 @@
           span.some((t, k) => k > 0 && t.pos === '動詞' && /^[うくぐすつぬぶむゆる]$/.test(t.surface_form)) ||
           (bestS.length >= 4 && span.every(t => !/^(助詞|助動詞|動詞|連体詞|接続詞)$/.test(t.pos) && !/^(非自立|接尾)$/.test(t.pos_detail_1))));
       }
-      if (!ok) { out.push(tokens[i]); i++; continue; }
+      if (!ok) continue;
       out.push({ ...span[0], surface_form: bestS, basic_form: bestS, pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: W, pronunciation: W, word_type: 'KNOWN', hiraLex: true });
-      i = best + 1;
+      i = best + 1; done = true;
+      }
+      if (!done) { out.push(tokens[i]); i++; }
     }
     return out;
   }
@@ -3195,6 +3277,10 @@
     if (ctx.attachNext) return false;
     if (t.approxSep || prev.approxSep) return false; // 概数（2・3ニチ）
     if (prev.numWord && t.pos === '名詞' && !['接尾', '非自立'].includes(t.pos_detail_1)) return true; // 一度 声（1ド コエ）
+    if (t.timeSep) return true; // 時の語のあとの短い名詞（アシタ イエニ）
+    if (t.surface_form === '前' && t.pos === '名詞' && (/^(数|何|幾)(日|年|月|週|週間|か月|ヶ月|カ月|時間|分|秒|世紀|代|回|度)$/.test(prev.surface_form) ||
+      (prev.pos_detail_1 === '接尾' && /^(日|年|月|週|週間|か月|ヶ月|カ月|時間|分|秒|世紀|代|回|度)$/.test(prev.surface_form) && ctx.pp && /^(数|何|幾)$/.test(ctx.pp.surface_form)))) return true; // 数日 前（スージツ マエ）
+    if (TIME_WORDS.has(prev.surface_form) && /^(動詞|形容詞|副詞)$/.test(t.pos) && t.pos_detail_1 !== '非自立' && t.pos_detail_1 !== '接尾') return true; // 長年 悩んで
     // 「そのうちに」（やがて）は続ける（手本 ソノウチニ 189：12）。「そのうちの1人」「そのうち3人」（その中の）は区切る
     if (prev.surface_form === 'その' && /^(うち|内)$/.test(t.surface_form) && ctx.nextSurf === 'に') return false;
     // 文の終わりの「〜ですもの」「〜だもの」は続ける（点字の手本 ンデスモノ 287：1、ダモノ 820：218）
@@ -3505,7 +3591,9 @@
     'フッ化物': 'フッカブツ', 'フッ素': 'フッソ', '何でも': 'ナンデモ', 'この度': 'コノタビ', '此の度': 'コノタビ', '鶏肉': 'トリニク', '重複': 'チョーフク', 'ボウフラ': 'ボーフラ',
     '原動機付': 'ゲンドーキツキ', '隙': 'スキ', '寝たばこ': 'ネタバコ', '寝タバコ': 'ネタバコ', '持込': 'モチコミ', '持込み': 'モチコミ', '同一': 'ドーイツ', '相談所': 'ソーダンジョ', '避難所': 'ヒナンジョ', '内視鏡': 'ナイシキョー', '便中': 'ベンチュー', '中区': 'ナカク', '次亜塩素酸': 'ジアエンソサン',
     '戸建': 'コダテ', '戸建て': 'コダテ', '吐物': 'トブツ', '嘔吐物': 'オートブツ', '飼い犬': 'カイイヌ', '飼犬': 'カイイヌ', '飼い猫': 'カイネコ', '飼猫': 'カイネコ', '長ズボン': 'ナガズボン', '長袖': 'ナガソデ', '半袖': 'ハンソデ',
-    '引取': 'ヒキトリ', '引取り': 'ヒキトリ', '幸多き年': 'サチ オオキ トシ', '日中': 'ニッチュー', '白黒': 'シロクロ', '日清': 'ニッシン', '立会人': 'タチアイニン', '立ち会い人': 'タチアイニン', 'X線': 'エックスセン', 'エックス線': 'エックスセン', 'たまり水': 'タマリミズ', '溜まり水': 'タマリミズ', '施工': 'セコー' };
+    '引取': 'ヒキトリ', '引取り': 'ヒキトリ', '幸多き年': 'サチ オオキ トシ', '日中': 'ニッチュー', '白黒': 'シロクロ', '日清': 'ニッシン', '立会人': 'タチアイニン', '立ち会い人': 'タチアイニン', 'X線': 'エックスセン', 'エックス線': 'エックスセン', 'たまり水': 'タマリミズ', '溜まり水': 'タマリミズ', '施工': 'セコー',
+    // 利用者の報告と、点訳の間違い一覧（2026年12月）で分かった読み
+    '山道': 'ヤマミチ' };
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイネン', 'マイトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
@@ -3555,6 +3643,13 @@
     if (/^(より|ずっと|はるかに|むしろ|もっと|断然|圧倒的)/.test(w)) return true;
     if (/^(多く|少なく|大きく|小さく|強|弱|高く|低|長|短|早く|遅く|速|優れ|勝|上回|下回|好まし|望まし|適し|向い|重要|大切|大事|有効|効率|自然|適切|楽しい|面白|おもしろ)/.test(w)) return true;
     if (n3 && /^(やすい|やすく|にくい|にくく|づらい|づらく)/.test(n3.surface_form) && n2.pos === '動詞') return true;
+    return false;
+  }
+  // 比べる言い方の述語（〜の方が 安い・利口だ・孤独だ・高かった）：形容詞の終わる形、形容動詞＋だ・です・な・で
+  function predAdj(n2, n3) {
+    if (!n2) return false;
+    if (n2.pos === '形容詞' && n2.pos_detail_1 === '自立' && !/テ接続/.test(n2.conjugated_form || '') && !(/く$/.test(n2.surface_form) && n3 && n3.pos === '動詞')) return true;
+    if (n2.pos === '名詞' && n2.pos_detail_1 === '形容動詞語幹' && n3 && /^(だ|です|な|だっ|でし|で|じゃ|。)$/.test(n3.surface_form)) return true;
     return false;
   }
   function contextReading(tokens, i) {
@@ -3613,6 +3708,34 @@
     if (/^抱/.test(surf) && t.pos === '動詞' && /^ダ/.test(t.reading || '') && p1 && p1.surface_form === 'を' && p2 && /(確信|疑問|疑い|不安|希望|夢|野望|野心|敵意|好意|反感|関心|興味|恐怖|危機感|不満|期待|感情|思い|念|志|大志|抱負|恨み|憎しみ|愛情|同情|懸念|疑念|信念|理想|憧れ|あこがれ|悪意|殺意|恋心|嫌悪|劣等感|違和感|親しみ|自信|誇り|妄想|幻想|印象|不信|疑惑|反発|危惧|憂い|悲しみ|喜び|怒り|望み|願い|意図|考え|気持ち|大望|宿意|遺恨|好奇心)$/.test(p2.surface_form)) return { surface: surf, kana: 'イ' + t.reading, options: ['イ' + t.reading, t.reading] };
     // 「実を言うと」：ジツヲ
     if (surf === '実' && n1 && n1.surface_form === 'を' && tokens[i + 2] && /^(言|云|いう|いえ|申)/.test(tokens[i + 2].surface_form)) return { surface: '実', kana: 'ジツ', options: ['ジツ', 'ミ'] };
+    // 金：ひとつだけの 金 は、ふつうは カネ（お金）。金・銀・宝石・掘る・採れる などの文の中や、金でできた物（金の指輪）、
+    // 金一円 は キン。人名の キム は、あとに名前や さん・氏 などが続くときだけ（――金は → カネワ）
+    if (surf === '金' && t.pos === '名詞' && (t.pos_detail_1 === '一般' || t.pos_detail_2 === '人名')) {
+      const name = t.pos_detail_2 === '人名' && n1 && (n1.pos_detail_2 === '人名' || /^(さん|氏|様|君|ちゃん|大統領|総書記|委員長|主席|首相|元|前|代表|選手|監督|容疑者|被告|議員|知事|市長|社長|会長|教授|先生|一族|家)$/.test(n1.surface_form));
+      const alone = n1 && (n1.pos === '助詞' || n1.pos === '助動詞' || (n1.pos === '記号' && !/^[・＝=]$/.test(n1.surface_form)) || /^(以外|だけ|ばかり|など|次第|しだい)$/.test(n1.surface_form));
+      // 曜日（（金）、月～金、月・水・金）は キン のまま
+      const around = (d, k) => { let x = i; for (let c = 0; c < k; c++) { x += d; while (tokens[x] && /^[\s　]+$/.test(tokens[x].surface_form)) x += d; } return tokens[x]; };
+      const b1 = around(-1, 1), b2 = around(-1, 2), a1 = around(1, 1), a2 = around(1, 2);
+      const wday = (b1 && /^[（(]$/.test(b1.surface_form) && a1 && /^[）)]$/.test(a1.surface_form)) || (b1 && /^[～〜・、\-－]$/.test(b1.surface_form) && b2 && /^[月火水木土日]$/.test(b2.surface_form)) ||
+        (a1 && /^[～〜・、]$/.test(a1.surface_form) && a2 && /^[月火水木土日]$/.test(a2.surface_form));
+      if (!name && !wday && (alone || n1 && n1.isNumber)) {
+        const win = tokens.slice(Math.max(0, i - 8), i + 8).map(x => x.surface_form).join('');
+        const n2 = tokens[i + 2];
+        const gold = (n1 && n1.isNumber) || /銀|銅|プラチナ|白金|宝石|ダイヤ|真珠|鉱|採掘|採れ|掘|メダル|指輪|冠|延べ棒|めっき|メッキ|箔|純金|砂金|黄金|含有|産出|装飾|鯱|仏像|メッキ|金色/.test(win) ||
+          // 金の＋物（金の指輪・金のかま・金の卵）は キン。金の＋お金の話（金の問題・金の力・金の工面・金のある）は カネ（振り仮名コーパス）
+          (n1.surface_form === 'の' && n2 && n2.pos === '名詞' && !/^(非自立|代名詞|副詞可能|数)$/.test(n2.pos_detail_1) &&
+            !/^(こと|事|力|ちから|工面|ため|為|話|問題|無心|要|入用|包|出所|出処|出どころ|方|ほう|使|遣|隠|必要|蔓|つる|心配|始末|切れ|都合|代|融通|袋|自由|不自由|ほか|他|上|出|出来|有難|相談|価値|調達|中|大部分|一部|半分|残り|全部|全て|かわり|代わり|計算|亡者|流れ|出入|貸|借|額|量|余裕|苦労|悩み|恨み|争い|せい|お陰|おかげ|やりくり|工夫|支払|払|回り|まわり|面|分|勘定|稼ぎ|儲け|もうけ|魔力|威力|魅力|奴隷|恩|集め|貯|蓄|音|使い道|使いみち|行方|ゆくえ|動き|世|有無|多寡|大小|分配|配分)/.test(n2.surface_form));
+        const k = gold ? 'キン' : 'カネ';
+        return { surface: '金', kana: k, options: [k, gold ? 'カネ' : 'キン'] };
+      }
+    }
+    // 札：ひとつだけの 札 は フダ（赤い札を付ける、札を掲げる）。お札・千円札・札の束・札びら は サツ
+    if (surf === '札' && t.pos === '名詞' && t.reading === 'サツ' && n1 && (n1.pos === '助詞' || n1.pos === '記号') && !(p1 && (p1.isNumber || /^(お|御|一)$/.test(p1.surface_form) || /円$/.test(p1.surface_form)))) {
+      const after = tokens.slice(i + 1, i + 4).map(x => x.surface_form).join('');
+      if (!/^(の束|びら|束|を数え|を勘定|を両替|を崩|をくず)/.test(after)) return { surface: '札', kana: 'フダ', options: ['フダ', 'サツ'] };
+    }
+    // 「次の日」「明くる日の」：日 は ヒ
+    if (surf === '日' && p1 && p1.surface_form === 'の' && p2 && /^(次|翌|前|あくる|明くる|別|同じ)$/.test(p2.surface_form)) return { surface: '日', kana: 'ヒ', options: ['ヒ', 'ニチ'] };
     // 「賤ヶ嶽」「天ヶ丘」：地名の ヶ は ガ
     if (/^[ヶヵ]$/.test(surf) && p1 && n1 && /[一-鿿]$/.test(p1.surface_form) && /^[一-鿿]/.test(n1.surface_form)) return { surface: surf, kana: 'ガ', options: ['ガ', 'カ', 'ケ'] };
     // 「より他はない」：より のあとの 他 は ホカ
@@ -3671,6 +3794,13 @@
       const org = /(者|者等|人|方々|皆様|皆さま|皆さん|会員|職員|担当|保護者|家族|図書館|機関|施設|団体|館|学校|園|会社|企業|自治体|事業所|関係者|当事者|患者|市民|県民|区民|町民|村民|住民|子ども|子供|学生|生徒|児童|先生)$/.test(p2s) && !(p2 && p2.pos_detail_1 === '接尾' && false);
       // 「〜の方から」「〜の方では」「〜の方でも」は、人のあとでなければ ホー（点字の手本 ノ ホーカラ 561：77、ホーデワ 75：8。厚労省でも 156：20）
       const side = n1 && (n1.surface_form === 'から' || (n1.surface_form === 'で' && n2 && /^(は|も)$/.test(n2.surface_form)) || /^(では|でも)$/.test(n1.surface_form));
+      // 比べる言い方（馬の方が利口だ、前者の方が安い、絵の方を選ぶ）はホー。人や団体のあとでは、より・ずっと などがあるときだけ
+      const n3 = tokens[i + 3];
+      const sent = tokens.slice(Math.max(0, i - 12), i).map(x => x.surface_form).join('');
+      const cmpP = n1 && /^(が|は|も)$/.test(n1.surface_form) && (predAdj(n2, n3) || cmpAfterGa(n2, n3));
+      const choose = n1 && n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採|使|買)/.test(n2.surface_form);
+      const orgX = org && p2s !== '人';
+      if (/^(前者|後者)$/.test(p2s) || ((cmpP || choose) && (!orgX || /より|ずっと|むしろ|よっぽど|よほど|はるかに|断然/.test(sent)))) return { surface: 'の方', kana: 'ホー', options: ['ホー', 'カタ'] };
       const person = !(dir || (side && !org)) || (org && !(n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))));
       const kana = person ? 'カタ' : 'ホー';
       return { surface: 'の方', kana, options: person ? ['カタ', 'ホー'] : ['ホー', 'カタ'] };
@@ -3738,6 +3868,9 @@
       const n2 = tokens[i + 2];
       // 比べる言い方（〜した方がよい、〜いく方が、〜した方が分かりやすい。日本点字委員会：ホーガ）
       if (n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|まし|便利|楽|安全|確実|早い|効果|分かり|わかり|読み|望まし|自然|速い|速く|適切|適当|合理|無難|有利|安心|助か)/.test(n2.surface_form) || n2.surface_form === '、')) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
+      // 「外に捨てる方が安い」「優れた方を選ぶ」：比べる述語・選ぶ も ホー
+      if (n1 && ((/^(が|は)$/.test(n1.surface_form) && (predAdj(n2, tokens[i + 3]) || cmpAfterGa(n2, tokens[i + 3]))) || (n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採)/.test(n2.surface_form))) &&
+        !(p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || ''))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
       if (p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || '')) return { surface: p1.surface_form + '方', kana: 'カタ', options: ['カタ', 'ホー'] };
       return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'], brk: true };
     }
@@ -3798,7 +3931,7 @@
 
   // 1行分の kuromoji トークン → 分かち書きした点字仮名
   function tokensToKana(rawTokens, opts) {
-    const tokens = prepareTokens(applyHiraLex(applyLexicon(mergeLaughter(fixHiraBlobs(rawTokens, opts && opts.tokenize)))));
+    const tokens = splitAfterTime(prepareTokens(applyHiraLex(applyLexicon(mergeLaughter(fixHiraBlobs(rawTokens, opts && opts.tokenize))))), opts && opts.tokenize);
     let out = '';
     const unresolved = [];
     const checks = [];
