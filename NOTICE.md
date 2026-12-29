@@ -2,7 +2,7 @@
 
 | 名前 | 用途 | ライセンス |
 |---|---|---|
-| [kuromoji.js](https://github.com/takuyaa/kuromoji.js) 0.1.2（`vendor/kuromoji.js`、`dict/`） | 漢字かな交じり文の形態素解析（読みがなと品詞） | Apache License 2.0（`vendor/kuromoji-LICENSE.txt`）。辞書は mecab-ipadic に基づきます |
+| [kuromoji.js](https://github.com/takuyaa/kuromoji.js) 0.1.2（`vendor/kuromoji.js`、`dict/`） | 漢字かな交じり文の形態素解析（読みがなと品詞） | Apache License 2.0（`vendor/kuromoji-LICENSE.txt`）。辞書は mecab-ipadic-2.7.0-20070801（© Nara Institute of Science and Technology。ICOT Free Software を含む）に基づきます。著作権表示とライセンスは `vendor/kuromoji-NOTICE.md` |
 | [pdf.js](https://github.com/mozilla/pdf.js) 4.2.67（`vendor/pdfjs/`） | PDF の文字の取り出し | Apache License 2.0（`vendor/pdfjs/LICENSE.txt`） |
 | [JSZip](https://github.com/Stuk/jszip) 3.10.1（`vendor/jszip.min.js`） | Word（.docx）の読み書き | MIT / GPLv3 のデュアルライセンス（`vendor/jszip-LICENSE.md`） |
 
@@ -36,6 +36,17 @@
 
 日本語の辞書は、エディタに入っている辞書（IPA辞書）と読みが違う語・ない語だけを集め、大きな辞書どうしの読みを照らし合わせたうえで、
 公式の点字データ（約164万行）に出てくる読みで確かめて作りました（点字データそのものはパックにも入れていません）。
+
+# 読みの直しの表（エディタに入っているもの）
+
+| ファイル | もとにしたもの | ライセンス |
+|---|---|---|
+| `js/read-fix.js`（読みの直し 約8,400項目） | 国立国会図書館 NDLラボ「[振り仮名注釈コーパス（青空文庫コーパス）](https://github.com/ndl-lab/huriganacorpus-aozora)」（青空文庫の公開作品の文に、国立国会図書館がサピエの点字データから作った読みを付けたもの） | No Copyright（著作権の制限なし。商用も可） |
+
+コーパスの文を、このアプリの読みと語ごとに比べ、多くの作品で同じ読みに強く決まっているのに読みが違う語だけを集めました。
+小説と現代の文書で読みが分かれる語は、同じ NDLラボの「[振り仮名注釈コーパス（書誌データコーパス）](https://github.com/ndl-lab/huriganacorpus-ndlbib)」（本のタイトルの読み。CC BY 4.0）と公式の点字データで確かめて除きました。
+コーパスの文・読みそのものは、アプリにもリポジトリにも入れていません（作り方は `tools/hurigana/`）。
+出典：佐藤文一・吉永直樹・喜連川優「書誌データ・青空文庫・点字データを用いた振り仮名注釈付き日本語コーパスの構築」情報処理学会 第15回アクセシビリティ研究会 研究報告（2021年3月）。
 
 # 参考にしたもの
 

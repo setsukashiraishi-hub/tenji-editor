@@ -245,6 +245,32 @@
   let SPACING = null;
   const loadSpacing = d => { SPACING = d ? { split: Object.assign(Object.create(null), d.split || {}), join: Object.assign(Object.create(null), d.join || {}) } : null; CONFIG_VER++; };
   loadSpacing(typeof TENJI_SPACING !== 'undefined' ? TENJI_SPACING : (typeof require === 'function' ? (() => { try { return require('./spacing-data.js'); } catch (e) { return null; } })() : null));
+  // ---------- 読みの直しの表（js/read-fix.js）----------
+  // 国立国会図書館「振り仮名注釈コーパス（青空文庫コーパス）」で、点訳の読みが多くの作品で同じに決まっているのに、
+  // 辞書の読みが違う語（云った ユッタ → イッタ、曹操 ソーミサオ → ソーソー、殆んど ホトンドンド → ホトンド など）
+  // FIX_W：1語（表記・品詞・細分類・今の読み → 直す読み。文脈 A=単独 C=熟語の中 R=決まりで読んだ語）
+  // FIX_N：1字の漢字など（すぐ後ろの字で決める。古い送り仮名の「喰|べる」「怖|ろしい」など）
+  // FIX_M：辞書が分けてしまう語（語の並び → 1語の読み）
+  const FIX_W = new Map(), FIX_N = new Map(), FIX_M = new Map();
+  function loadReadFix(d) {
+    FIX_W.clear(); FIX_N.clear(); FIX_M.clear();
+    if (d) {
+      for (const line of (d.w || '').split('\n')) { const f = line.split('\t'); if (f.length >= 6) FIX_W.set(f.slice(0, 4).join('\t'), { to: f[4], cls: new Set(f[5].split(',')) }); }
+      for (const line of (d.n || '').split('\n')) { const f = line.split('\t'); if (f.length >= 6) FIX_N.set(f.slice(0, 5).join('\t'), f[5]); }
+      for (const line of (d.m || '').split('\n')) {
+        const f = line.split('\t'); if (f.length < 3) continue;
+        const parts = f[0].split('|'), joined = parts.join(''), e = { joined, to: f[1], cls: new Set(f[2].split(',')) };
+        if (parts.length < 2) continue;
+        const c0 = joined[0];
+        if (!FIX_M.has(c0)) FIX_M.set(c0, []);
+        FIX_M.get(c0).push(e);
+      }
+      for (const a of FIX_M.values()) a.sort((x, y) => y.joined.length - x.joined.length);
+    }
+    CONFIG_VER++;
+    return FIX_W.size + FIX_N.size + FIX_M.size;
+  }
+  loadReadFix(typeof TENJI_READ_FIX !== 'undefined' ? TENJI_READ_FIX : (typeof require === 'function' ? (() => { try { return require('./read-fix.js'); } catch (e) { return null; } })() : null));
   const SP_PARTICLE = /(カラ|マデ|ヨリ|デワ|ニワ|トワ|デモ|ニモ|トモ|ノワ|ナド|ヲ|ガ|ニ|ノ|ワ|デ|ト|モ|ヘ|ヤ)$/;
   const SP_WORD = /^[ァ-ヺー]+$/;
   function spStem(w) {
@@ -2438,6 +2464,30 @@
     const res = [];
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i];
+      // 辞書が分けてしまう語（曹＋操 → ソーソー、振＋向い → フリムイ）は、読みの直しの表（FIX_M）の読みの1語にまとめる
+      const fm = FIX_M.size ? FIX_M.get(t.surface_form[0]) : null;
+      if (fm) {
+        let hit = null, k = 0;
+        for (const e of fm) {
+          // 2語以上で、字の並びがちょうど同じになるところ（漢数字は1字ずつの語に分かれていることがある：二＋十＋歳）
+          let acc = '';
+          for (k = i; k < tokens.length && acc.length < e.joined.length; k++) acc += tokens[k].surface_form;
+          k -= i;
+          if (acc !== e.joined || k < 2) continue;
+          const pv = res[res.length - 1], nx = tokens[i + k];
+          const num = x => !!x && (x.isNumber || (x.pos === '名詞' && x.pos_detail_1 === '数'));
+          if (num(pv) || num(nx)) continue;
+          const comp = (pv && (pv.pos === '名詞' || pv.pos === '接頭詞')) || (nx && nx.pos === '名詞');
+          if (e.cls.has(comp ? 'C' : 'A')) { hit = e; break; }
+        }
+        if (hit) {
+          const last = tokens[i + k - 1];
+          // 動詞・形容詞で終わる語（振＋向い）は終わりの語の品詞のまま。名詞などは1つの名詞にする（百人＋町 の「接尾」は引き継がない）
+          const pos = /^(動詞|形容詞)$/.test(last.pos) ? {} : { pos: '名詞', pos_detail_1: (t.pos_detail_1 === '固有名詞' || last.pos_detail_1 === '固有名詞') ? '固有名詞' : '一般' };
+          res.push({ ...last, ...pos, surface_form: hit.joined, reading: hit.to, pronunciation: hit.to, fixKana: hit.to, word_type: 'KNOWN' });
+          i += k - 1; continue;
+        }
+      }
       const isNum = t.pos === '名詞' && t.pos_detail_1 === '数';
       // 二重・三重（ニジュー・サンジュー、二重母音）、一重・八重は数字にしない。二重まぶたはフタエ
       if (isNum && /^[一二三八]$/.test(t.surface_form) && tokens[i + 1] && /^重/.test(tokens[i + 1].surface_form) && (/^[二三]$/.test(t.surface_form) || tokens[i + 1].surface_form === '重')) {
@@ -2524,8 +2574,16 @@
     return res;
   }
 
+  // 漢数字の小さな数（三 → 3、十四 → 14、二十 → 20）。それ以外は NaN
+  function smallKanjiNum(s) {
+    const D = '一二三四五六七八九';
+    if (s.length === 1 && D.includes(s)) return D.indexOf(s) + 1;
+    const m = /^([二三四五六七八九]?)十([一二三四五六七八九]?)$/.exec(s);
+    return m ? (m[1] ? D.indexOf(m[1]) + 1 : 1) * 10 + (m[2] ? D.indexOf(m[2]) + 1 : 0) : NaN;
+  }
   function tokenKana(t, prev, next, opts) {
     const surf = t.surface_form;
+    if (t.fixKana) return { kana: t.fixKana };
     if (surf === '々' && prev && prev._kana && /^\p{Script=Han}$/u.test(prev.surface_form)) return { kana: prev._kana };
     if (t.wd) return { kana: WEEKDAY[surf] };
     if (t.fuse) return { kana: surf };
@@ -2546,9 +2604,11 @@
         const W = { 1: 'ツイタチ', 2: 'フツカ', 3: 'ミッカ', 4: 'ヨッカ', 5: 'イツカ', 6: 'ムイカ', 7: 'ナノカ', 8: 'ヨーカ', 9: 'ココノカ', 10: 'トオカ', 20: 'ハツカ' };
         return { kana: W[n] || (n === 14 || n === 24 ? n + 'カ' : n + 'ニチ'), eatNext: true, day: true };
       }
-      // 月のない「5日」（週5日・5日間）も、2〜10日・20日は和語（イツカ）、14日・24日は「14カ」
-      if (next && /^日間?$/.test(next.surface_form) && /^[0-9]{1,2}$/.test(surf) && !(prev && prev.surface_form === '月')) {
-        const n = +surf, kan = next.surface_form === '日間' ? 'カン' : '';
+      // 月のない「5日」（週5日・5日間）も、2〜10日・20日は和語（イツカ）、14日・24日は「14カ」。漢数字（三日・十日・二十日）も同じ
+      const dn = /^[0-9]{1,2}$/.test(surf) ? +surf : smallKanjiNum(surf);
+      // 「第三日」「二、三日」「両三日」は数のまま（ダイ3ニチ、2、3ニチ）
+      if (next && /^日間?$/.test(next.surface_form) && dn > 0 && !(prev && /^(月|第|両|数|幾|、|・|，|～|〜|-)$/.test(prev.surface_form))) {
+        const n = dn, kan = next.surface_form === '日間' ? 'カン' : '';
         const W = { 2: 'フツカ', 3: 'ミッカ', 4: 'ヨッカ', 5: 'イツカ', 6: 'ムイカ', 7: 'ナノカ', 8: 'ヨーカ', 9: 'ココノカ', 10: 'トオカ', 20: 'ハツカ' };
         if (W[n]) return { kana: W[n] + kan, eatNext: true, day: true };
         if (n === 14 || n === 24) return { kana: n + 'カ' + kan, eatNext: true, day: true };
@@ -2592,8 +2652,8 @@
     // カタカナで書いてある語は、書いてあるとおり（ボウル → ボウル。辞書の発音 ボール にしない）
     if (/^[ァ-ヺ][ァ-ヺー]*$/.test(surf) && t.pos !== '助動詞') return { kana: surf.replace(/ヮ/g, 'ワ') };
     const R = t.reading && t.reading !== '*' ? t.reading : null;
-    // 接続詞・あいさつの「は」はワ（又は → マタワ、こんにちは → コンニチワ）
-    if (R && /^(接続詞|感動詞)$/.test(t.pos) && /は$/.test(surf)) return { kana: longVowel(R, t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R, false).replace(/ハ$/, 'ワ') };
+    // 接続詞・あいさつ・副詞の「は」はワ（又は → マタワ、こんにちは → コンニチワ、さては → サテワ、時には → トキニワ）
+    if (R && (/^(接続詞|感動詞)$/.test(t.pos) || (t.pos === '副詞' && /ハ$/.test(R))) && /は$/.test(surf)) return { kana: longVowel(R, t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R, false).replace(/ハ$/, 'ワ') };
     if (R) {
       const P = t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R;
       // 辞書の発音に長音がない接尾語（一定量 の 量 リョウ）は、オ段・ウ段のあとのウを長音にする（公式：イッテイリョー）
@@ -2752,6 +2812,7 @@
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイネン', 'マイトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
+    'この間': ['コノアイダ', 'コノカン'], '大勢': ['オオゼイ', 'タイセイ'], '身体': ['シンタイ', 'カラダ'],
     'その後': ['ソノゴ', 'ソノ アト', 'ソノ ノチ'], 'その他': ['ソノ ホカ', 'ソノタ'],
     '一日': ['イチニチ', 'ツイタチ'], '今日': ['キョー', 'コンニチ'], '明日': ['アシタ', 'アス', 'ミョーニチ'],
     '昨日': ['キノー', 'サクジツ'], '日本': ['ニホン', 'ニッポン'], '上手': ['ジョーズ', 'ウワテ', 'カミテ'],
@@ -2768,9 +2829,10 @@
     // 「〜の方」：人ならカタ、方向・方面ならホー
     if (surf === '方' && p1 && p1.surface_form === 'の') {
       // 公式の点字データでは「の方は・に・が」の 85% 以上がカタ。方向（こちらの方・右の方・〜の方へ）や比べるとき（〜の方が良い）はホー
+      // 自分・彼などの「の方」、場所の「の方」（庭の方・部屋の方）もホー（振り仮名注釈コーパス：私の方 178件・自分の方 148件 すべてホー）
       const p2s = p2 ? p2.surface_form : '';
       const n2 = tokens[i + 2];
-      const dir = (/^(こちら|そちら|あちら|どちら|こっち|そっち|あっち|どっち|前|後|後ろ|右|左|上|下|東|西|南|北|内|外|奥|先|手前|中|横|裏|表|山|海|川|駅|窓|出口|入口)$/.test(p2s) && !(p2 && p2.pos_detail_1 === '接尾')) ||
+      const dir = (/^(こちら|そちら|あちら|どちら|こっち|そっち|あっち|どっち|前|後|後ろ|右|左|上|下|東|西|南|北|内|外|奥|先|手前|中|横|裏|表|山|海|川|駅|窓|出口|入口|私|わたし|あたし|僕|俺|おれ|わし|自分|彼|彼女|あなた|お前|向う|向こう|隅|遠く|端|底|庭|台所|部屋|座敷|廊下|玄関|母屋|裏口|門|階|町|村|街|国|郷里|田舎|東京|京都|江戸|森|沖|橋|坂|往来|寺|宿|小屋|舞台|こと|もの)$/.test(p2s) && !(p2 && p2.pos_detail_1 === '接尾')) ||
         (n1 && n1.surface_form === 'へ') || (n1 && n1.surface_form === 'が' && n2 && /^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|安い|高い|便利|楽|簡単|まし|有利|効果|上|下)/.test(n2.surface_form));
       const person = !dir;
       const kana = person ? 'カタ' : 'ホー';
@@ -2868,9 +2930,36 @@
       const ctxCheck = contextReading(tokens, i);
       if (ctxCheck) { r = { kana: ctxCheck.kana }; checks.push(ctxCheck); if (ctxCheck.attach) ctx.attachHere = true; }
       if (r.unresolved) unresolved.push(surf);
-      if (t.pos === '名詞' && !t.isNumber && r.kana && !ctxCheck && opts && opts.tokenize && !['接尾', '非自立', '数', '代名詞'].includes(t.pos_detail_1)) {
+      // 読みの直しの表（FIX_W・FIX_N）：コーパスで多くの作品で決まっている読みに直す。数のそばや曜日、前後で決めた読みは直さない
+      let fixed = !!t.fixKana;
+      // 古い送り仮名で辞書が分けた語（怖|ろ|しい、落着|い|た）は、直した字のあとのひらがなを続けて書く
+      if (ctx.glue) {
+        if (/^[ぁ-ゖー]+$/.test(surf) && t.pos !== '助詞' && t.pos !== '助動詞') ctx.attachHere = true;
+        else ctx.glue = false;
+      }
+      if (!fixed && !ctxCheck && !t.wd && !t.isNumber && r.kana && !r.eatNext && (FIX_W.size || FIX_N.size)) {
+        const pv = tokens[i - 1], nx = tokens[i + 1];
+        if (!(pv && pv.isNumber) && !(nx && nx.isNumber)) {
+          const base = surf + '\t' + t.pos + '\t' + (t.pos_detail_1 || '') + '\t' + r.kana;
+          const fw = FIX_W.get(base);
+          let to = null;
+          if (fw) {
+            const comp = (pv && (pv.pos === '名詞' || pv.pos === '接頭詞')) || (nx && nx.pos === '名詞');
+            const R0 = t.reading && t.reading !== '*' ? t.reading : null;
+            const dr = R0 ? longVowel(R0, t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R0, t.pos === '動詞') : null;
+            const rule = dr !== null && r.kana !== dr && !/^[ァ-ヺー]+$/.test(surf);
+            if (fw.cls.has((comp ? 'C' : 'A') + (rule ? 'R' : ''))) to = fw.to;
+          } else if (FIX_N.size) {
+            const ns = nx ? nx.surface_form : '';
+            to = FIX_N.get(base + '\t' + (/^[ぁ-ゖ]/.test(ns) ? ns[0] : (!nx || nx.pos === '記号') ? 'S' : 'K')) || null;
+            if (to && /^[ぁ-ゖー]+$/.test(ns) && nx.pos !== '助詞' && nx.pos !== '助動詞') ctx.glue = true;
+          }
+          if (to) { r = { kana: to }; fixed = true; }
+        }
+      }
+      if (t.pos === '名詞' && !t.isNumber && r.kana && !ctxCheck && !fixed && opts && opts.tokenize && !['接尾', '非自立', '数', '代名詞'].includes(t.pos_detail_1)) {
         const sp = splitCompound(t, r.kana, opts.tokenize);
-        if (sp) r = Object.assign({}, r, { kana: sp });
+        if (sp) r = Object.assign({}, r, { kana: sp, k0: r.kana });
       }
       if (AMBIG[surf] && r.kana) checks.push({ surface: surf, kana: r.kana, options: AMBIG[surf] });
       // 追加の辞書で読みが割れる語（地名・人名など）は、ほかの読みを校正の候補に出す
@@ -2881,6 +2970,12 @@
       ctx.honorific = !!(prev && tokens[i - 2] && tokens[i - 2].pos === '接頭詞' && /^(お|ご|御)$/.test(tokens[i - 2].surface_form) && prev.pos === '動詞');
       const brk = !ctx.attachHere && (needsBreak(t, prev, ctx) || ctx.forceBreak || !!(ctxCheck && ctxCheck.brk) || (!!t.lexBreak && !!prev));
       ctx.forceBreak = false; ctx.attachHere = false;
+      // 調べる用：語ごとの読みを記録する（opts.trace に配列を渡したときだけ。ふだんは何もしない）
+      if (opts && opts.trace) {
+        const R0 = t.reading && t.reading !== '*' ? t.reading : null;
+        const dr = R0 ? longVowel(R0, t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R0, t.pos === '動詞') : null;
+        opts.trace.push({ s: surf + (r.eatNext && tokens[i + 1] ? tokens[i + 1].surface_form : ''), k: r.kana, k0: r.k0 || r.kana, p: t.pos, p1: t.pos_detail_1 || '', brk, rule: !!ctxCheck || (dr !== null && (r.k0 || r.kana) !== dr && !/^[ァ-ヺー]+$/.test(surf)), num: !!t.isNumber });
+      }
       if (brk && out && !out.endsWith(' ')) out += ' ';
       ctx.segMora = brk || !out ? ctx.curMora : (ctx.segMora || 0) + ctx.curMora;
       out += r.kana;
@@ -3329,7 +3424,7 @@
     kanaToBraille, brailleToKana, tokensToKana, normalizeSpacing,
     layoutPages, fitBlocks, tableKana, wrapCells, cellsToAscii, asciiToCells, cellBits, bitsCell,
     toKatakana, toHiragana, normalizeInput, numberToKana, moraCount, prepareSumiji, sumijiToKana, headingLines, ipaToBraille, READ,
-    englishBraille, englishFromBraille, englishFromBraille2, setEnglishMode, G2F, loadSpacing, applySpacing, loadLexicon, lexGet, lexIds, applyLexicon, setForeign, foreignLine, DOC_MARK,
+    englishBraille, englishFromBraille, englishFromBraille2, setEnglishMode, G2F, loadSpacing, applySpacing, loadReadFix, loadLexicon, lexGet, lexIds, applyLexicon, setForeign, foreignLine, DOC_MARK,
     configVersion: () => CONFIG_VER + (kuText() ? ':u' : ''), // まれな漢字の読みの表（あとから読み込む）があるかも含める
     loadSymbols, setSymbolMode, normalizeChars, PUNCT, symbolInfo: c => SYM.get(c) || null
   };
