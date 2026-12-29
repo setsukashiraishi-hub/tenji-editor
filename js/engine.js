@@ -243,7 +243,7 @@
   // split: { 語: '区切った形' }（ホームページ → ホーム ページ）、join: { '語1 語2': 1 }（クルマ イス → クルマイス）
   // 公式の点字（厚生労働省・自治体の広報・日本語能力試験 など 約164万行）で、区切る形と続ける形の数を比べて決めたもの
   let SPACING = null;
-  const loadSpacing = d => { SPACING = d ? { split: Object.assign(Object.create(null), d.split || {}), join: Object.assign(Object.create(null), d.join || {}) } : null; CONFIG_VER++; };
+  const loadSpacing = d => { SPACING = d ? { split: Object.assign(Object.create(null), d.split || {}), join: Object.assign(Object.create(null), d.join || {}), join2: Object.assign(Object.create(null), d.join2 || {}) } : null; CONFIG_VER++; };
   loadSpacing(typeof TENJI_SPACING !== 'undefined' ? TENJI_SPACING : (typeof require === 'function' ? (() => { try { return require('./spacing-data.js'); } catch (e) { return null; } })() : null));
   // 日本点字委員会『日本の点字』の点字版で多い形（タイプ ライター、ライト ハウス、…ノミナラズ）
   if (SPACING) {
@@ -299,6 +299,9 @@
         const rest = raw.slice(head.length);
         const tm = SP_TAIL.exec(rest), tail = tm ? tm[0] : '';
         let w = rest.slice(0, rest.length - tail.length);
+        // 点字図書で1語に書かれている2語（じ ぶんの → ジブンノ、その上、 → ソノウエ、）は、語そのままの形で続ける
+        const pv0 = out[out.length - 1];
+        if (pv0 && !pv0.tail && !head && SPACING.join2 && SPACING.join2[pv0.core + ' ' + w]) { pv0.core += w; pv0.tail = tail; continue; }
         if (SP_WORD.test(w)) {
           const [st, pt] = spStem(w);
           // 区切った部分をさらに区切る（マイナンバーカード → マイ ナンバー カード）
