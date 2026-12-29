@@ -587,7 +587,8 @@
     s = String(s || '');
     if (/[^\u0000-\u024f\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]/.test(s)) s = s.normalize('NFC');
     // 名の終わりの 廣（戸倉廣 → ヒロシ）はそのまま。廣島・廣瀬 は 広 にする
-    if (JP_VAR_TEST.test(s)) s = s.replace(JP_VAR_RE, (c, k) => c === '廣' && !/[一-鿿]/.test(s[k + 1] || '') ? c : JP_VAR.get(c));
+    // 名のあとの 日記・氏・君・先生 などの前の 廣 もそのまま（戸倉廣日記 トクラ ヒロシ ニッキ）
+    if (JP_VAR_TEST.test(s)) s = s.replace(JP_VAR_RE, (c, k) => c === '廣' && (!/[一-鿿]/.test(s[k + 1] || '') || (/[一-鿿]/.test(s[k - 1] || '') && /^(日記|氏|君|様|殿|先生|宛|家|著|編|訳|文書|書簡|夫妻|夫人)/.test(s.slice(k + 1)))) ? c : JP_VAR.get(c));
     if (!/[^ -~、-〄〆-〰ぁ-ゖァ-ヶー一-鿿！-～]/.test(s)) return s; // ふつうの字だけなら何もしない
     s = s.replace(INVISIBLE_RE, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
       .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u2028\u2029]/g, ' ')
