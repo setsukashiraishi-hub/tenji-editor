@@ -245,6 +245,12 @@
   let SPACING = null;
   const loadSpacing = d => { SPACING = d ? { split: Object.assign(Object.create(null), d.split || {}), join: Object.assign(Object.create(null), d.join || {}) } : null; CONFIG_VER++; };
   loadSpacing(typeof TENJI_SPACING !== 'undefined' ? TENJI_SPACING : (typeof require === 'function' ? (() => { try { return require('./spacing-data.js'); } catch (e) { return null; } })() : null));
+  // 日本点字委員会『日本の点字』の点字版で多い形（タイプ ライター、ライト ハウス、…ノミナラズ）
+  if (SPACING) {
+    Object.assign(SPACING.split, { 'タイプライター': 'タイプ ライター', 'アンダーライン': 'アンダー ライン', 'カセットテープ': 'カセット テープ',
+      'コーテーションマーク': 'コーテーション マーク', 'クォーテーションマーク': 'クォーテーション マーク', 'クオーテーションマーク': 'クオーテーション マーク' });
+    Object.assign(SPACING.join, { 'ノミ ナラズ': 1, 'テンジ ヨミ': 1 });
+  }
   // ---------- 読みの直しの表（js/read-fix.js）----------
   // 国立国会図書館「振り仮名注釈コーパス（青空文庫コーパス）」で、点訳の読みが多くの作品で同じに決まっているのに、
   // 辞書の読みが違う語（云った ユッタ → イッタ、曹操 ソーミサオ → ソーソー、殆んど ホトンドンド → ホトンド など）
@@ -595,6 +601,10 @@
     let s = MARK_RE.test(line) ? line.replace(MARK_RE, MARK + ' ') : line.replace(BULLET_RE, '');
     // 行頭の ※・＊ は星印（⠔⠔＋マスあけ）。「※1 」のような注の番号だけは注記符のまま（公式の点字データの書き方）
     if (/^[ 　]*[※＊*](?![ 　]?[0-9０-９]{1,2}(?![0-9０-９一-鿿々（(.．,，]))/.test(s)) s = s.replace(/^[ 　]*[※＊*][ 　]*/, MARK + ' ');
+    // 文中で棒線として使われた「－」（前置き － 私と点字、について－、－』）は棒線（⠒⠒）にする（日本点字委員会『日本の点字』の点字版）。
+    // 数字・英字のあいだ（1－2、JR－東）や、片仮名のあと（センタ－ のような長音の代わり）はそのまま
+    s = s.replace(/([一-鿿々ぁ-ゖ])－(?=[一-鿿々ぁ-ゖ][^－\n]{0,40}－(?:[ 　]|$|[』」）)]))/g, '$1―'); // 対になった － の始まり（「視覚障害－その研究と情報－」）
+    s = s.replace(/(^|[ 　])－(?=[ 　]|$|[』」）)])/g, '$1―').replace(/([^ 　0-9０-９A-Za-zＡ-Ｚａ-ｚ－\-ァ-ヺー])－(?=[ 　]|$|[』」）)])/g, '$1―');
     // 漢字の語と語のあいだの中点（小・中学校）は、中点のあとをあける（公式：ショー・ チューガッコー 257：0）
     s = s.replace(/([一-鿿々])・(?=[一-鿿々])/g, (m, a, o, str) => /[〇一二三四五六七八九十百千]/.test(a) && /[〇一二三四五六七八九十]/.test(str[o + 2] || '') ? m : a + '・ ');
     // PDF の均等割り付けで、1字ずつあいた文（こ の ほ か 、 使 用 者 に よ る）は、あきを詰める（3字以上続くときだけ）
@@ -1581,6 +1591,8 @@
         }
       }
       if (isSpace(c)) { out += SIGN.BLANK; inNum = false; inLatin = false; continue; }
+      // 年号の略（'80年代）：数符のあとにアポストロフィ（⠼⠄⠓⠚。日本点字委員会『日本の点字』）
+      if ((c === "'" || c === '’') && next && isDigit(next) && !inNum && !inLatin) { out += SIGN.NUM + '⠄'; inNum = true; continue; }
       if (isDigit(c)) {
         if (!inNum) out += SIGN.NUM;
         inNum = true;
@@ -1616,7 +1628,7 @@
         continue;
       }
       if (isKana(c)) {
-        if (inNum && NUMLIKE_KANA.has(c)) out += SIGN.TSUNAGI;
+        if (inNum && NUMLIKE_KANA.has(c) && !/^[ャュョァィゥェォヮ]$/.test(next || '')) out += SIGN.TSUNAGI; // 拗音・特殊音（1リョー ⠼⠁⠈⠚⠒）は前置の点で始まるので、つなぎ符はいらない
         inNum = false; inLatin = false;
         const pair = c + (next || '');
         let done = false;
@@ -2070,6 +2082,7 @@
       // 数符
       if (c === '⠼') {
         let j = i + 1, num = '';
+        if (s[j] === '⠄' && REV_DIGIT[s[j + 1]] !== undefined) { num = "'"; j++; } // 年号の略 ⠼⠄⠓⠚ → '80
         while (j < s.length) {
           if (REV_DIGIT[s[j]] !== undefined) { num += REV_DIGIT[s[j]]; j++; continue; }
           if ((s[j] === '⠂' || s[j] === '⠄') && REV_DIGIT[s[j + 1]] !== undefined) { num += s[j] === '⠂' ? '.' : ','; j++; continue; }
@@ -2269,7 +2282,7 @@
   const PUNCTS = new Set('。、，．？！?!・…‥'.split(''));
   const UNITS = new Set(['ド', 'エン', 'ドル', 'パーセント', 'パーミル', 'ユーロ', 'ポンド', 'セント', 'ウォン', 'カシド', 'ネン', 'ガツ', 'ニチ', 'ジ', 'フン', 'ビョー']);
   // ローマ数字・英字のあとの1字の助数詞（Ⅲ章 → III ショー）。辞書が人名などに読むのを防ぐ
-  const COUNTER = { '章': 'ショー', '節': 'セツ', '条': 'ジョー', '項': 'コー', '号': 'ゴー', '巻': 'カン', '部': 'ブ', '編': 'ヘン', '話': 'ワ', '回': 'カイ', '位': 'イ', '世': 'セイ', '型': 'ガタ', '版': 'ハン', '組': 'クミ', '期': 'キ', '類': 'ルイ', '式': 'シキ', '段': 'ダン', '級': 'キュー' };
+  const COUNTER = { '章': 'ショー', '節': 'セツ', '条': 'ジョー', '項': 'コー', '号': 'ゴー', '巻': 'カン', '部': 'ブ', '話': 'ワ', '回': 'カイ', '位': 'イ', '世': 'セイ', '型': 'ガタ', '組': 'クミ', '期': 'キ', '類': 'ルイ', '式': 'シキ', '段': 'ダン', '級': 'キュー' };
   const SPACED = new Set(['→', '←', '↔', '＝']); // 前後を1マスあける記号
   // 1字の接頭語で、あとを区切るもの（約・満は数の前：ヤク 2000ニン 1731：1、マン 1サイ 4479：1。翌：ヨク エイギョービ 35：8）
   const SEP_PREFIX = new Set(['各', '旧', '新', '毎', '全', '現', '前', '両', '故', '総', '約', '満', '翌']);
@@ -2489,12 +2502,12 @@
         }
       }
       const isNum = t.pos === '名詞' && t.pos_detail_1 === '数';
-      // 二重・三重（ニジュー・サンジュー、二重母音）、一重・八重は数字にしない。二重まぶたはフタエ
+      // 二重・三重は数字（2ジュー・3ジュー。日本点字委員会『日本の点字』：2ジュー 16・ニジュー 0）。一重・八重・二重まぶた（ヒトエ・ヤエ・フタエ）は仮名
       if (isNum && /^[一二三八]$/.test(t.surface_form) && tokens[i + 1] && /^重/.test(tokens[i + 1].surface_form) && (/^[二三]$/.test(t.surface_form) || tokens[i + 1].surface_form === '重')) {
         const n1 = tokens[i + 1], n2 = tokens[i + 2], d = t.surface_form;
         const futae = n1.surface_form === '重' && (d === '一' || d === '八' || (d === '二' && n2 && /^(まぶた|瞼|あご|顎)/.test(n2.surface_form)));
         const tail = n1.pronunciation && n1.pronunciation !== '*' ? n1.pronunciation : n1.reading && n1.reading !== '*' ? n1.reading : 'ジュー';
-        const rd = futae ? { '一': 'ヒトエ', '二': 'フタエ', '八': 'ヤエ' }[d] : (d === '二' ? 'ニ' : 'サン') + tail;
+        const rd = futae ? { '一': 'ヒトエ', '二': 'フタエ', '八': 'ヤエ' }[d] : (d === '二' ? '2' : '3') + tail;
         res.push({ surface_form: d + n1.surface_form, pos: '名詞', pos_detail_1: '一般', reading: rd, pronunciation: rd });
         i++; continue;
       }
@@ -2541,8 +2554,13 @@
         const pn = res.length && res[res.length - 1].pos === '名詞' && !/^(の|その|この|当該)$/.test(res[res.length - 1].surface_form);
         res.push({ surface_form: '長', pos: '名詞', pos_detail_1: pn ? '接尾' : '一般', reading: 'チョウ', pronunciation: 'チョー' }); continue;
       }
+      // 「開催し次の事項」：動詞のあとの 次 は接尾語でなく ツギ（日本点字委員会：カイサイシ ツギノ）
+      if (t.surface_form === '次' && t.pos_detail_1 === '接尾' && res.length && res[res.length - 1].pos === '動詞') {
+        res.push({ ...t, pos_detail_1: '一般', reading: 'ツギ', pronunciation: 'ツギ' }); continue;
+      }
       // 名詞のあとの「元」は接尾語（派遣元 ハケンモト）
-      if (t.surface_form === '元' && t.pos === '接頭詞' && res.length && res[res.length - 1].pos === '名詞') {
+      if (t.surface_form === '元' && t.pos === '接頭詞' && res.length && res[res.length - 1].pos === '名詞' && res[res.length - 1].pos_detail_2 !== '人名' &&
+        !(res[res.length - 1].pos_detail_1 === '接尾' && res[res.length - 2] && res[res.length - 2].pos_detail_2 === '人名' && tokens[i + 1] && tokens[i + 1].pos === '名詞')) {
         res.push({ ...t, pos: '名詞', pos_detail_1: '接尾' }); continue;
       }
       // 「一条」「二項」のように1語になった漢数字＋条・項・号は、数字と分ける（ダイ1ジョー）
@@ -2554,7 +2572,10 @@
       }
       for (const n of [5, 4, 3, 2]) {
         const w = tokens.slice(i, i + n).map(x => x.surface_form).join('');
-        if (i + n <= tokens.length && WORD_READ[w]) { res.push({ surface_form: w, pos: '名詞', pos_detail_1: '一般', reading: WORD_READ[w] }); i += n - 1; joined = true; break; }
+        if (i + n <= tokens.length && WORD_READ[w]) {
+          const nm = NAME_WORDS.has(w); // 人名として読む語は、あとの敬称を区切れるように人名の印をつける
+          res.push({ surface_form: w, pos: '名詞', pos_detail_1: nm ? '固有名詞' : '一般', pos_detail_2: nm ? '人名' : '*', nameWord: nm, reading: WORD_READ[w] }); i += n - 1; joined = true; break;
+        }
       }
       if (joined) continue;
       // 連語の格助詞（に対して・について・として・という・による など）は、助詞と動詞の部分に分ける
@@ -2584,6 +2605,15 @@
   function tokenKana(t, prev, next, opts) {
     const surf = t.surface_form;
     if (t.fixKana) return { kana: t.fixKana };
+    // 「何の」「何と」「何で」「何人」「何種類」はナン（日本点字委員会：ナンノ 12・ナニノ 0）
+    if (surf === '何' && t.reading === 'ナニ' && next && (/^(の|と|で|だ|です|でしょう|て|ぞ|なり|ら)$/.test(next.surface_form) || next.pos_detail_1 === '助数詞' ||
+      /^(種類|人|回|度|年|日|時|時間|個|枚|本|冊|台|歳|才|月|週|か月|カ月|ヶ月|倍|番|階|件|分|秒|色|通り|割|点|位|社|校|曲|杯|匹|頭|羽|足|千|百|万|十)$/.test(next.surface_form))) return { kana: 'ナン' };
+    // 行（クダリ）は、文書の「行」（ツギノ ギョー、サ ギョー）。辞書のクダリはほとんど誤り（振り仮名注釈コーパス：ギョー 58・クダリ 0）
+    if (surf === '行' && (t.reading === 'クダリ' || (prev && /^[ぁ-ゖァ-ヺ]$/.test(prev.surface_form)))) return { kana: 'ギョー' };
+    // 盲は、熟語・並べた語の中ではモー（盲・ろう、大阪市盲、附属盲。日本点字委員会）。単独（盲の）は辞書の読みのまま
+    if (surf === '盲' && ((prev && /^(名詞|接頭詞)$/.test(prev.pos) && !prev.isNumber) || (next && next.pos === '名詞' && next.pos_detail_1 !== '数') || (prev && /^[・、]$/.test(prev.surface_form)) || (next && /^[・、]$/.test(next.surface_form)))) return { kana: 'モー' };
+    // 仮名はカナ。名前のあとの「（仮名）」だけカメイ
+    if (surf === '仮名' && t.pos === '名詞') return { kana: prev && /^[（(]$/.test(prev.surface_form) && next && /^[）)]$/.test(next.surface_form) ? 'カメイ' : 'カナ' };
     if (surf === '々' && prev && prev._kana && /^\p{Script=Han}$/u.test(prev.surface_form)) return { kana: prev._kana };
     if (t.wd) return { kana: WEEKDAY[surf] };
     if (t.fuse) return { kana: surf };
@@ -2598,6 +2628,8 @@
       // 「1組」「2組」はヒトクミ・フタクミ（公式：ヒトクミ 1311・1クミ 59）。「1年1組」（学級）は数字のまま
       if (next && next.surface_form === '組' && /^[一二12]$/.test(surf) && !(prev && /^(年|学年)$/.test(prev.surface_form))) return { kana: /^[一1]$/.test(surf) ? 'ヒトクミ' : 'フタクミ', eatNext: true };
       if (next && next.surface_form === '口' && /^[一二12]$/.test(surf)) return { kana: /^[一1]$/.test(surf) ? 'ヒトクチ' : 'フタクチ', eatNext: true };
+      // 「1マス」「2マス」はヒトマス・フタマス（日本点字委員会の点字：ヒトマス 24・1マス 0）
+      if (next && next.surface_form === 'マス' && /^[一二12]$/.test(surf)) return { kana: /^[一1]$/.test(surf) ? 'ヒトマス' : 'フタマス', eatNext: true };
       // 「4月1日」の日：1〜10日・20日は和語（ツイタチ・フツカ…ハツカ）、14日・24日は「14カ」、ほかは「15ニチ」
       if (next && next.surface_form === '日' && prev && prev.surface_form === '月' && /^[0-9]{1,2}$/.test(surf)) {
         const n = +surf;
@@ -2606,8 +2638,8 @@
       }
       // 月のない「5日」（週5日・5日間）も、2〜10日・20日は和語（イツカ）、14日・24日は「14カ」。漢数字（三日・十日・二十日）も同じ
       const dn = /^[0-9]{1,2}$/.test(surf) ? +surf : smallKanjiNum(surf);
-      // 「第三日」「二、三日」「両三日」は数のまま（ダイ3ニチ、2、3ニチ）
-      if (next && /^日間?$/.test(next.surface_form) && dn > 0 && !(prev && /^(月|第|両|数|幾|、|・|，|～|〜|-)$/.test(prev.surface_form))) {
+      // 「第三日」「二、三日」「両三日」は数のまま（ダイ3ニチ、2、3ニチ）。「5日～6日」はイツカ～ムイカ
+      if (next && /^日間?$/.test(next.surface_form) && dn > 0 && !(prev && /^(月|第|両|数|幾|、|，)$/.test(prev.surface_form))) {
         const n = dn, kan = next.surface_form === '日間' ? 'カン' : '';
         const W = { 2: 'フツカ', 3: 'ミッカ', 4: 'ヨッカ', 5: 'イツカ', 6: 'ムイカ', 7: 'ナノカ', 8: 'ヨーカ', 9: 'ココノカ', 10: 'トオカ', 20: 'ハツカ' };
         if (W[n]) return { kana: W[n] + kan, eatNext: true, day: true };
@@ -2684,6 +2716,38 @@
     if (t.wd && !prev.wd && /^(名詞|接頭詞)$/.test(prev.pos) && !prev.isNumber && !OPEN_BRACKETS.has(ps) && !PUNCTS.has(ps) && !ATTACH.has(ps)) return true;
     if (prev.pos === '連体詞' && p === '名詞' && !/^(よう|ほか|他)$/.test(surf)) return true;
     if (/^(その他|その外)$/.test(surf)) return true;
+    // 人名のあとの敬称・肩書き（さん・様・氏・君・ちゃん・著）は区切る（トーヤマ サン、コバヤシ カズヒロ サン、フクイ テツヤ チョ。
+    // 日本点字委員会の点字：姓名のあと 区切り 420・続け 2、姓・名だけのあと 区切り 858・続け 37）。お母さん・八百屋さんのような普通の名詞のあとは続ける
+    if (d1 === '接尾' && t.pos_detail_2 === '人名' && prev.pos === '名詞' && !prev.fuse && !isLatinWord(ps) && !/屋$/.test(ps) && !(ctx.pp && ctx.pp.pos === '接頭詞') &&
+      (prev.pos_detail_1 === '固有名詞' || prev.nameWord || (/^[ァ-ヺー]+$/.test(ps) && ctx.pp && ctx.pp.pos_detail_2 === '人名'))) return true;
+    // 英字のあとの敬称（A クン、M サマ）・自立する名詞（K センセイ、CD ジショ、PDF ケイシキ）は区切る。1拍の 氏 や接尾語（A氏、Aガタ、Rオン）はつなぎ符で続ける
+    if (isLatinWord(ps) && p === '名詞' && /[一-鿿]/.test(surf) && moraCount(t.reading && t.reading !== '*' ? t.reading : surf) >= 2 &&
+      ((d1 === '接尾' && t.pos_detail_2 === '人名') || /^(一般|サ変接続|形容動詞語幹)$/.test(d1))) return true;
+    // 名詞＋ない（問題ない、間違いない、申し訳ない）は区切る（モンダイ ナイ 15：0、マチガイ ナイ 8：0。仕方ない シカタナイ は続ける）
+    if (prev.pos_detail_1 === 'ナイ形容詞語幹' && /^な(い|く|かっ|けれ|さ)/.test(surf) && !/^(仕方|しかた|しょう|しよう|他愛|たわい|味気|あじけ|素っ気|そっけ|勿体|もったい|頼り|たより|何気|なにげ|さりげ|大人気|おとなげ|心許|こころもと|面目|めんぼく|滅相|めっそう|拠所|よんどころ|やるせ|せわし|ぎこち|おぼつか|あっけ|えげつ|かたじけ|はした|つまら|切|せつ)$/.test(ps)) return true;
+    // 名詞のあとの「ほか」は区切る（カイチョー ホカ。日本点字委員会 351：1、公式の点字データも センター ホカ）
+    if (/^(ほか|外)$/.test(surf) && p === '名詞' && d1 === '副詞可能' && prev.pos === '名詞') return true;
+    if (/^(ほか|外)$/.test(ps) && prev.pos_detail_1 === '副詞可能' && p === '名詞' && !['接尾', '非自立'].includes(d1)) return true; // 会長ほか 委員（ホカ イイン）
+    // 人名のあとの 元・故・前 などは区切る（アサ ヒロシ モト カイチョー）
+    if (p === '接頭詞' && /^(元|故|前|現|旧)$/.test(surf) && (prev.pos_detail_2 === '人名' || prev.nameWord)) return true;
+    // 副詞として使う「一番」のあとは区切る（イチバン スキナ、イチバン キニ ナル。日本点字委員会）
+    if (/^(一番|いちばん)$/.test(ps) && prev.pos_detail_1 === '副詞可能' && p === '名詞' && (d1 === '形容動詞語幹' || surf === '気')) return true;
+    // 「1マスあけ」の あけ は区切る（ヒトマス アケ 141：59）
+    if (/ヒトマス$/.test(prev._kana || ps) && /^(あけ|空け|明け)/.test(surf)) return true;
+    // 英字のあとの3拍以上の片仮名の語は区切る（L サイズ、E メール。日本点字委員会『日本の点字』）。2拍以下はつなぎ符で続ける
+    if (isLatinWord(ps) && p === '名詞' && !['接尾', '数'].includes(d1) && /^[ァ-ヺー]+$/.test(surf) && moraCount(surf) >= 3) return true;
+    // 「違いない」の ない、「〜てもよい」の よい は区切る（チガイ ナイ、シテモ ヨイ。日本点字委員会）
+    if (ps === '違い' && t.basic_form === 'ない') return true;
+    if (/^(よい|良い|いい)$/.test(surf) && ps === 'も' && prev.pos === '助詞') return true;
+    // 数のあいだの 対 は前後を区切る（1 タイ 1）
+    if ((surf === '対' && prev.isNumber) || (ps === '対' && t.isNumber && prev.pos === '名詞')) return true;
+    // 「のみならず」は続ける（ユーザーノミナラズ）。「何種類」「何人」の 何（ナン）のあとは続ける
+    if (ps === 'のみ' && /^なら/.test(surf)) return false;
+    if (ps === '何' && prev._kana === 'ナン' && p === '名詞') return false;
+    // 年号の略（'80年代）は、アポストロフィのあとの数を続ける
+    if (/^['’‘]$/.test(ps) && t.isNumber) return false;
+    // 「日本点字委員会編」の 編 は区切る（イインカイ ヘン）
+    if (surf === '編' && d1 === '接尾' && prev.pos === '名詞' && !prev.isNumber && prev.pos_detail_1 !== '数') return true;
     // 「ないものの」の ものの は区切る（公式 ナイ モノノ 68：0）
     if (surf === 'ものの' && p === '助詞') return true;
     if ((surf === '（' || surf === '(') && !PUNCTS.has(ps) && !OPEN_BRACKETS.has(ps) && prev.pos !== '助詞') return false; // 補足のカッコは前の語に続ける（ハイリョ（ホー…）
@@ -2730,6 +2794,8 @@
       if (prev.pos === '名詞' && !['接尾', '非自立', '数', '代名詞'].includes(prev.pos_detail_1) && !prev.isNumber && !t.isNumber) {
         if (prev.pos_detail_3 === '姓' && t.pos_detail_3 === '名') return true;
         if (isLatinWord(ps) || isLatinWord(surf)) return false;
+        // 2拍以下の地名・人名のあとの3拍以上の語も区切る（パリ モーガッコー 18：0、パリ クンモーイン、チバ ダイガク。日本点字委員会）
+        if ((prev.pos_detail_1 === '固有名詞' || prev.nameWord) && ctx.curMora >= 3 && /^[一-鿿々ァ-ヺー]/.test(surf)) return true;
         // 1字の名詞＋2字のサ変名詞は区切る（ホー イハン、ガク カイテイ）
         if (/^[一-鿿]$/.test(ps) && prev.pos_detail_1 === '一般' && d1 === 'サ変接続' && /^[一-鿿]{2}$/.test(surf) && !(ctx.segMora > ctx.prevMora)) return true;
         return Math.max(ctx.prevMora, ctx.segMora || 0) >= 3 && ctx.curMora >= 3; // 複合語の切れ続き（ザイエン キカン）
@@ -2745,7 +2811,7 @@
       if (t.basic_form === 'する' && prev.pos === '名詞' && prev.pos_detail_1 !== '接尾' && /^[一-鿿]$/.test(ps) && !((ctx.segMora || 0) > (ctx.prevMora || 0))) return false; // 愛する（多様化 シテ は区切る）
       // 「ください」は区切る（オモーシコミ クダサイ 198：0）。「お受けできません」の できる も区切る
       if (/^(くださ|下さ)/.test(surf)) return true;
-      if (/^(できる|する|いたす|致す|いただく|頂く|願う|ねがう)$/.test(t.basic_form || '') && prev.pos === '動詞' && ctx.honorific) return true; // オウケ デキル、オススメ シマス、オモチ イタダク（公式 31：0）
+      if (/^(できる|する|いたす|致す|いただく|頂く|いただける|頂ける|願う|ねがう)$/.test(t.basic_form || '') && prev.pos === '動詞' && ctx.honorific) return true; // オウケ デキル、オススメ シマス、オモチ イタダク（公式 31：0）
       // 「申し込みできる」：動詞の連用形（名詞のように使う形）のあとの できる は区切る（公式：モーシコミ デキ 97：0）
       if (/^(できる|いただく|頂く)$/.test(t.basic_form || '') && prev.pos === '動詞' && /^連用/.test(prev.conjugated_form || '') && prev.pos_detail_1 === '自立' && Array.from(ps).length >= 2 && /[一-鿿]/.test(ps)) return true;
       if (['てる', 'でる', 'とく', 'どく', 'ちゃう', 'じゃう', 'ちまう'].includes(t.basic_form)) return false;
@@ -2775,12 +2841,39 @@
     '匹': d => [1, 6, 8, 0].includes(d) ? 'ピキ' : d === 3 ? 'ビキ' : 'ヒキ',
     '発': d => [1, 6, 8, 0].includes(d) ? 'パツ' : 'ハツ',
     '泊': d => [1, 3, 4, 6, 8, 0].includes(d) ? 'パク' : 'ハク',
+    '拍': d => [1, 3, 4, 6, 8, 0].includes(d) ? 'パク' : 'ハク', // 3拍 → 3パク（日本点字委員会）
+    '版': d => [1, 3, 6, 8, 0].includes(d) ? 'パン' : 'ハン', // 第3版 → ダイ3パン
+    '編': d => [1, 3, 6, 8, 0].includes(d) ? 'ペン' : 'ヘン', // 第1編 → ダイ1ペン
     '歩': d => [1, 6, 8, 0].includes(d) ? 'ポ' : d === 3 ? 'ボ' : 'ホ',
     '分間': d => ([1, 3, 4, 6, 8, 0].includes(d) ? 'プン' : 'フン') + 'カン',
     '階': d => d === 3 ? 'ガイ' : 'カイ'
   };
   // 辞書の読みが、点訳のふつうの読みと違う語
+  // 人名として読む語（日本の点字の歴史に出てくる人など）
+  const NAME_WORDS = new Set(['石川倉次', '小西信八', '左近允孝之進', '鳥居篤治郎', '本間一夫', '阿佐博', '中村京太郎', '好本督', '岩橋武夫', '熊谷鉄太郎', '阿佐', '直居鉄', '直居']);
   const WORD_READ = { '毎年': 'マイネン', '如何': 'イカン', '上方': 'ジョーホー', '車いす': 'クルマイス', '車椅子': 'クルマイス',
+    // 日本点字委員会『日本の点字』（27〜45号）・日本点字図書館の資料の点字版と比べて分かった読み（点字・視覚障害の分野の語など）
+    '日点委': 'ニッテンイ', '日点': 'ニッテン', '日点研': 'ニッテンケン', '墨字': 'スミジ', '墨字版': 'スミジバン', '墨点字': 'スミテンジ',
+    '図形': 'ズケイ', '盲教育': 'モーキョーイク', '盲教育界': 'モーキョーイクカイ', '盲教育史': 'モーキョーイクシ', '盲学生': 'モーガクセイ', '盲界': 'モーカイ', '盲生': 'モーセイ',
+    '盲ろう': 'モーロー', '盲聾': 'モーロー', '盲ろう者': 'モーローシャ', '盲聾者': 'モーローシャ', '盲字': 'モージ', '盲児': 'モージ', '盲唖': 'モーア', '盲啞': 'モーア',
+    '訓盲': 'クンモー', '訓盲院': 'クンモーイン', '訓盲点字': 'クンモー テンジ', '全日盲研': 'ゼンニチモーケン', '日盲委': 'ニチモーイ', '日盲連': 'ニチモーレン', '日盲社協': 'ニチモーシャキョー',
+    '触読': 'ショクドク', '触読者': 'ショクドクシャ', '触図': 'ショクズ', '触地図': 'ショクチズ', '触知': 'ショクチ', '触察': 'ショクサツ',
+    '語': 'ゴ', '語種': 'ゴシュ', '語例': 'ゴレイ', '点字仮名': 'テンジガナ', '仮名交じり': 'カナマジリ', '仮名交じり文': 'カナマジリブン', '仮名文字': 'カナモジ',
+    '中点': 'ナカテン', '行替え': 'ギョーガエ', '行移し': 'ギョーウツシ', '詩行符': 'シギョーフ', '大文字': 'オオモジ', '大文字符': 'オオモジフ', '小文字符': 'コモジフ',
+    '長音符': 'チョーオンフ', '撥音符': 'ハツオンフ', '数符': 'スーフ', '閉じ符号': 'トジフゴー', '点筆': 'テンピツ', '点字本': 'テンジボン', '点毎': 'テンマイ', '出版所': 'シュッパンジョ',
+    '白杖': 'ハクジョー', '鍼灸': 'シンキュー', '鍼灸師': 'シンキューシ', '鍼按': 'シンアン', '短形語': 'タンケイゴ', '可読性': 'カドクセイ',
+    '英米': 'エイベイ', '亜鉛板': 'アエンバン', '街中': 'マチナカ', '特化': 'トッカ', '論文集': 'ロンブンシュー', '高等学校長': 'コートー ガッコーチョー',
+    '日本点字図書館': 'ニッポン テンジ トショカン', '東日本': 'ヒガシ ニホン', '西日本': 'ニシ ニホン', '大日本': 'ダイニッポン',
+    '五十音': '50オン', '五線譜': '5センフ', '百年': '100ネン', 'もう一度': 'モー 1ド', '我が国': 'ワガクニ', '関西学院': 'カンセイ ガクイン',
+    '毎日新聞': 'マイニチ シンブン', '毎日新聞社': 'マイニチ シンブンシャ', '東京教育大学': 'トーキョー キョーイク ダイガク',
+    'そういった': 'ソー イッタ', 'こういった': 'コー イッタ', 'ああいった': 'アー イッタ', 'どういった': 'ドー イッタ', 'それにしても': 'ソレニ シテモ', 'いずれにしても': 'イズレニ シテモ',
+    'お変わりありません': 'オカワリ アリマセン', '言うまでもなく': 'イウマデモ ナク', '異穴': 'イケツ', '経穴': 'ケイケツ', '各氏': 'カク シ', 'あはき': 'アハキ', 'あはき師': 'アハキシ',
+    '両先生': 'リョーセンセイ', '両氏': 'リョーシ', '六つ星': 'ムツボシ', '全視情協': 'ゼンシジョーキョー', '非営利': 'ヒ エイリ', '日本シリーズ': 'ニッポン シリーズ',
+    '日本放送出版協会': 'ニッポン ホーソー シュッパン キョーカイ', '日本点訳奉仕団': 'ニッポン テンヤク ホーシダン', '直居': 'ナオイ', '訓盲院': 'クンモーイン', 'てびき': 'テビキ', '前置': 'ゼンチ', '一文': '1ブン', '一番星': 'イチバンボシ', '数多く': 'カズオオク', '数多い': 'カズオオイ', '切れ続き': 'キレツヅキ', '両界': 'リョーカイ',
+    '日本盲人図書館': 'ニッポン モージン トショカン', '日本ライトハウス': 'ニッポン ライトハウス',
+    // 点字の歴史の人名（姓と名のあいだは区切る）
+    '石川倉次': 'イシカワ クラジ', '小西信八': 'コニシ ノブハチ', '左近允孝之進': 'サコンジョー コーノシン', '鳥居篤治郎': 'トリイ トクジロー', '本間一夫': 'ホンマ カズオ',
+    '阿佐博': 'アサ ヒロシ', '中村京太郎': 'ナカムラ キョータロー', '好本督': 'ヨシモト タダス', '岩橋武夫': 'イワハシ タケオ', '熊谷鉄太郎': 'クマガイ テツタロー', '阿佐': 'アサ', '直居鉄': 'ナオイ テツ',
     // 音声学の用語（国際音声記号の表の名前：両唇 リョーシン・硬口蓋 コーコーガイ・反り舌 ソリジタ・前舌 ゼンゼツ・強勢 キョーセイ）
     '両唇': 'リョーシン', '両唇音': 'リョーシンオン', '唇歯': 'シンシ', '唇歯音': 'シンシオン', '円唇': 'エンシン', '非円唇': 'ヒエンシン', '唇音': 'シンオン', '唇音化': 'シンオンカ',
     '硬口蓋': 'コーコーガイ', '硬口蓋音': 'コーコーガイオン', '硬口蓋化': 'コーコーガイカ', '口蓋化': 'コーガイカ', '軟口蓋化': 'ナンコーガイカ', '咽頭化': 'イントーカ',
@@ -2812,7 +2905,8 @@
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイネン', 'マイトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
-    'この間': ['コノアイダ', 'コノカン'], '大勢': ['オオゼイ', 'タイセイ'], '身体': ['シンタイ', 'カラダ'],
+    'この間': ['コノカン', 'コノアイダ'], '博士': ['ハカセ', 'ハクシ'], '塩谷': ['シオヤ', 'シオノヤ', 'エンヤ'], '克己': ['コッキ', 'カツミ', 'カツヨシ'],
+    '英司': ['エイジ', 'ヒデジ'], '菅野': ['カンノ', 'スガノ'], '南谷': ['ミナミタニ', 'ミナタニ'], '大勢': ['オオゼイ', 'タイセイ'], '身体': ['シンタイ', 'カラダ'],
     'その後': ['ソノゴ', 'ソノ アト', 'ソノ ノチ'], 'その他': ['ソノ ホカ', 'ソノタ'],
     '一日': ['イチニチ', 'ツイタチ'], '今日': ['キョー', 'コンニチ'], '明日': ['アシタ', 'アス', 'ミョーニチ'],
     '昨日': ['キノー', 'サクジツ'], '日本': ['ニホン', 'ニッポン'], '上手': ['ジョーズ', 'ウワテ', 'カミテ'],
@@ -2839,7 +2933,8 @@
       return { surface: 'の方', kana, options: person ? ['カタ', 'ホー'] : ['ホー', 'カタ'] };
     }
     // 「〜の下、」「〜の下で」：モト（認識の下、指導の下で）
-    if (surf === '下' && p1 && p1.surface_form === 'の' && n1 && /^(、|で|に)$/.test(n1.surface_form) && p2 && p2.pos === '名詞' && p2.pos_detail_1 === 'サ変接続') {
+    if (surf === '下' && p1 && p1.surface_form === 'の' && n1 && /^(、|で|に)$/.test(n1.surface_form) && p2 && p2.pos === '名詞' &&
+      (p2.pos_detail_1 === 'サ変接続' || p2.pos_detail_2 === '人名' || p2.nameWord || /(理事|理事長|会長|社長|先生|教授|博士|監督|部長|校長|委員長|師匠|恩師|両親|父|母|主人|殿様|将軍|指揮|名)$/.test(p2.surface_form))) {
       return { surface: 'の下', kana: 'モト', options: ['モト', 'シタ'] };
     }
     // 2字の漢語＋「前」：マエと読んで区切る（施行前 シコー マエ、改正前 カイセイ マエ）
@@ -2853,11 +2948,28 @@
     if (surf === '中' && p1 && /^(項|条|号|欄|表|図|文|本文|ただし書)$/.test(p1.surface_form)) return { surface: '中', kana: 'チュー', options: ['チュー', 'ナカ'], attach: true };
     // 「〜の間」「〜との間」：アイダ（当分の間、国民の間に）
     if (surf === '間' && p1 && p1.surface_form === 'の' && t.reading === 'マ') return { surface: 'の間', kana: 'アイダ', options: ['アイダ', 'マ', 'カン'] };
+    // 「入院していた間に」「間に〜を挿入する」：た・ない・ている のあとや文の初めの 間 もアイダ（日本点字委員会：アイダニ 155・マニ 57）。「寝る間も」はマ
+    if (surf === '間' && t.reading === 'マ' && n1 && /^(に|は|も|、|じゅう|中)$/.test(n1.surface_form) &&
+      (!p1 || /^[。、「『（(　 ]$/.test(p1.surface_form) || (p1.pos === '助動詞' && /^(た|だ|ない|ぬ)$/.test(p1.surface_form)) || (p1.pos === '動詞' && p1.pos_detail_1 === '非自立'))) return { surface: '間', kana: 'アイダ', options: ['アイダ', 'マ'] };
+    // 「後に、」「後に〜を開いた」：文や節の初めの 後に はノチニ（日本点字委員会：ノチニ）
+    if (surf === '後' && t.pos === '名詞' && n1 && n1.surface_form === 'に' && (!p1 || /^[。、「『（(　 ]$/.test(p1.surface_form))) return { surface: '後', kana: 'ノチ', options: ['ノチ', 'アト', 'ゴ'] };
+    // 「この種の」「その種の」：シュ（日本点字委員会：コノ シュノ 14：0）
+    if (surf === '種' && p1 && /^(この|その|あの|どの|同|各)$/.test(p1.surface_form) && n1 && n1.surface_form === 'の') return { surface: '種', kana: 'シュ', options: ['シュ', 'タネ'] };
+    // 「小・中・高」「中・高等部」の 中 はチュー
+    if (surf === '中') {
+      // 中点のあとのあき（ショー・ チュー）は飛ばして前後を見る
+      const sk = (k, d) => { while (tokens[k] && /^[\s　]+$/.test(tokens[k].surface_form)) k += d; return tokens[k]; };
+      const a1 = sk(i + 1, 1), a2 = a1 ? sk(tokens.indexOf(a1) + 1, 1) : null, b1 = sk(i - 1, -1), b2 = b1 ? sk(tokens.indexOf(b1) - 1, -1) : null;
+      if ((a1 && a1.surface_form === '・' && a2 && /^高/.test(a2.surface_form)) || (b1 && b1.surface_form === '・' && b2 && /^(小|中|小学)$/.test(b2.surface_form))) return { surface: '中', kana: 'チュー', options: ['チュー', 'ナカ'] };
+    }
+    // 人名や学位のあとの 博士 はハクシ（那珂通世博士 ナカ ミチヨ ハクシ、文学博士、博士課程。日本点字委員会：ハクシ 205・ハカセ 1）。ふだんはハカセ
+    if (surf === '博士' && t.pos === '名詞' && ((p1 && (p1.pos_detail_2 === '人名' || p1.nameWord || /学$/.test(p1.surface_form))) || (n1 && /^(課程|号|論文|研究員|前期|後期|学位)/.test(n1.surface_form)))) return { surface: '博士', kana: 'ハクシ', options: ['ハクシ', 'ハカセ'] };
     // 動詞のあとの「方」は人（希望する方は → キボー スル カタワ）
     if (surf === '方' && p1 && (p1.pos === '動詞' || p1.pos === '助動詞') && (t.pos_detail_1 === '非自立' || t.pos_detail_1 === '接尾')) {
       // 「読み方」（動詞の連用形＋方）は続けてカタ。「行ける方」「していない方」（人）は区切ってカタ。「した方がよい」（比べる）はホー
       const n2 = tokens[i + 2];
-      if (n1 && n1.surface_form === 'が' && n2 && /^(よい|良い|いい|良く|よく|まし|便利|楽|安全|確実|早い|効果)/.test(n2.surface_form)) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
+      // 比べる言い方（〜した方がよい、〜いく方が、〜した方が分かりやすい。日本点字委員会：ホーガ）
+      if (n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|まし|便利|楽|安全|確実|早い|効果|分かり|わかり|読み|望まし|自然|速い|速く|適切|適当|合理|無難|有利|安心|助か)/.test(n2.surface_form) || n2.surface_form === '、')) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
       if (p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || '')) return { surface: p1.surface_form + '方', kana: 'カタ', options: ['カタ', 'ホー'] };
       return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'], brk: true };
     }
@@ -2876,8 +2988,9 @@
     if (surf === '前' && p1 && p1.pos === '名詞' && /(込|込み|付|付け|続|続き)$/.test(p1.surface_form)) return { surface: p1.surface_form + '前', kana: 'マエ', options: ['マエ', 'ゼン'], brk: true };
     // 「年4回」「年に1度」の年はネン（公式 199：55、194：7）
     if (surf === '年' && t.pos === '名詞' && !(p1 && p1.isNumber) && n1 && (n1.isNumber || (n1.surface_form === 'に' && tokens[i + 2] && tokens[i + 2].isNumber))) return { surface: '年', kana: 'ネン', options: ['ネン', 'トシ'] };
-    // 「〜の数」「定める数」：スー（法令・統計の書き方）
-    if (surf === '数' && p1 && (/^(の|その|この|当該|同|総)$/.test(p1.surface_form) || p1.pos === '動詞') && t.reading === 'カズ') return { surface: '数', kana: 'スー', options: ['スー', 'カズ'] };
+    // 「当該数」「定める数」：スー（法令・統計の書き方）。「〜の数」「その数」はふつうカズ（日本点字委員会：ページノ カズ、テンノ カズ。小説の振り仮名もカズ 9：5）
+    if (surf === '数' && p1 && (/^(当該|同|総)$/.test(p1.surface_form) || p1.pos === '動詞') && t.reading === 'カズ') return { surface: '数', kana: 'スー', options: ['スー', 'カズ'] };
+    if (surf === '数' && p1 && /^(の|その|この)$/.test(p1.surface_form) && t.reading === 'カズ') return { surface: '数', kana: 'カズ', options: ['カズ', 'スー'] };
     // 「機関の長」「その長」：チョー
     if (surf === '長' && p1 && /^(の|その|当該|この)$/.test(p1.surface_form) && (!n1 || !/^(い|く|かっ|さ|すぎ)/.test(n1.surface_form))) return { surface: '長', kana: 'チョー', options: ['チョー', 'ナガ'] };
     return null;
@@ -2957,7 +3070,7 @@
           if (to) { r = { kana: to }; fixed = true; }
         }
       }
-      if (t.pos === '名詞' && !t.isNumber && r.kana && !ctxCheck && !fixed && opts && opts.tokenize && !['接尾', '非自立', '数', '代名詞'].includes(t.pos_detail_1)) {
+      if (t.pos === '名詞' && !t.isNumber && r.kana && !ctxCheck && !fixed && !WORD_READ[surf] && opts && opts.tokenize && !['接尾', '非自立', '数', '代名詞'].includes(t.pos_detail_1)) {
         const sp = splitCompound(t, r.kana, opts.tokenize);
         if (sp) r = Object.assign({}, r, { kana: sp, k0: r.kana });
       }
@@ -2968,6 +3081,7 @@
       ctx.curMora = moraOf(t, r.kana);
       ctx.nextIsCase = !!(tokens[i + 1] && tokens[i + 1].pos === '助詞' && /^(を|が|に|の|は|も|で|と)$/.test(tokens[i + 1].surface_form));
       ctx.honorific = !!(prev && tokens[i - 2] && tokens[i - 2].pos === '接頭詞' && /^(お|ご|御)$/.test(tokens[i - 2].surface_form) && prev.pos === '動詞');
+      ctx.pp = i >= 2 ? tokens[i - 2] : null;
       const brk = !ctx.attachHere && (needsBreak(t, prev, ctx) || ctx.forceBreak || !!(ctxCheck && ctxCheck.brk) || (!!t.lexBreak && !!prev));
       ctx.forceBreak = false; ctx.attachHere = false;
       // 調べる用：語ごとの読みを記録する（opts.trace に配列を渡したときだけ。ふだんは何もしない）
