@@ -2807,8 +2807,8 @@
     if (!H || typeof tokenize !== 'function') return tokens;
     const isH = t => /^[ぁ-ゖー]+$/.test(t.surface_form || '');
     // 句の頭（文の頭・読点や開きかっこのあと・大きな などのあと）。ここに助詞・助動詞・非自立の名詞が来るのはおかしい
-    const phraseStart = pv => !pv || (pv.pos === '記号' && !/^[」』）)〕］】”〉》]$/.test(pv.surface_form)) || pv.pos === 'フィラー' ||
-      (pv.pos === '連体詞' && !/^(この|その|あの|どの|こんな|そんな|あんな|どんな|こういう|そういう|ああいう|どういう|こうした|そうした|ああした)$/.test(pv.surface_form));
+    const phraseStart = pv => !pv || (pv.pos === '記号' && !/^[」』）)〕］】”〉》々〃ゝゞヽヾ]$/.test(pv.surface_form)) || pv.pos === 'フィラー' ||
+      (pv.pos === '連体詞' && !/^(この|その|あの|どの|こんな|そんな|あんな|どんな|こういう|そういう|ああいう|どういう|こうした|そうした|ああした|同じ|おなじ)$/.test(pv.surface_form)); // 同じでしょう、組々へ
     // 辞書がおかしく切ったかけらの字数（知らない語・小さい字で始まる語・1字の名詞や形容詞・ありえない1字の動詞・名詞の前でない接頭詞・
     // 数のない助数詞・を や「がある」の前の動詞・句の頭の助詞など）。置きかえた語（カタカナ）はかけらにしない
     const junkOf = (toks, pv, after) => {
@@ -2817,10 +2817,10 @@
         const t = toks[k], sf = t.surface_form, prev = k ? toks[k - 1] : pv, nx = toks[k + 1] || after, nx2 = toks[k + 2];
         if (!/^[ぁ-ゖー]+$/.test(sf) || t.hiraLex) continue;
         const bad = (t.word_type === 'UNKNOWN' && sf.length >= 2) || /^[ゃゅょぁぃぅぇぉゎ]/.test(sf) ||
-          (sf.length === 1 && ((t.pos === '名詞' && !/^(非自立|接尾|代名詞|数)$/.test(t.pos_detail_1)) || t.pos === '形容詞' || (t.pos === '動詞' && !/^[しさせすいきこくみえねでにへひ]$/.test(sf)))) ||
+          (sf.length === 1 && ((t.pos === '名詞' && !/^(非自立|接尾|代名詞|数)$/.test(t.pos_detail_1)) || t.pos === '形容詞' || (t.pos === '動詞' && !/^[しさせすいきこくみえねでにへひ]$/.test(sf) && !(t.pos_detail_1 === '接尾' && prev && /^(動詞|助動詞)$/.test(prev.pos))))) ||
           (t.pos === '接頭詞' && ((sf.length === 1 && !/^[おご]$/.test(sf)) || !nx || nx.pos !== '名詞')) ||
           (t.pos === '名詞' && t.pos_detail_2 === '助数詞' && !(prev && (prev.isNumber || prev.pos_detail_1 === '数'))) ||
-          (t.pos === '動詞' && t.pos_detail_1 === '自立' && nx && (nx.surface_form === 'を' || (nx.surface_form === 'が' && nx2 && /^(ある|あり|あっ|ない|なかっ|いる|い|でき)/.test(nx2.surface_form)))) ||
+          (t.pos === '動詞' && t.pos_detail_1 === '自立' && nx && (nx.surface_form === 'を' || (nx.surface_form === 'が' && nx2 && /^(ある|あり|あっ|ない|なかっ|いる|でき)|^い$/.test(nx2.surface_form)))) ||
           (t.pos === '動詞' && nx && nx.pos === '名詞' && /^(さま|さん|くん|ちゃん)$/.test(nx.surface_form)) ||
           (sf === 'ん' && t.pos === '名詞' && prev && prev.pos === '名詞' && !/^(な|の)$/.test(prev.surface_form)) ||
           (t.pos === '感動詞' && k > 0 && sf.length <= 3 && !/^(おい|ああ|ええ|まあ|はい|いや|いいえ|うん|ほら|ねえ|さあ|あれ|おや|あら|へえ|ほう|やあ|よし|おお|うわ|わあ|えっ|あっ|そう|どう|こう|ね|な|よ|さ)$/.test(sf)) || (t.pos_detail_1 === '終助詞' && nx && /^(の|を|が|に)$/.test(nx.surface_form)) ||
@@ -2847,7 +2847,11 @@
       const s = run.map(t => t.surface_form).join(''), n = s.length;
       // もとの解析で助詞・助動詞などだった並び（し｜まし｜た の まし＋た）を、ちょうどおおう語には置きかえない
       const fwTok = t => /^(助詞|助動詞)$/.test(t.pos) || (t.pos === '動詞' && t.pos_detail_1 === '非自立') || (t.pos === '名詞' && /^(非自立|接尾)$/.test(t.pos_detail_1));
-      const bounds = []; { let q = 0; run.forEach((t, k) => { bounds.push({ st: q, en: q + t.surface_form.length, fw: fwTok(t) && !junkOf([t], k ? run[k - 1] : pv, run[k + 1] || after) }); q += t.surface_form.length; }); }
+      const bounds = []; { let q = 0; run.forEach((t, k) => { const jk = junkOf([t], k ? run[k - 1] : pv, run[k + 1] || after) > 0; bounds.push({ st: q, en: q + t.surface_form.length, fw: fwTok(t) && !jk, junk: jk, noun: t.pos === '名詞' && !fwTok(t) }); q += t.surface_form.length; }); }
+      // 置きかえる語は、かけらの語に重なるものだけ（なりましょう の しょう、いたすがいい の すがい にしない）。かけらでない語の途中では切らない
+      const anyJunk = bounds.some(b => b.junk);
+      // 名詞の途中で切るのはよい（にんぎょう：に｜ん｜ぎょうが、くうき：く｜うきは）。動詞・形容詞・助詞などの途中では切らない（おそろしい｜たくらみ）
+      const localOK = (p0, p1) => { if (!anyJunk) return true; const ov = bounds.filter(b => b.en > p0 && b.st < p1); return ov.some(b => b.junk) && ov.every(b => b.junk || b.noun || (b.st >= p0 && b.en <= p1)); };
       const funcSpan = (p0, p1) => { const ov = bounds.filter(b => b.en > p0 && b.st < p1); return ov.length && ov[0].st === p0 && ov[ov.length - 1].en === p1 && ov.every(b => b.fw); };
       const ban = new Set();
       let best = null;
@@ -2860,7 +2864,7 @@
           if (dp[p] > dp[p + 1]) { dp[p + 1] = dp[p]; back[p + 1] = { from: p, w: null }; }
           for (let L = 3; L <= 12 && p + L <= n; L++) {
             const w = s.slice(p, p + L);
-            if (!H[w] || ban.has(p + ':' + L) || funcSpan(p, p + L)) continue;
+            if (!H[w] || ban.has(p + ':' + L) || funcSpan(p, p + L) || !localOK(p, p + L)) continue;
             if (/^[のをがにとではもへやか]/.test(w) && !(p === 0 && phraseStart(pv)) && isWord(w.slice(1))) continue;
             if (p > 0 && /^(そう|よう|ろう)/.test(w) && !/[のをがにとではもへや]/.test(s[p - 1])) continue; // 〜そうだ・〜ようす・〜たろう
             const sc = dp[p] + L * L;
@@ -2943,10 +2947,16 @@
         const pv = out[out.length - 1], rest = span.slice(1);
         const common = rest.length === 1 && rest[0].word_type !== 'UNKNOWN' && rest[0].pos_detail_1 !== '固有名詞' && /^(名詞|動詞|形容詞)$/.test(rest[0].pos);
         ok = bestS.length >= 3 && !common && (!pv || pv.pos === '記号' || /^[\s　]+$/.test(pv.surface_form || '') || span.some(t => /^[ゃゅょっぁぃぅぇぉゎー]/.test(t.surface_form) || t.word_type === 'UNKNOWN'));
+      } else if (span[0].pos === '動詞' && span[0].pos_detail_1 === '接尾' && out.length && /^(動詞|助動詞)$/.test(out[out.length - 1].pos)) {
+        // 「認知さ｜せ｜たい」：動詞のあとの せ・させ・れ・られ（使役・受け身）は語の一部。ひらがなの語（せたい＝世帯）にまとめない
+        ok = false;
       } else {
         // 辞書が切った形がおかしいとき（感動詞・フィラーのかけら、知らない語、動詞の接尾、動詞＋名詞、1字の名詞、よう｜す の1字の動詞）か、
         // 4字以上で、間に助詞・助動詞をはさまない形（とう｜きょう、こう｜どう）をまとめる
-        ok = bestS.length >= 3 && (span.some((t, k) => (k > 0 && /^(感動詞|フィラー)$/.test(t.pos)) || t.word_type === 'UNKNOWN' || (t.pos === '動詞' && t.pos_detail_1 === '接尾')) ||
+        // 動詞のあとの せ・れ（見あわ｜せ｜て、いわ｜れ）は語の一部なので、かけらと見ない。よく使う副詞どうし（もう｜そう）はまとめない
+        const pvo = out[out.length - 1];
+        ok = bestS.length >= 3 && !(span.length === 2 && span.every(t => t.pos === '副詞' && t.word_type !== 'UNKNOWN') && /^(もう|まだ|また|すぐ|よく|ずっと|もっと|とても|ちょっと|そう|こう|ああ|どう|さっそく|やはり|やっぱり)$/.test(span[0].surface_form)) &&
+          (span.some((t, k) => (k > 0 && /^(感動詞|フィラー)$/.test(t.pos)) || t.word_type === 'UNKNOWN' || (t.pos === '動詞' && t.pos_detail_1 === '接尾' && !(k > 0 ? /^(動詞|助動詞)$/.test(span[k - 1].pos) : !!(pvo && /^(動詞|助動詞)$/.test(pvo.pos))))) ||
           span.some((t, k) => t.pos === '動詞' && span[k + 1] && span[k + 1].pos === '名詞' && !/^(非自立|接尾)$/.test(span[k + 1].pos_detail_1)) ||
           span.some(t => t.pos === '名詞' && t.surface_form.length === 1 && t.pos_detail_1 === '一般') ||
           span.some((t, k) => k > 0 && t.pos === '動詞' && /^[うくぐすつぬぶむゆる]$/.test(t.surface_form)) ||
