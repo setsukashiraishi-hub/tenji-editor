@@ -81,5 +81,20 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(U2('abbé Château'), '⠁⠆⠘⠌⠑⠀⠠⠡⠘⠩⠁⠞⠂⠥', 'アクセント付きの文字は縮約にふくめない');
   for (const t of ['Learn from yesterday', 'It was the best of times, it was the worst of times.', "I couldn't have said it better myself.", 'THE SOUND OF MUSIC', 'goodness gracious'])
     eq(E.englishFromBraille2(U2(t)), t, '縮約の読み戻し ' + t);
+  // liblouis の UEB の試験データで確かめた書き方
+  eq(U2('in'), '⠔', '下の縮約語（単独）');
+  eq(U2('Come in, stay in.'), '⠠⠉⠕⠍⠑⠀⠊⠝⠂⠀⠌⠁⠽⠀⠊⠝⠲', '下の記号だけの並びにならないよう in, in. は縮約しない');
+  eq(U2('mother-in-law'), '⠐⠍⠤⠔⠤⠇⠁⠺', '上の点のあるマスに接する in は縮約');
+  eq(U2('Buy meat (enough for 2).'), '⠠⠃⠥⠽⠀⠍⠂⠞⠀⠐⠣⠢⠀⠿⠀⠼⠃⠐⠜⠲', 'カッコの中の enough');
+  eq(U2('"Be safe."'), '⠦⠠⠃⠑⠀⠎⠁⠋⠑⠲⠴', '引用符に接する Be は縮約しない');
+  eq(U2('B.C.'), '⠠⠃⠲⠠⠉⠲', '略語の文字は単独ではない');
+  eq(U2('this/that'), '⠹⠊⠎⠸⠌⠹⠁⠞', 'スラッシュでつないだ語は単独ではない');
+  eq(U2('He came 4th in the race.'), '⠠⠓⠑⠀⠉⠁⠍⠑⠀⠼⠙⠞⠓⠀⠔⠀⠮⠀⠗⠁⠉⠑⠲', '数字のあとの英字は縮約しない');
+  eq(U2('report3.doc'), '⠗⠑⠏⠕⠗⠞⠼⠉⠲⠰⠙⠕⠉', '数の続きの小数点のあとの a〜j');
+  eq(U2('⅜ = .375'), '⠼⠉⠌⠓⠀⠐⠶⠀⠼⠲⠉⠛⠑', '分数と小数点から始まる数');
+  eq(U2('section B²'), '⠎⠑⠉⠰⠝⠀⠠⠃⠰⠔⠼⠃', '上付きの数字');
+  eq(U2('corn − c + b = born'), '⠉⠕⠗⠝⠀⠐⠤⠀⠰⠉⠀⠐⠖⠀⠰⠃⠀⠐⠶⠀⠃⠕⠗⠝', 'マイナス記号');
+  eq(U('αβγ ΠΒΦ'), '⠨⠁⠨⠃⠨⠛⠀⠠⠠⠨⠏⠨⠃⠨⠋', 'ギリシャ文字');
+  eq(U('5′10″ ≠ ∞'), '⠼⠑⠶⠼⠁⠚⠶⠶⠀⠐⠶⠈⠱⠀⠼⠿', 'プライム・記号');
   console.log(`english: all passed (${n})`);
 })().catch(e => { console.error(e); process.exit(1); });

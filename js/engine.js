@@ -973,11 +973,27 @@
     '…': '⠲⠲⠲', '/': '⠸⠌', '(': '⠐⠣', ')': '⠐⠜', '[': '⠨⠣', ']': '⠨⠜', '{': '⠸⠣', '}': '⠸⠜', '“': '⠦', '”': '⠴', '‘': '⠠⠦',
     "'": '⠄', 'ʼ': '⠄', '&': '⠈⠯', '%': '⠨⠴', '$': '⠈⠎', '@': '⠈⠁', '#': '⠸⠹', '*': '⠐⠔', '+': '⠐⠖', '=': '⠐⠶', '×': '⠐⠦',
     '÷': '⠐⠌', '<': '⠈⠣', '>': '⠈⠜', '£': '⠈⠇', '€': '⠈⠑', '¥': '⠈⠽', '°': '⠘⠚', '~': '⠈⠔', '_': '⠨⠤', '\\': '⠸⠡', '|': '⠸⠳', '•': '⠸⠲', '©': '⠘⠉', '®': '⠘⠗', '™': '⠘⠞', '§': '⠘⠎', '¶': '⠘⠏',
-    '±': '⠸⠖', '´': '⠘⠌', '¨': '⠘⠒', '¯': '⠈⠤', '♭': '⠼⠣', '♮': '⠼⠡', '♯': '⠼⠩', '½': '⠼⠁⠌⠃', '¼': '⠼⠁⠌⠙', '¾': '⠼⠉⠌⠙' };
+    '±': '⠸⠖', '´': '⠘⠌', '¨': '⠘⠒', '¯': '⠈⠤', '♭': '⠼⠣', '♮': '⠼⠡', '♯': '⠼⠩', '½': '⠼⠁⠌⠃', '¼': '⠼⠁⠌⠙', '¾': '⠼⠉⠌⠙',
+    // マイナス・プライム・同じく記号・分数（liblouis の UEB の試験データ）
+    '−': '⠐⠤', '′': '⠶', '″': '⠶⠶', '〃': '⠐⠂', '⅓': '⠼⠁⠌⠉', '⅔': '⠼⠃⠌⠉', '⅛': '⠼⠁⠌⠓', '⅜': '⠼⠉⠌⠓', '⅝': '⠼⠑⠌⠓', '⅞': '⠼⠛⠌⠓',
+    '⅕': '⠼⠁⠌⠑', '⅖': '⠼⠃⠌⠑', '⅗': '⠼⠉⠌⠑', '⅘': '⠼⠙⠌⠑', '⅙': '⠼⠁⠌⠋', '⅚': '⠼⠑⠌⠋', '⅐': '⠼⠁⠌⠛', '⅑': '⠼⠁⠌⠊', '⅒': '⠼⠁⠌⠁⠚' };
+  // UEB の記号（liblouis の UEB の記号一覧の試験データで確かめたもの）。書くときだけに使い、読み戻しには使わない
+  const EN_SYM = { '^': '⠈⠢', '`': '⠨⠡', '¡': '⠘⠰⠖', '¢': '⠈⠉', '¦': '⠨⠳', '«': '⠸⠦', '¬': '⠈⠹', '»': '⠸⠴', '¿': '⠘⠰⠦', '†': '⠈⠠⠹', '‡': '⠈⠠⠻',
+    '₣': '⠈⠋', '₦': '⠈⠝', '∞': '⠼⠿', '≠': '⠐⠶⠈⠱', '≤': '⠸⠈⠣', '≥': '⠸⠈⠜', '≈': '⠘⠔', '∴': '⠠⠡', '∵': '⠈⠌', '√': '⠐⠩', '∑': '⠠⠨⠎', '∏': '⠠⠨⠏',
+    '∈': '⠘⠑', '∉': '⠘⠑⠈⠱', '⊂': '⠘⠣', '⊃': '⠘⠜', '⊆': '⠸⠘⠣', '⊇': '⠸⠘⠜', '∩': '⠨⠦', '∪': '⠨⠖', '∫': '⠮', '∠': '⠸⠪', '⊥': '⠼⠤', '∥': '⠼⠇',
+    '∓': '⠸⠤', '∗': '⠐⠔', '∘': '⠐⠴', '⋅': '⠐⠲', '∝': '⠸⠐⠶', '≡': '⠸⠿', '∀': '⠘⠁', '∃': '⠘⠢', '∅': '⠈⠚', '∂': '⠈⠙', '∇': '⠘⠙', '∆': '⠠⠨⠙',
+    '≃': '⠸⠔', '≅': '⠐⠸⠔', '≪': '⠨⠈⠣', '≫': '⠨⠈⠜', '∣': '⠸⠳', '∼': '⠈⠔', '∶': '⠒', '∷': '⠒⠒', '⇌': '⠘⠸⠶', '✓': '⠈⠩', '✔': '⠈⠩',
+    '♀': '⠘⠭', '♂': '⠘⠽', '○': '⠫⠿', '■': '⠸⠫⠼⠙', '□': '⠫⠼⠙', '▲': '⠸⠫⠼⠉', '△': '⠫⠼⠉', '〈': '⠈⠣', '〉': '⠈⠜', '⟨': '⠈⠣', '⟩': '⠈⠜' };
+  for (const k in EN_SYM) if (!EN_PUNCT[k]) EN_PUNCT[k] = EN_SYM[k];
   // 修飾符（アクセント記号）：結合文字 → 点字
   const EN_MOD = { '\u0301': '⠘⠌', '\u0300': '⠘⠡', '\u0302': '⠘⠩', '\u0308': '⠘⠒', '\u0327': '⠘⠯', '\u0303': '⠘⠻', '\u030a': '⠘⠫', '\u0304': '⠈⠤', '\u0306': '⠈⠬', '\u030c': '⠘⠬' };
   // 合字・特別な文字
-  const EN_SPECIAL = { 'œ': '⠕⠘⠖⠑', 'æ': '⠁⠘⠖⠑', 'ß': '⠨⠮', 'ø': '⠈⠡⠕', 'ð': '⠼⠫', 'þ': '⠼⠮' };
+  const EN_SPECIAL = { 'œ': '⠕⠘⠖⠑', 'æ': '⠁⠘⠖⠑', 'ß': '⠨⠮', 'ø': '⠈⠡⠕', 'ð': '⠼⠫', 'þ': '⠼⠮',
+    // ギリシャ文字（⠨＋対応する英字）・線の付いた文字（UEB。liblouis の試験データ）
+    'α': '⠨⠁', 'β': '⠨⠃', 'γ': '⠨⠛', 'δ': '⠨⠙', 'ε': '⠨⠑', 'ζ': '⠨⠵', 'η': '⠨⠱', 'θ': '⠨⠹', 'ι': '⠨⠊', 'κ': '⠨⠅', 'λ': '⠨⠇', 'μ': '⠨⠍',
+    'ν': '⠨⠝', 'ξ': '⠨⠭', 'ο': '⠨⠕', 'π': '⠨⠏', 'ρ': '⠨⠗', 'σ': '⠨⠎', 'ς': '⠨⠎', 'τ': '⠨⠞', 'υ': '⠨⠥', 'φ': '⠨⠋', 'χ': '⠨⠯', 'ψ': '⠨⠽', 'ω': '⠨⠺',
+    'đ': '⠈⠒⠙', 'ħ': '⠈⠒⠓', 'ł': '⠈⠡⠇', 'ŧ': '⠈⠒⠞', 'ƀ': '⠈⠒⠃', 'ƶ': '⠈⠒⠵', 'ǥ': '⠈⠒⠛', 'ȼ': '⠈⠡⠉', 'ɇ': '⠈⠡⠑', 'ɉ': '⠈⠒⠚', 'ɍ': '⠈⠒⠗',
+    'ɏ': '⠈⠒⠽', 'ᵽ': '⠈⠒⠏', 'ⱥ': '⠈⠡⠁', 'ⱦ': '⠈⠡⠞', 'ɨ': '⠈⠒⠊', 'ŋ': '⠘⠝', 'ə': '⠸⠢', 'ĳ': '⠊⠘⠖⠚', 'ƿ': '⠼⠺', 'ȝ': '⠼⠽' };
   const LAT = 'A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ';
   // 語のあいだは1マスだけ（2マスあけた「ADHD  LD」は別々の項目なので、ひとつの語句にしない）
   const EN_PHRASE_RE = new RegExp(`[${LAT}][${LAT}0-9'’ʼ.\\-]*(?:,? (?:&|[${LAT}0-9][${LAT}0-9'’ʼ.\\-]*))+[.?!]?`, 'g');
@@ -1163,8 +1179,21 @@
       if (n >= 3 && ueb) { pStart.add(i); pEnd.add(last); } // 一般の書き方では語ごとに ⠠⠠（点字の手本：3語以上の大文字 117 か所、パッセージ符 1）
       i = last + 1;
     }
-    let out = '', inPassage = false, sqOpen = 0;
+    let out = '', inPassage = false, sqOpen = 0, allowLower = true;
+    // 下がり記号だけの並び（in. be? “Be）にならないよう、下の縮約語（be・enough・were・his・in・was）は、
+    // 語の前後の記号もふくめた並びに上の点（1・4の点）のあるマスがあるときだけ使う（UEB の lower sign rule。liblouis の試験データ）
+    const hasUpper = x => [...x].some(c => { const b = c.charCodeAt(0) - 0x2800; return b > 0 && (b & 0x09); });
     words.forEach((w, wi) => {
+      const mark = out.length, st0 = [inPassage, sqOpen];
+      allowLower = true;
+      for (let pass = 0; pass < 2; pass++) {
+        if (pass) { out = out.slice(0, mark); [inPassage, sqOpen] = st0; allowLower = false; }
+        wordCells(w, wi);
+        const seg = out.slice(mark).replace(/^⠀/, '');
+        if (!/[^A-Za-z]/.test(w) || hasUpper(seg) || !/[⠆⠢⠶⠦⠔⠴]/.test(seg)) break;
+      }
+    });
+    function wordCells(w, wi) {
       if (wi) out += '⠀';
       if (pStart.has(wi)) { out += '⠠⠠⠠'; inPassage = true; }
       const ch = [...w];
@@ -1172,12 +1201,18 @@
       for (let i = 0; i < ch.length; i++) {
         const c = ch[i];
         if (/[0-9]/.test(c)) { if (!num) out += '⠼'; num = true; out += EN_DIGIT[c]; continue; }
-        if (num && (c === '.' || c === ',') && /[0-9]/.test(ch[i + 1] || '')) { out += c === '.' ? '⠲' : '⠂'; continue; }
+        // 数の中の小数点・位取り：あとが数字か英字なら数の続き（4.b ⠼⠙⠲⠰⠃、report3.doc。liblouis の UEB の試験データ）
+        if (num && (c === '.' || c === ',') && /[0-9A-Za-z]/.test(ch[i + 1] || '')) { out += c === '.' ? '⠲' : '⠂'; continue; }
+        // .7 ,7：数符のあとに小数点
+        if (!num && (c === '.' || c === ',') && /[0-9]/.test(ch[i + 1] || '') && !/[0-9A-Za-z.]/.test(ch[i - 1] || '')) { out += '⠼' + (c === '.' ? '⠲' : '⠂'); num = true; continue; }
+        // 上付きの数字（B² ⠠⠃⠰⠔⠼⠃）：上付き符号 ⠔ と数符。グレード２では前に１級記号符
+        if (SUP[c]) { let d = ''; while (SUP[ch[i]]) d += SUP[ch[i++]]; i--; out += (g2 ? '⠰⠔' : '⠔') + '⠼' + [...d].map(x => EN_DIGIT[x]).join(''); num = false; continue; }
         if (isEnLetter(c)) {
           // 文字が続く部分をまとめて、大文字の書き方を決める
           let j = i; while (j < ch.length && isEnLetter(ch[j])) j++;
           const run = ch.slice(i, j);
-          if (g2 && run.every(x => /[A-Za-z]/.test(x) || (x.normalize('NFD')[0].match(/[A-Za-z]/) && [...x.normalize('NFD').slice(1)].every(m => EN_MOD[m])) || EN_SPECIAL[x.toLowerCase()])) {
+          // 数字のすぐ後の英字（1st・4th・shopping4you）は縮約しない（liblouis の UEB の試験データ）
+          if (g2 && !num && run.every(x => /[A-Za-z]/.test(x) || (x.normalize('NFD')[0].match(/[A-Za-z]/) && [...x.normalize('NFD').slice(1)].every(m => EN_MOD[m])) || EN_SPECIAL[x.toLowerCase()])) {
             // グレード２：語ごとに縮約（アクセント付きの文字は縮約にふくめない）
             let ext = null;
             const lowW = run.map((x, k) => {
@@ -1191,8 +1226,13 @@
             const prev = ch[i - 1] || '', next = ch[j] || '';
             const after = ch.slice(j + 1).join('');
             const aposOk = /['’]/.test(next) ? (!/^[A-Za-z]/.test(after) || /^(s|d|ll|re|ve|t|m)(?![A-Za-z])/i.test(after)) : true;
-            const alone = (i === 0 || /[-–—(\[{“‘"/]/.test(prev)) && (j === ch.length || /[-–—)\]}”’"'.,;:!?/]/.test(next)) && aposOk;
-            const bare = i === 0 && j === ch.length && !(quoted && (wi === 0 || wi === words.length - 1));
+            // スラッシュでつないだ語（this/that）は「単独」ではない（UEB 2.6）
+            // 記号のあとがまた文字・数字のとき（B.C.・M.D.・p.7・idea(s)・friend(s)）は単独ではない（liblouis の UEB の試験データ）
+            let pa = i; while (pa > 0 && /[(\[{“‘"]/.test(ch[pa - 1])) pa--;
+            let na = j; while (na < ch.length && /[)\]}”’".,;:!?]/.test(ch[na])) na++;
+            const edgeOk = (pa === 0 || /[-–—]/.test(ch[pa - 1])) && (na === ch.length || /[-–—]/.test(ch[na]) || (/['’]/.test(ch[na]) && na === j));
+            const alone = (i === 0 || /[-–—(\[{“‘"]/.test(prev)) && (j === ch.length || /[-–—)\]}”’"'.,;:!?]/.test(next)) && aposOk && edgeOk;
+            const bare = (i === 0 && j === ch.length && !(quoted && (wi === 0 || wi === words.length - 1))) || allowLower;
             const allUp = run.every(isUpperL), lead = isUpperL(run[0]) && run.slice(1).every(isLowerL);
             if (allUp || lead || run.every(isLowerL)) {
               let pre = '';
@@ -1255,14 +1295,14 @@
         out += EN_PUNCT[c] || '';
       }
       if (pEnd.has(wi)) { out += '⠠⠄'; inPassage = false; }
-    });
+    }
     return out;
   }
 
   // 英語の点字（外国語引用符の中）→ 英文
   const EN_BACK = (() => {
     const m = {};
-    for (const k in EN_PUNCT) if (!(EN_PUNCT[k] in m) && !/[‐‑–―“”‘…'ʼ]/.test(k)) m[EN_PUNCT[k]] = k;
+    for (const k in EN_PUNCT) if (!(EN_PUNCT[k] in m) && !/[‐‑–―“”‘…'ʼ−′″〃⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚⅐⅑⅒]/.test(k) && !EN_SYM[k]) m[EN_PUNCT[k]] = k; // 書くときだけの記号は読み戻しに使わない
     m['⠠⠤'] = '—'; m['⠲⠲⠲'] = '...'; m['⠄'] = "'"; m['⠠⠦'] = '‘'; m['⠠⠴'] = '’';
     return m;
   })();
