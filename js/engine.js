@@ -620,6 +620,13 @@
     }
     return out;
   }
+  // 仮名の母音（ア イ ウ エ オ）。長音符・ン・ッ は前の字を見ない
+  const VOWEL_ROWS = { ア: 'アカサタナハマヤラワガザダバパァャヮヵ', イ: 'イキシチニヒミリギジヂビピィ', ウ: 'ウクスツヌフムユルグズヅブプゥュヴ', エ: 'エケセテネヘメレゲゼデベペェヶ', オ: 'オコソトノホモヨロヲゴゾドボポォョ' };
+  function kanaVowel(ch) {
+    const c = toKatakana(ch || '');
+    for (const v in VOWEL_ROWS) if (VOWEL_ROWS[v].includes(c)) return v;
+    return null;
+  }
   function prepareSumiji(line) {
     let s = MARK_RE.test(line) ? line.replace(MARK_RE, MARK + ' ') : line.replace(BULLET_RE, '');
     // 行頭の ※・＊ は星印（⠔⠔＋マスあけ）。「※1 」のような注の番号だけは注記符のまま（公式の点字データの書き方）
@@ -638,7 +645,9 @@
     // 「問合先」「問合せ」は辞書が「問・合（ゴウ）」と読むので、送り仮名を補う（公式：トイアワセサキ）
     s = s.replace(/問い?合わ?せ?(?=先|窓口|番号|$|[^せわういえおっ])/g, '問い合わせ').replace(/問い合わせわせ/g, '問い合わせ');
     // 小説の古い送り仮名（新らしい → 新しい、伴れて → 連れて、違ない → 違いない）。辞書が シン＋ラシイ、トモ＋レ と分けて読むのを防ぐ
-    s = s.replace(/新らし(?=[いくかけさ])/g, '新し').replace(/伴れ(?=[てたるらりれろよずまな])/g, '連れ').replace(/違(?=ない|ねえ|なかっ)/g, '違い');
+    s = s.replace(/新らし(?=[いくかけさ])/g, '新し').replace(/伴れ(?=[てたるらりれろよずまな])/g, '連れ').replace(/(?<!相)違(?=ない|ねえ|なかっ)/g, '違い') // 相違ない はそのまま（ソーイ ナイ）
+      .replace(/仰っ?しゃ/g, 'おっしゃ').replace(/横わ(?=[っらりるれろ])/g, '横たわ').replace(/美くし(?=[いくかきけさ])/g, '美し')
+      .replace(/(?<![正明的精確])確に/g, '確かに').replace(/加之も/g, 'しかも');
     // 時刻（9:00、8:30）は「9時」「8時30分」と書く（公式の点字データ：9ジ 30プン 17887・9：00 1）
     s = s.replace(/(?<![0-9０-９.:：])([0-9０-９]{1,2})[:：]([0-5０-５][0-9０-９])(?![0-9０-９:：])/g, (m, h, mm) => {
       const H = +h.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)), M = +mm.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
@@ -1756,6 +1765,9 @@
         if (BASE[c]) { out += BASE[c]; continue; }
         if (DAKU_SRC[c]) { out += '⠐' + BASE[DAKU_SRC[c]]; continue; }
         if (HANDAKU_SRC[c]) { out += '⠠' + BASE[HANDAKU_SRC[c]]; continue; }
+        // 前の字と同じ母音の小書きの ァィゥェォ（ねぇ・わぁ・ああぁ）は、のばす音なのでふつうの仮名で書く（点字の手本：ネエ 5,667・ネ＋小書きのエ 0）。
+        // テゥ・メァのような音を表す小書きは、日本点字委員会の資料のとおり ⠘＋母音
+        if (/^[ァィゥェォ]$/.test(c) && i > 0 && kanaVowel(s[i - 1]) === SMALL[c]) { out += BASE[SMALL[c]]; continue; }
         if (SMALL[c]) { out += '⠘' + BASE[SMALL[c]]; continue; }
         if (c === 'ヵ') { out += BASE['カ']; continue; }
         if (c === 'ヶ') { out += BASE['ケ']; continue; }
@@ -2690,6 +2702,24 @@
     }
     return tokens;
   }
+  // 「ははあ」「ははは」「あはは」：笑い声・感動詞は1語にまとめる（ハハア、ハハハ。助詞の ワ にしない。振り仮名注釈コーパス）
+  function mergeLaughter(tokens) {
+    const res = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i], nx = tokens[i + 1];
+      const isHa = x => x && x.surface_form === 'は' && x.pos === '助詞';
+      if (isHa(t) && nx && (isHa(nx) || (nx.pos === '感動詞' && /^は/.test(nx.surface_form)))) {
+        let j = i, w = '';
+        while (j < tokens.length && (isHa(tokens[j]) || (j > i && tokens[j].pos === '感動詞' && /^は/.test(tokens[j].surface_form)))) { w += tokens[j].surface_form; j++; if (tokens[j - 1].pos === '感動詞') break; }
+        const pv = res[res.length - 1];
+        if (pv && pv.pos === 'フィラー' && /^(あ|わ|う|え)$/.test(pv.surface_form)) { res.pop(); w = pv.surface_form + w; }
+        const rd = toKatakana(w);
+        res.push({ ...t, surface_form: w, pos: '感動詞', pos_detail_1: '*', reading: rd, pronunciation: rd, basic_form: w, laugh: true }); i = j - 1; continue;
+      }
+      res.push(t);
+    }
+    return res;
+  }
   function prepareTokens(tokens) {
     tokens = dropRubyParens(splitMarks(tokens));
     const res = [];
@@ -2698,6 +2728,11 @@
       // 「議会だより」「市政だより」：名詞＋だ＋より は広報の名前（ギカイダヨリ。辞書は だ＋より に分ける）
       if (t.surface_form === 'だ' && t.pos === '助動詞' && tokens[i + 1] && tokens[i + 1].surface_form === 'より' && res.length && res[res.length - 1].pos === '名詞' && !res[res.length - 1].isNumber) {
         res.push({ ...tokens[i + 1], surface_form: 'だより', pos: '名詞', pos_detail_1: '接尾', pos_detail_2: '一般', reading: 'ダヨリ', pronunciation: 'ダヨリ', basic_form: 'だより' }); i++; continue;
+      }
+      // 「なって了った」：て・で のあとの 了 は しまう（シマッタ。振り仮名注釈コーパス）。辞書は 了＋っ に分けるので1語にまとめる
+      if (t.surface_form === '了' && res.length && /^(て|で)$/.test(res[res.length - 1].surface_form) && tokens[i + 1] && /^[っわいうえお]/.test(tokens[i + 1].surface_form)) {
+        const nx = tokens[i + 1], rd = 'シマ' + toKatakana(nx.surface_form);
+        res.push({ ...nx, surface_form: '了' + nx.surface_form, pos: '動詞', pos_detail_1: '非自立', reading: rd, pronunciation: rd, basic_form: '了う' }); i++; continue;
       }
       // 「名古屋市議会」「愛知県議会」：地名＋市議会 は 地名市＋議会 に分ける（ナゴヤシ ギカイ。点字の手本 ケン ギカイ 36：6、ク ギカイ 46：2）
       const mg = /^([市県区都府])議会$/.exec(t.surface_form);
@@ -2983,7 +3018,7 @@
     if (/^[ァ-ヺ][ァ-ヺー]*$/.test(surf) && t.pos !== '助動詞') return { kana: surf.replace(/ヮ/g, 'ワ') };
     const R = t.reading && t.reading !== '*' ? t.reading : null;
     // 接続詞・あいさつ・副詞の「は」はワ（又は → マタワ、こんにちは → コンニチワ、さては → サテワ、時には → トキニワ）
-    if (R && (/^(接続詞|感動詞)$/.test(t.pos) || (t.pos === '副詞' && /ハ$/.test(R))) && /は$/.test(surf)) return { kana: longVowel(R, t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R, false).replace(/ハ$/, 'ワ') };
+    if (R && !t.laugh && (/^(接続詞|感動詞)$/.test(t.pos) || (t.pos === '副詞' && /ハ$/.test(R))) && /は$/.test(surf)) return { kana: longVowel(R, t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R, false).replace(/ハ$/, 'ワ') };
     if (R) {
       const P = t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : R;
       // 辞書の発音に長音がない接尾語（一定量 の 量 リョウ）は、オ段・ウ段のあとのウを長音にする（公式：イッテイリョー）
@@ -3252,7 +3287,8 @@
     '依存': 'イソン', '全市町村': 'ゼンシチョーソン', '全市区町村': 'ゼンシクチョーソン', '全都道府県': 'ゼントドーフケン',
     // 小説の古い書き方（名古屋点訳ネットワークの点字図書）
     '三千代': 'ミチヨ', '二十面相': '20メンソー', '已むを得ず': 'ヤムヲ エズ', '已むを得ない': 'ヤムヲ エナイ', '已むを得': 'ヤムヲ エ', '能く': 'ヨク', '凝と': 'ジット', '固より': 'モトヨリ',
-    '可い': 'イイ', '何時でも': 'イツデモ', '何時も': 'イツモ', '何時か': 'イツカ', '何時の間にか': 'イツノマニカ', '些とも': 'チットモ', '些か': 'イササカ',
+    '可い': 'イイ', '俄か': 'ニワカ', 'まっ赤': 'マッカ', 'まっ青': 'マッサオ', 'まっ白': 'マッシロ', 'まっ黒': 'マックロ', '黙然': 'モクネン', '黙然と': 'モクネント',
+    '某日': 'ボージツ', '何だい': 'ナンダイ', '与うる': 'アタウル', '何時でも': 'イツデモ', '何時も': 'イツモ', '何時か': 'イツカ', '何時の間にか': 'イツノマニカ', '些とも': 'チットモ', '些か': 'イササカ',
     '本部会': 'ホン ブカイ', '効果音': 'コーカオン', 'デイジーデータ': 'デイジー データ', 'デイジープレイヤー': 'デイジー プレイヤー', 'デイジー図書': 'デイジー トショ', '紙市場': 'カミ シジョー',
     '一行目': '1ギョーメ', '二行目': '2ギョーメ', '三行目': '3ギョーメ', '地方裁判所': 'チホー サイバンショ', '高等裁判所': 'コートー サイバンショ', '家庭裁判所': 'カテイ サイバンショ',
     '最高裁判所': 'サイコー サイバンショ', '簡易裁判所': 'カンイ サイバンショ', '非該当': 'ヒ ガイトー', '非認定': 'ヒ ニンテイ', 'クラスター': 'クラスター',
@@ -3539,7 +3575,7 @@
 
   // 1行分の kuromoji トークン → 分かち書きした点字仮名
   function tokensToKana(rawTokens, opts) {
-    const tokens = prepareTokens(applyLexicon(rawTokens));
+    const tokens = prepareTokens(applyLexicon(mergeLaughter(rawTokens)));
     let out = '';
     const unresolved = [];
     const checks = [];
