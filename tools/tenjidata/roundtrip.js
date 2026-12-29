@@ -12,13 +12,14 @@ const [outp, ...files] = process.argv.slice(2);
   for (const f of files) {
     let res;
     try { const b = fs.readFileSync(f); res = await F.readFile(path.basename(f), b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), {}); } catch (e) { continue; }
+    const st = {}; // 行をまたぐアドレスの状態（アプリと同じく行から行へ渡す）
     for (const r of (res && res.rows) || []) {
       if (r.pageLine || !r.cells) continue;
       const c = r.cells.replace(/⠀+$/, '').replace(/^⠀+/, '');
       if (!c || !/[^⠀]/.test(c)) continue;
       if (/^([⠿⠛⠶⠒⠤⠉⠭⠐⠂])\1{6,}/.test(c)) continue;
       lines++;
-      let k = E.brailleToKana(c); if (typeof k !== 'string') k = k.kana || '';
+      let k = E.brailleToKana(c, st); if (typeof k !== 'string') k = k.kana || '';
       let back; try { back = E.kanaToBraille(k).cells; } catch (e) { back = ''; }
       if (back === c) { same++; continue; }
       // 違うところ

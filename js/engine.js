@@ -1520,7 +1520,8 @@
       .replace(EN_PHRASE_RE, m => m.split(/ +/).filter(w => (w.match(/[A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ]/g) || []).length >= 2).length >= 2 ? '⟪' + m + '⟫' : m)
       // 1語でも、英単語なら外国語引用符（略語・単位は外字符のまま）
       .split(/(⟪[^⟫]*⟫)/).map((q, j) => j % 2 ? q : q.replace(EN_WORD_RE, w => enQuoteWord(w) ? '⟪' + w + '⟫' : w)).join('')).join('');
-    const s = Array.from(normalizeInput(toKatakana(normalizeChars(line))));
+    // 前の行から続くアドレスの印 ↪ は、記号の読み替えで矢印にならないように先に置き換える
+    const s = Array.from(normalizeInput(toKatakana(normalizeChars(line.replace(/⟬↪/g, '⟬\ue0f2').replace(/⟪↪/g, '⟪\ue0f3').replace(/↩⟫/g, '\ue0f4⟫')))));
     let out = '';
     const unknown = [];
     const bad = []; // 変換できなかった文字の、点字列での位置
@@ -1540,7 +1541,10 @@
       if (c === '⟪') { // 英語の語句（⟪ ⟫ の中）
         let j = i + 1;
         while (j < s.length && s[j] !== '⟫') j++;
-        out += '⠦' + englishBraille(s.slice(i + 1, j).join(''), EN_UEB, EN_G2, true) + '⠴';
+        let inner = s.slice(i + 1, j).join('');
+        const contQ = inner[0] === '\ue0f3', openQ = inner.slice(-1) === '\ue0f4';
+        inner = inner.replace(/[\ue0f3\ue0f4]/g, '');
+        out += (contQ ? '' : '⠦') + englishBraille(inner, EN_UEB, EN_G2, true) + (openQ ? '' : '⠴');
         // 閉じの ⠴ のあとに仮名（助詞など）が続くときは1マスあける（公式の点字データ：あける 986・続ける 17）
         if (s[j + 1] && isKana(s[j + 1])) out += SIGN.BLANK;
         inNum = false; inLatin = false;
@@ -1560,11 +1564,14 @@
       if (c === '⟬') { // URL・メールアドレス（⟬ ⟭ の中）
         let j = i + 1;
         while (j < s.length && s[j] !== '⟭') j++;
-        const cont = s[i + 1] === '↪'; // 前の行から続くアドレス（行頭に ⠈）
+        const cont = s[i + 1] === '↪' || s[i + 1] === '\ue0f2'; // 前の行から続くアドレス（行頭に ⠈）
         units.push({ text: cont ? '⟬↪' : '⟬', cells: cont ? '⠈' : '⠠⠦' });
         out += cont ? '⠈' : '⠠⠦';
-        for (const u of infoUnits(s.slice(i + (cont ? 2 : 1), j).join(''))) { units.push({ text: u.text, cells: u.cells, url: true }); out += u.cells; }
+        let inner = s.slice(i + (cont ? 2 : 1), j).join(''), trail = '';
+        if (s[j] !== '⟭') { const m = /[ 　⠀]+$/.exec(inner); if (m) { trail = m[0]; inner = inner.slice(0, -trail.length); } } // 閉じていないアドレスの行末のあきは、ふつうのあき
+        for (const u of infoUnits(inner)) { units.push({ text: u.text, cells: u.cells, url: true }); out += u.cells; }
         if (s[j] === '⟭') { units.push({ text: '⟭', cells: '⠠⠴' }); out += '⠠⠴'; }
+        if (trail) { units.push({ text: trail, cells: '⠀'.repeat(trail.length) }); out += '⠀'.repeat(trail.length); }
         inNum = false; inLatin = false;
         i = j; ui = j + 1; uo = out.length;
         continue;
@@ -1659,7 +1666,9 @@
       if (c === '…' || c === '‥') {
         let k = 1;
         while (s[i + 1] === '…' || s[i + 1] === '‥') { i++; k++; }
-        out += k >= 6 ? '⠂'.repeat(k) : '⠂⠂⠂'; continue; // 「…………」も ⠂⠂⠂（点字の手本：3マス 44,221・4〜5マス 359）
+        // 「…………」も ⠂⠂⠂（点字の手本：3マス 44,221・4〜5マス 359）。目次のようにあとにページの数が来る点線と、6字以上の点線は長さを残す
+        let q = i + 1; while (s[q] === ' ' || s[q] === '　' || s[q] === '⠀') q++;
+        out += k >= 6 || (k > 3 && isDigit(s[q] || '')) ? '⠂'.repeat(k) : '⠂⠂⠂'; continue;
       }
       if (c === '―' || c === '─' || c === '—') {
         while (s[i + 1] === '―' || s[i + 1] === '─' || s[i + 1] === '—') i++;
@@ -2055,7 +2064,7 @@
       const body = s.slice(j, end < 0 ? s.length : end);
       const t = enFromCells(body);
       if (t != null) {
-        out += '⟪' + t + '⟫';
+        out += '⟪↪' + t + (end < 0 ? '↩' : '') + '⟫';
         if (end < 0) st.en = true;
         i0 = end < 0 ? s.length : end + 1;
       } else i0 = j;
@@ -2159,7 +2168,7 @@
       // 閉じの ⠴ が次の行にある外国語引用符（英語が行をまたぐ）
       if (c === '⠦' && /^[⠠⠼⠁-⠵⠈⠘⠸⠐⠨⠰⠦]/.test(n1 || '') && (i === 0 || /[⠀⠶⠤⠷⠾⠄⠆⠒⠲⠂⠔]/.test(s[i - 1]))) {
         const t = enFromCells(s.slice(i + 1));
-        if (t != null) { out += '⟪' + t + '⟫'; st.en = true; break; }
+        if (t != null) { out += '⟪' + t + '↩⟫'; st.en = true; break; }
       }
       if (c === '⠤') {
         if (n1 === '⠂' && shiji > 0) { out += '〗'; shiji--; i++; continue; }

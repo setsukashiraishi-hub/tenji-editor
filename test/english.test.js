@@ -55,7 +55,7 @@ const { getTokenizer, engine: E } = require('./harness');
   assert.ok(cells('Q１－３－１．').includes('⠟⠼⠁⠤⠼⠉⠤⠼⠁⠲'), 'Q番号'); n++;
   // 点字から読み戻すとき（公式の点字データで見つかった形）
   const back = (lines) => { const st = {}; return lines.map(l => E.brailleToKana(l, st)).join('\n'); };
-  eq(back(['⠔⠔⠀⠪⠒⠻⠃⠀⠦⠠⠏⠗⠑⠎⠎⠀', '⠗⠑⠇⠑⠁⠎⠑⠴⠀⠇⠀⠜⠙⠲']), '⁑ コーセイ ⟪Press ⟫\n⟪release⟫ ニ ヨル。', '行をまたぐ外国語引用符');
+  eq(back(['⠔⠔⠀⠪⠒⠻⠃⠀⠦⠠⠏⠗⠑⠎⠎⠀', '⠗⠑⠇⠑⠁⠎⠑⠴⠀⠇⠀⠜⠙⠲']), '⁑ コーセイ ⟪Press ↩⟫\n⟪↪release⟫ ニ ヨル。', '行をまたぐ外国語引用符（続きの印 ↪・閉じていない印 ↩）');
   eq(back(['⠦⠠⠊⠞⠀⠴⠀⠛⠕⠕⠙⠲⠴⠀⠞']), '⟪It was good.⟫ ト', '縮約（グレード２）の was');
   eq(back(['⠦⠠⠧⠊⠝⠑⠇⠯⠤⠠⠠⠊⠊⠴']), '⟪Vineland-II⟫', '縮約 and');
   eq(back(['⠦⠠⠢⠞⠊⠞⠇⠑⠰⠞⠴']), '⟪Entitlement⟫', '縮約 en・ment');
