@@ -243,7 +243,7 @@
   // split: { 語: '区切った形' }（ホームページ → ホーム ページ）、join: { '語1 語2': 1 }（クルマ イス → クルマイス）
   // 公式の点字（厚生労働省・自治体の広報・日本語能力試験 など 約164万行）で、区切る形と続ける形の数を比べて決めたもの
   let SPACING = null;
-  const loadSpacing = d => { SPACING = d ? { split: Object.assign(Object.create(null), d.split || {}), join: Object.assign(Object.create(null), d.join || {}), join2: Object.assign(Object.create(null), d.join2 || {}), split2: Object.assign(Object.create(null), d.split2 || {}) } : null; CONFIG_VER++; };
+  const loadSpacing = d => { SPACING = d ? { split: Object.assign(Object.create(null), d.split || {}), join: Object.assign(Object.create(null), d.join || {}), join2: Object.assign(Object.create(null), d.join2 || {}), split2: Object.assign(Object.create(null), d.split2 || {}), hira: Object.assign(Object.create(null), d.hira || {}) } : null; CONFIG_VER++; };
   loadSpacing(typeof TENJI_SPACING !== 'undefined' ? TENJI_SPACING : (typeof require === 'function' ? (() => { try { return require('./spacing-data.js'); } catch (e) { return null; } })() : null));
   // 日本点字委員会『日本の点字』の点字版で多い形（タイプ ライター、ライト ハウス、…ノミナラズ）
   if (SPACING) {
@@ -656,7 +656,7 @@
       .replace(/賑か(?=[なにでさだ])/g, '賑やか').replace(/恥かし/g, '恥ずかし').replace(/矢っ張り/g, 'やっぱり').replace(/随って/g, '従って')
       .replace(/為め(?=[にの])/g, '為').replace(/改って/g, '改まって').replace(/何ん(?=[とでだのに])/g, '何')
       .replace(/ずにはいら(?=[れな])/g, 'ずには居ら').replace(/(?<=[てで])下すっ/g, 'くだすっ').replace(/呆っ気/g, 'あっけ').replace(/ぶら下(?=[っらりるれろ])/g, 'ぶら下が')
-      .replace(/現わ(?=[さしすせそ])/g, '現').replace(/明くる/g, 'あくる').replace(/己れ/g, '己').replace(/何あに/g, 'なあに').replace(/何う(?=[しかもだでな])/g, 'どう')
+      .replace(/現わ(?=[さしすせそ])/g, '現').replace(/明くる/g, 'あくる').replace(/己れ/g, '己').replace(/案のじょう/g, '案の定').replace(/何あに/g, 'なあに').replace(/何う(?=[しかもだでな])/g, 'どう')
       .replace(/然う(?=[でだしいか])/g, 'そう').replace(/確め(?=[るたてらりれずなま])/g, '確かめ').replace(/冠っ(?=[てた])/g, 'かぶっ').replace(/腰を下(?=[しさすせ])/g, '腰を下ろ').replace(/一月(?=(ばかり|ほど|程|あまり|余り|ぐらい|くらい|足らず|近く))/g, 'ひと月');
     // 時刻（9:00、8:30）は「9時」「8時30分」と書く（公式の点字データ：9ジ 30プン 17887・9：00 1）
     s = s.replace(/(?<![0-9０-９.:：])([0-9０-９]{1,2})[:：]([0-5０-５][0-9０-９])(?![0-9０-９:：])/g, (m, h, mm) => {
@@ -2735,6 +2735,128 @@
     }
     return res;
   }
+  // 辞書が知らないひらがなのかたまり（き｜ゅうりとほうれんそうととうふ、とうき｜ょうのびょういん：小さい字から始まる知らない語）は、
+  // ひらがなの一覧（hira）の語を点字の仮名（キューリ）に置きかえて、そのひらがなの続きだけを解析し直す。
+  // 一覧の語の選び方は、長い語ほどよい（語の字数の2乗の和がいちばん大きい分け方）。3字以上の語だけを使う
+  function fixHiraBlobs(tokens, tokenize) {
+    const H = SPACING && SPACING.hira;
+    const isH = t => /^[ぁ-ゖー]+$/.test(t.surface_form || '');
+    // 知らない語か、小さい字（っ のほか）から始まる語（ゅうり…・ょう）。って・っきり のような っ で始まる語はふつうの語
+    const bad = t => isH(t) && t.surface_form.length >= 2 && (t.word_type === 'UNKNOWN' || /^[ゃゅょぁぃぅぇぉゎ]/.test(t.surface_form));
+    if (!H || typeof tokenize !== 'function' || !tokens.some(bad)) return tokens;
+    // 助詞の字で始まり、残りがよく使う1語になる語（の｜うち、と｜うら）は、助詞＋語 と見る
+    const one = new Map();
+    const isWord = w => {
+      if (!one.has(w)) { const r = tokenize(w); one.set(w, r.length === 1 && r[0].word_type !== 'UNKNOWN' && r[0].pos_detail_1 !== '固有名詞' && /^(名詞|動詞|形容詞)$/.test(r[0].pos)); }
+      return one.get(w);
+    };
+    const out = [];
+    for (let i = 0; i < tokens.length;) {
+      if (!isH(tokens[i])) { out.push(tokens[i]); i++; continue; }
+      let j = i;
+      while (j < tokens.length && isH(tokens[j])) j++;
+      const run = tokens.slice(i, j);
+      i = j;
+      if (!run.some(bad)) { out.push(...run); continue; }
+      const s = run.map(t => t.surface_form).join(''), n = s.length;
+      // かけら（知らない語・小さい字で始まる語・1字の名詞など）の字数。少ないほどよい
+      const junkOf = (t, sf, afterW) => /^[ぁ-ゖー]+$/.test(sf) && (t.word_type === 'UNKNOWN' || /^[ゃゅょぁぃぅぇぉゎ]/.test(sf) || (sf.length === 1 && /^(名詞|形容詞)$/.test(t.pos)) ||
+        (afterW && sf.length === 1 && t.pos === '動詞' && /^[いうえ]$/.test(sf)));
+      const origJunk = run.reduce((a, t) => a + (junkOf(t, t.surface_form, false) ? t.surface_form.length : 0), 0);
+      const ban = new Set();
+      let best = null;
+      for (let iter = 0; iter < 6; iter++) {
+        // 長い語ほどよい分け方（語の字数の2乗の和がいちばん大きい分け方）を選ぶ。3字以上の語だけ
+        const dp = new Array(n + 1).fill(-1), back = new Array(n + 1).fill(null);
+        dp[0] = 0;
+        for (let p = 0; p < n; p++) {
+          if (dp[p] < 0) continue;
+          if (dp[p] > dp[p + 1]) { dp[p + 1] = dp[p]; back[p + 1] = { from: p, w: null }; }
+          for (let L = 3; L <= 12 && p + L <= n; L++) {
+            const w = s.slice(p, p + L);
+            if (!H[w] || ban.has(p + ':' + L)) continue;
+            if (/^[のをがにとではもへやか]/.test(w) && isWord(w.slice(1))) continue;
+            if (p > 0 && /^(そう|よう|ろう)/.test(w) && !/[のをがにとではもへや]/.test(s[p - 1])) continue; // 〜そうだ・〜ようす・〜たろう
+            const sc = dp[p] + L * L;
+            if (sc > dp[p + L]) { dp[p + L] = sc; back[p + L] = { from: p, w: H[w] }; }
+          }
+        }
+        const segs = [];
+        for (let p = n; p > 0;) { const b = back[p]; segs.unshift({ st: b.from, en: p, w: b.w }); p = b.from; }
+        const words = segs.filter(x => x.w);
+        if (!words.length) break;
+        let txt = '';
+        for (const x of segs) txt += x.w || s.slice(x.st, x.en);
+        const nt = tokenize(txt);
+        // 置きかえた語の位置にぴったり合う語は、ひらがなの語（読みは一覧の形）に戻す。2語以上がひとつになったら分ける
+        const cand = [], junks = [];
+        let pos = 0, junk = 0;
+        for (const t of nt) {
+          const st = pos, en = pos + t.surface_form.length;
+          pos = en;
+          const inside = words.filter(x => x.st >= st && x.en <= en);
+          if (inside.length && inside[0].st === st && inside[inside.length - 1].en === en && inside.every((x, k) => k === 0 || inside[k - 1].en === x.st)) {
+            for (const x of inside) cand.push({ ...t, surface_form: s.slice(x.st, x.en), basic_form: s.slice(x.st, x.en), pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: x.w, pronunciation: x.w, word_type: 'KNOWN', hiraLex: true });
+            continue;
+          }
+          const sf = s.slice(st, en);
+          if (junkOf(t, sf, words.some(x => x.en === st))) { junk += sf.length; junks.push({ st, en }); }
+          cand.push({ ...t, surface_form: sf });
+        }
+        if (!best || junk < best.junk) best = { toks: cand, junk };
+        // 置きかえた語のとなりにかけらがあれば、その語をやめてやり直す
+        const near = words.filter(x => junks.some(j => x.en === j.st || x.st === j.en));
+        if (!near.length) break;
+        for (const x of near) ban.add(x.st + ':' + (x.en - x.st));
+      }
+      out.push(...(best && (best.junk < origJunk || best.junk === 0) ? best.toks : run));
+    }
+    return out;
+  }
+  // ひらがなで書かれた漢語など（じぎょう・とうふ・きゅうり）：辞書が細かく切ったり、長音のない読みを付けたりする語を、
+  // 点字図書の書き方（ジギョー・トーフ・キューリ）の1語にする（js/spacing-data.js の hira）
+  function applyHiraLex(tokens) {
+    const H = SPACING && SPACING.hira;
+    if (!H || !tokens.length) return tokens;
+    const out = [];
+    for (let i = 0; i < tokens.length;) {
+      let best = -1, s = '', bestS = '';
+      for (let j = i; j < tokens.length && j < i + 6; j++) {
+        const sf = tokens[j].surface_form || '';
+        if (!/^[ぁ-ゖー]+$/.test(sf)) break;
+        s += sf;
+        if (s.length > 12) break;
+        if (H[s]) { best = j; bestS = s; }
+      }
+      if (best < 0) { out.push(tokens[i]); i++; continue; }
+      const span = tokens.slice(i, best + 1), W = H[bestS];
+      let ok;
+      if (span.length === 1) {
+        // 1語のときは読みだけを直す（品詞はそのまま）
+        const t = span[0], pr = t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : (t.reading || '');
+        if (/^(名詞|副詞|連体詞|感動詞|接続詞)$/.test(t.pos) && pr !== W) { out.push({ ...t, reading: W, pronunciation: W, hiraLex: true }); i++; continue; }
+        ok = false;
+      } else if (span[0].pos === '助詞') {
+        // 助詞で始まる形（ひまわり｜のよう）は、語のあとならまとめない。文の頭・記号のあと（が｜いとう）や、
+        // 小さい字で始まるかけら（に｜ゅうしょ）・知らない語を含むときはまとめる
+        const pv = out[out.length - 1], rest = span.slice(1);
+        const common = rest.length === 1 && rest[0].word_type !== 'UNKNOWN' && rest[0].pos_detail_1 !== '固有名詞' && /^(名詞|動詞|形容詞)$/.test(rest[0].pos);
+        ok = bestS.length >= 3 && !common && (!pv || pv.pos === '記号' || /^[\s　]+$/.test(pv.surface_form || '') || span.some(t => /^[ゃゅょっぁぃぅぇぉゎー]/.test(t.surface_form) || t.word_type === 'UNKNOWN'));
+      } else {
+        // 辞書が切った形がおかしいとき（感動詞・フィラーのかけら、知らない語、動詞の接尾、動詞＋名詞、1字の名詞、よう｜す の1字の動詞）か、
+        // 4字以上で、間に助詞・助動詞をはさまない形（とう｜きょう、こう｜どう）をまとめる
+        ok = bestS.length >= 3 && (span.some((t, k) => (k > 0 && /^(感動詞|フィラー)$/.test(t.pos)) || t.word_type === 'UNKNOWN' || (t.pos === '動詞' && t.pos_detail_1 === '接尾')) ||
+          span.some((t, k) => t.pos === '動詞' && span[k + 1] && span[k + 1].pos === '名詞' && !/^(非自立|接尾)$/.test(span[k + 1].pos_detail_1)) ||
+          span.some(t => t.pos === '名詞' && t.surface_form.length === 1 && t.pos_detail_1 === '一般') ||
+          span.some((t, k) => k > 0 && t.pos === '動詞' && /^[うくぐすつぬぶむゆる]$/.test(t.surface_form)) ||
+          (bestS.length >= 4 && span.every(t => !/^(助詞|助動詞|動詞|連体詞|接続詞)$/.test(t.pos) && !/^(非自立|接尾)$/.test(t.pos_detail_1))));
+      }
+      if (!ok) { out.push(tokens[i]); i++; continue; }
+      out.push({ ...span[0], surface_form: bestS, basic_form: bestS, pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: W, pronunciation: W, word_type: 'KNOWN', hiraLex: true });
+      i = best + 1;
+    }
+    return out;
+  }
   function prepareTokens(tokens) {
     tokens = dropRubyParens(splitMarks(tokens));
     const res = [];
@@ -3676,7 +3798,7 @@
 
   // 1行分の kuromoji トークン → 分かち書きした点字仮名
   function tokensToKana(rawTokens, opts) {
-    const tokens = prepareTokens(applyLexicon(mergeLaughter(rawTokens)));
+    const tokens = prepareTokens(applyHiraLex(applyLexicon(mergeLaughter(fixHiraBlobs(rawTokens, opts && opts.tokenize)))));
     let out = '';
     const unresolved = [];
     const checks = [];
