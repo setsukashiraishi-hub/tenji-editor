@@ -2739,11 +2739,16 @@
         res.push({ ...nx, surface_form: '了' + nx.surface_form, pos: '動詞', pos_detail_1: '非自立', reading: rd, pronunciation: rd, basic_form: '了う' }); i++; continue;
       }
       // 「数万」「何万」「数百人」：数・何・幾＋十・百・千・万… は1語（スーマン、ナンマン。点字の手本 スーマン 28：11、ナンマン 64：0、スーセン 97：0）
-      if (/^(数|何|幾)$/.test(t.surface_form) && t.pos === '名詞' && tokens[i + 1] && tokens[i + 1].pos_detail_1 === '数' && /^[十百千万億兆]$/.test(tokens[i + 1].surface_form)) {
+      // 十 は数字で書く（スー10ニン 260：10、ナン10ネン 318：39、スー10マン 11：0）。数・何・幾 は後ろの数字に続ける
+      if (/^(数|何|幾)$/.test(t.surface_form) && t.pos === '名詞' && tokens[i + 1] && tokens[i + 1].pos_detail_1 === '数' && tokens[i + 1].surface_form === '十') {
+        const head = { 数: 'スー', 何: 'ナン', 幾: 'イク' }[t.surface_form];
+        res.push({ ...t, pos: '名詞', pos_detail_1: '一般', reading: head, pronunciation: head, numPrefix: true }); continue;
+      }
+      if (/^(数|何|幾)$/.test(t.surface_form) && t.pos === '名詞' && tokens[i + 1] && tokens[i + 1].pos_detail_1 === '数' && /^[百千万億兆]$/.test(tokens[i + 1].surface_form)) {
         let j = i + 1, w = t.surface_form;
         const head = { 数: 'スー', 何: 'ナン', 幾: 'イク' }[t.surface_form];
         let rd = head;
-        while (j < tokens.length && tokens[j].pos_detail_1 === '数' && /^[十百千万億兆]$/.test(tokens[j].surface_form)) {
+        while (j < tokens.length && tokens[j].pos_detail_1 === '数' && /^[百千万億兆]$/.test(tokens[j].surface_form)) {
           const c = tokens[j].surface_form, first = j === i + 1;
           rd += c === '十' ? 'ジュー' : c === '百' ? (first && t.surface_form === '何' ? 'ビャク' : 'ヒャク') : c === '千' ? (first && t.surface_form === '何' ? 'ゼン' : 'セン') : c === '万' ? 'マン' : c === '億' ? 'オク' : 'チョー';
           w += c; j++;
@@ -3053,6 +3058,7 @@
 
   function needsBreak(t, prev, ctx) {
     if (!prev) return false;
+    if (prev.numPrefix) return false; // 数十・何十（スー10、ナン10）
     if (ctx.attachNext) return false;
     if (t.approxSep || prev.approxSep) return false; // 概数（2・3ニチ）
     if (prev.numWord && t.pos === '名詞' && !['接尾', '非自立'].includes(t.pos_detail_1)) return true; // 一度 声（1ド コエ）
@@ -3313,7 +3319,8 @@
     '三千代': 'ミチヨ', '二十面相': '20メンソー', '已むを得ず': 'ヤムヲ エズ', '已むを得ない': 'ヤムヲ エナイ', '已むを得': 'ヤムヲ エ', '能く': 'ヨク', '凝と': 'ジット', '固より': 'モトヨリ',
     'お父さま': 'オトーサマ', 'お父様': 'オトーサマ', 'おとうさま': 'オトーサマ', 'お兄様': 'オニイサマ', 'お兄さま': 'オニイサマ', 'お姉様': 'オネエサマ', 'お姉さま': 'オネエサマ',
     'この期': 'コノゴ', 'あなた方': 'アナタガタ', '貴方方': 'アナタガタ', '一たい': 'イッタイ', '何月': 'ナンガツ', '真っ二つ': 'マップタツ', '六波羅': 'ロクハラ',
-    '一寸': 'チョット', '第一番': 'ダイ1バン', '第一等': 'ダイ1トー', 'くだすっ': 'クダスッ', '何月何日': 'ナンガツ ナンニチ',
+    '一寸': 'チョット', '第一番': 'ダイ1バン', '第一等': 'ダイ1トー', '一流': '1リュー', '第一流': 'ダイ1リュー', '一朝一夕': '1チョー 1セキ', '一刀流': '1トーリュー',
+    '一世一代': '1セ 1ダイ', '第一人者': 'ダイ1ニンシャ', '一等賞': '1トーショー', '一等': '1トー', 'くだすっ': 'クダスッ', '何月何日': 'ナンガツ ナンニチ',
     'ひょっとしたら': 'ヒョット シタラ', 'ひょっとすると': 'ヒョット スルト', '懐中電灯': 'カイチュー デントー', '懐中電燈': 'カイチュー デントー', 'どういたしまして': 'ドー イタシマシテ',
     '真二つ': 'マップタツ', '願わく': 'ネガワク', '一度に': 'イチドニ', '万一': 'マンイチ', '腹の中': 'ハラノ ナカ', '兎に角': 'トニカク', 'おっ母さん': 'オッカサン', 'おっ母': 'オッカ', '薄ら': 'ウスラ', '見惚れ': 'ミトレ', '見惚れる': 'ミトレル', '河原': 'カワラ', '無頓着': 'ムトンチャク',
     '可い': 'イイ', '俄か': 'ニワカ', 'まっ赤': 'マッカ', 'まっ青': 'マッサオ', 'まっ白': 'マッシロ', 'まっ黒': 'マックロ', '黙然': 'モクネン', '黙然と': 'モクネント',
@@ -3445,6 +3452,8 @@
     if (surf === '後' && n1 && n1.surface_form === 'に' && tokens[i + 2] && /^(残|続|従|回|まわ|つい|付い|引|退|戻)/.test(tokens[i + 2].surface_form) && !(p1 && p1.isNumber)) return { surface: '後', kana: 'アト', options: ['アト', 'ノチ', 'ゴ'] };
     // 「端から」「道の端に」：端 は ハシ（点字の手本 ハシカラ 83：2、ハシニ 281：15）
     if (surf === '端' && t.pos === '名詞' && t.reading !== 'ハシ') return { surface: '端', kana: 'ハシ', options: ['ハシ', 'ハジ', 'ハタ'] };
+    // 「何にも言わない」：ナンニモ（点字の手本 249：16）
+    if (surf === '何' && n1 && n1.surface_form === 'に' && tokens[i + 2] && tokens[i + 2].surface_form === 'も') return { surface: '何', kana: 'ナン', options: ['ナン', 'ナニ'] };
     // 「こんな風に」「という風であった」：フー（点字の手本 イウ フー 1,425：12、コンナ フー 332：1）
     if (surf === '風' && t.pos === '名詞' && p1 && /^(こんな|そんな|あんな|どんな|いう|ような|同じ|妙な|変な|こういう|そういう|ああいう|どういう)$/.test(p1.surface_form)) return { surface: '風', kana: 'フー', options: ['フー', 'カゼ'] };
     // 「確信を抱いた」：思い・考えを 抱く は イダク（子を抱く は ダク）
@@ -3507,7 +3516,9 @@
         (n1 && n1.surface_form === 'を' && n2 && /^(見|向|振り|ふり|眺め|ながめ|指|睨|にら|窺|うかが|のぞ|覗|透かし)/.test(n2.surface_form));
       // 人や団体のあとの「の方へ・の方が」は人（利用者の方へ、図書館の方が → カタ。国立国会図書館の点字）
       const org = /(者|者等|人|方々|皆様|皆さま|皆さん|会員|職員|担当|保護者|家族|図書館|機関|施設|団体|館|学校|園|会社|企業|自治体|事業所|関係者|当事者|患者|市民|県民|区民|町民|村民|住民|子ども|子供|学生|生徒|児童|先生)$/.test(p2s) && !(p2 && p2.pos_detail_1 === '接尾' && false);
-      const person = !dir || (org && !(n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))));
+      // 「〜の方から」「〜の方では」「〜の方でも」は、人のあとでなければ ホー（点字の手本 ノ ホーカラ 561：77、ホーデワ 75：8。厚労省でも 156：20）
+      const side = n1 && (n1.surface_form === 'から' || (n1.surface_form === 'で' && n2 && /^(は|も)$/.test(n2.surface_form)) || /^(では|でも)$/.test(n1.surface_form));
+      const person = !(dir || (side && !org)) || (org && !(n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))));
       const kana = person ? 'カタ' : 'ホー';
       return { surface: 'の方', kana, options: person ? ['カタ', 'ホー'] : ['ホー', 'カタ'] };
     }
