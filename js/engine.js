@@ -2691,7 +2691,11 @@
     '本': 'ホン', '枚': 'マイ', '台': 'ダイ', '階': 'カイ', '市': 'シ', '町': 'チョー', '村': 'ソン', '区': 'ク', '県': 'ケン', '都': 'ト', '道': 'ドー', '府': 'フ', '郡': 'グン', '駅': 'エキ', '課': 'カ', '係': 'ガカリ', '社': 'シャ', '家': 'ケ', '寺': 'ジ', '川': 'ガワ', '線': 'セン', '丁': 'チョー' };
   // 「竹下義樹（たけしたよしき）」：漢字の語のすぐ後の、ひらがなだけのカッコは読みがな。点字では読みがなを書かない
   // （日視連「愛盲時報」の点字：人名のあとの読みがな 100 か所以上をすべて省いている）。読みが違うときは読みがなの読みにする
+  // 読みがなの外に出ることのある、地名などの終わりの字とその読み（鹿野戸村(かのと) の 村）
+  const RUBY_SUF = { '村': ['ムラ', 'ソン'], '町': ['マチ', 'チョー'], '郡': ['グン'], '郷': ['ゴー'], '庄': ['ショー', 'ジョー'], '宿': ['ジュク', 'シュク'],
+    '寺': ['ジ', 'デラ', 'テラ'], '院': ['イン'], '城': ['ジョー', 'シロ'], '藩': ['ハン'], '浦': ['ウラ'], '島': ['ジマ', 'シマ'], '橋': ['バシ', 'ハシ'], '川': ['ガワ', 'カワ'], '家': ['ケ'] };
   function dropRubyParens(tokens) {
+    const unvoice = c => String.fromCharCode(...[...(c || '').normalize('NFD')].filter(x => !/[\u3099\u309a]/.test(x)).map(x => x.charCodeAt(0))).normalize('NFC');
     const KAN = /^[一-鿿々ヶ〆]+$/;
     const norm = x => (x || '').replace(/[\s　]/g, '').replace(/ー/g, '');
     const nameKana = r => r.replace(/([オコソトノホモヨロゴゾドボポョ])ウ/g, '$1ー').replace(/([ウクスツヌフムユルグズヅブプュ])ウ/g, '$1ー');
@@ -2715,6 +2719,22 @@
         const ps = part.map(t => t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : '').join('');
         if (norm(rs) === norm(R) || norm(ps) === norm(R) || norm(nameKana(rs)) === norm(nameKana(R))) hit = true;
       }
+      // 「鹿野戸村(かのと)」：読みがなが 村・町・寺 などの前までのとき。その前までが読みがなと同じ読みなら、地名1語にまとめる
+      if (!hit) {
+        const last = kan[kan.length - 1].surface_form, sc = last[last.length - 1], sr = RUBY_SUF[sc];
+        if (sr && !sr.some(x => norm(R).endsWith(x))) {
+          for (let n = 1; n <= kan.length && !hit; n++) {
+            const part = kan.slice(kan.length - n);
+            const rs = norm(part.map(t => t.reading && t.reading !== '*' ? t.reading : '').join(''));
+            const x = sr.find(y => rs === norm(R) + y);
+            if (!x) continue;
+            const from = i - n, surf = part.map(t => t.surface_form).join('');
+            const kana = R + x;
+            tokens.splice(from, n, { ...part[0], surface_form: surf, basic_form: surf, reading: kana, pronunciation: kana, fixKana: kana, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '地域', pos_detail_3: '一般' });
+            i -= n - 1; j -= n - 1; hit = true;
+          }
+        }
+      }
       if (!hit && kan.some(t => t.pos_detail_2 === '人名')) {
         // 人名：前（姓）の読みが読みがなの頭と合えば、残りの語をまとめて読みがなの残りで読む（仮屋暢聡 → カリヤ ノブアキ）。後ろが合えば前を
         const rd0 = t => t.reading && t.reading !== '*' ? t.reading : '';
@@ -2730,11 +2750,33 @@
           }
         }
         if (!hit && kan.length === 1) { const x = nameKana(R); Object.assign(kan[0], { reading: x, pronunciation: x, fixKana: x }); hit = true; }
+        // 「柴山典(てん)」：名の1字だけの読みがな（読みの長さが近いとき）
+        const lt = kan[kan.length - 1];
+        if (!hit && lt.pos_detail_2 === '人名' && lt.pos_detail_3 !== '姓' && lt.surface_form.length <= 2 && Math.abs(norm(rd0(lt)).length - norm(R).length) <= 1) { const x = nameKana(R); Object.assign(lt, { reading: x, pronunciation: x, fixKana: x }); hit = true; }
         // 名だけが2語に分かれたもの（暢＋聡）は、まとめて読みがなで読む
         if (!hit && kan.length === 2 && kan.every(t => t.pos_detail_2 === '人名') && !kan.some(t => t.pos_detail_3 === '姓')) {
           const x = nameKana(R), from = i - 2;
           tokens.splice(from, 2, { ...tokens[from], surface_form: kan[0].surface_form + kan[1].surface_form, reading: x, pronunciation: x, fixKana: x });
           i -= 1; j -= 1; hit = true;
+        }
+      }
+      // 「宮谷(みやざく)県」：辞書の読みと合わない読みがなは、長さの近い直前の名詞（の並び）の読みにする
+      if (!hit && !kan.some(t => t.pos_detail_2 === '人名')) {
+        const rd0 = t => t.reading && t.reading !== '*' ? t.reading : '';
+        let best = 0, bd = 1e9;
+        for (let n = 1; n <= kan.length; n++) {
+          const part = kan.slice(kan.length - n);
+          if (part.some(t => t.pos !== '名詞' && t.pos !== '接頭詞')) break;
+          const pr = norm(part.map(rd0).join(''));
+          // 頭の音が同じときだけ（「氏名（ふりがな）」の ふりがな は読みがなではない）
+          if (!pr || unvoice(pr[0]) !== unvoice(norm(R)[0])) continue;
+          const d = Math.abs(pr.length - norm(R).length);
+          if (d < bd) { bd = d; best = n; }
+        }
+        if (best && bd <= 2) {
+          const from = i - best, part = kan.slice(kan.length - best), surf = part.map(t => t.surface_form).join('');
+          tokens.splice(from, best, { ...part[0], surface_form: surf, basic_form: surf, reading: R, pronunciation: R, fixKana: R, pos: '名詞', pos_detail_1: part[0].pos_detail_1 === '固有名詞' ? '固有名詞' : '一般' });
+          i -= best - 1; j -= best - 1; hit = true;
         }
       }
       if (hit) { tokens.splice(i, j - i + 1); i--; }
@@ -2779,6 +2821,14 @@
         const t = tokens[i];
         tokens.splice(i, 1, { ...t, surface_form: '前', basic_form: '前', pos_detail_1: '副詞可能', reading: 'マエ', pronunciation: 'マエ' },
           { ...t, surface_form: '妻', basic_form: '妻', pos_detail_1: '一般', reading: 'ツマ', pronunciation: 'ツマ', timeSep: true });
+      }
+    }
+    // 「犬猫を飼う前教室」：動詞（終止・連体形）や た のあとの 接頭詞 前 は 名詞 マエ。次の語とは区切る
+    for (let i = 1; i < tokens.length - 1; i++) {
+      const t = tokens[i], p = tokens[i - 1];
+      if (t.surface_form === '前' && t.pos === '接頭詞' && ((p.pos === '動詞' && p.conjugated_form === '基本形') || (p.pos === '助動詞' && /^(た|だ)$/.test(p.surface_form)))) {
+        tokens[i] = { ...t, pos: '名詞', pos_detail_1: '副詞可能', reading: 'マエ', pronunciation: 'マエ' };
+        tokens[i + 1] = { ...tokens[i + 1], timeSep: true };
       }
     }
     for (let i = 1; i < tokens.length - 1; i++) {
@@ -3841,7 +3891,19 @@
     // 読み（振り仮名注釈コーパス）
     '血飛沫': 'チシブキ', '水飛沫': 'ミズシブキ', '頬っぺた': 'ホッペタ', '頬ッぺた': 'ホッペタ',
     // 〜しのぎ（点字データ ソノバ シノギ 9：0、トーザ シノギ 1：0）
-    'その場しのぎ': 'ソノバ シノギ', 'その場凌ぎ': 'ソノバ シノギ', '一時しのぎ': 'イチジ シノギ', '一時凌ぎ': 'イチジ シノギ', '当座しのぎ': 'トーザ シノギ', '当座凌ぎ': 'トーザ シノギ' };
+    'その場しのぎ': 'ソノバ シノギ', 'その場凌ぎ': 'ソノバ シノギ', '一時しのぎ': 'イチジ シノギ', '一時凌ぎ': 'イチジ シノギ', '当座しのぎ': 'トーザ シノギ', '当座凌ぎ': 'トーザ シノギ',
+    // 救護所（データ キューゴショ 10:0）
+    '救護所': 'キューゴショ',
+    // 三種の神器（数符で書く）
+    '三種の神器': '3シュノ ジンギ', '新三種の神器': 'シン 3シュノ ジンギ',
+    // 修業証書・修業年限 シューギョー
+    '修業証書': 'シューギョー ショーショ', '修業年限': 'シューギョー ネンゲン', '修業年数': 'シューギョー ネンスー',
+    // 北総・収公・大曽根（名古屋）
+    '北総': 'ホクソー', '北総鉄道': 'ホクソー テツドー', '北総線': 'ホクソーセン', '収公': 'シューコー', '大曽根': 'オオゾネ', '当時者': 'トージシャ',
+    // 大曾根（曽 は 曾 にそろえてから引く）
+    '大曾根': 'オオゾネ',
+    // 旧国名＋国 は 〜ノ クニ（千葉県文書館の点字 カズサノ クニ 551、シモーサノ クニ 554）
+    '山城国': 'ヤマシロノ クニ', '大和国': 'ヤマトノ クニ', '河内国': 'カワチノ クニ', '和泉国': 'イズミノ クニ', '摂津国': 'セッツノ クニ', '伊賀国': 'イガノ クニ', '伊勢国': 'イセノ クニ', '志摩国': 'シマノ クニ', '尾張国': 'オワリノ クニ', '三河国': 'ミカワノ クニ', '遠江国': 'トオトーミノ クニ', '駿河国': 'スルガノ クニ', '伊豆国': 'イズノ クニ', '甲斐国': 'カイノ クニ', '相模国': 'サガミノ クニ', '武蔵国': 'ムサシノ クニ', '安房国': 'アワノ クニ', '上総国': 'カズサノ クニ', '下総国': 'シモーサノ クニ', '常陸国': 'ヒタチノ クニ', '近江国': 'オーミノ クニ', '美濃国': 'ミノノ クニ', '飛騨国': 'ヒダノ クニ', '信濃国': 'シナノノ クニ', '上野国': 'コーズケノ クニ', '下野国': 'シモツケノ クニ', '陸奥国': 'ムツノ クニ', '出羽国': 'デワノ クニ', '若狭国': 'ワカサノ クニ', '越前国': 'エチゼンノ クニ', '加賀国': 'カガノ クニ', '能登国': 'ノトノ クニ', '越中国': 'エッチューノ クニ', '越後国': 'エチゴノ クニ', '佐渡国': 'サドノ クニ', '丹波国': 'タンバノ クニ', '丹後国': 'タンゴノ クニ', '但馬国': 'タジマノ クニ', '因幡国': 'イナバノ クニ', '伯耆国': 'ホーキノ クニ', '出雲国': 'イズモノ クニ', '石見国': 'イワミノ クニ', '隠岐国': 'オキノ クニ', '播磨国': 'ハリマノ クニ', '美作国': 'ミマサカノ クニ', '備前国': 'ビゼンノ クニ', '備中国': 'ビッチューノ クニ', '備後国': 'ビンゴノ クニ', '安芸国': 'アキノ クニ', '周防国': 'スオーノ クニ', '長門国': 'ナガトノ クニ', '紀伊国': 'キイノ クニ', '淡路国': 'アワジノ クニ', '阿波国': 'アワノ クニ', '讃岐国': 'サヌキノ クニ', '伊予国': 'イヨノ クニ', '土佐国': 'トサノ クニ', '筑前国': 'チクゼンノ クニ', '筑後国': 'チクゴノ クニ', '豊前国': 'ブゼンノ クニ', '豊後国': 'ブンゴノ クニ', '肥前国': 'ヒゼンノ クニ', '肥後国': 'ヒゴノ クニ', '日向国': 'ヒューガノ クニ', '大隅国': 'オオスミノ クニ', '薩摩国': 'サツマノ クニ', '壱岐国': 'イキノ クニ', '対馬国': 'ツシマノ クニ', '陸前国': 'リクゼンノ クニ', '陸中国': 'リクチューノ クニ', '磐城国': 'イワキノ クニ', '岩代国': 'イワシロノ クニ', '羽前国': 'ウゼンノ クニ', '羽後国': 'ウゴノ クニ' };
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイトシ', 'マイネン'], '翌年': ['ヨクネン', 'ヨクトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
@@ -4034,7 +4096,7 @@
         for (let k = i - 1; k >= Math.max(0, i - 8); k--) {
           const x = tokens[k];
           if (/^[、。,.！？「」]$/.test(x.surface_form)) break;
-          if (x.pos === '名詞' && (x.pos_detail_1 === 'サ変接続' || /(活動|運動|事業|作業|業務|取組|取り組み|行事|儀式|式典|祭り|会議|手術|治療|検査|試験|授業|講義|研修|訓練|工事)$/.test(x.surface_form))) sahen = true;
+          if (x.pos === '名詞' && (x.pos_detail_1 === 'サ変接続' || /(活動|運動|事業|作業|業務|取組|取り組み|行事|儀式|式典|祭り|会議|手術|治療|検査|試験|授業|講義|研修|訓練|工事|貸出|貸し出し|受付|受け付け|取扱い|取り扱い|取扱|手続き|手続|申込み|申し込み|申込|問合せ|問い合わせ|持ち込み|払い戻し|払戻し|引き渡し|聞き取り|立ち入り|貸付|貸し付け|割引|値引き|仕分け|振込|振り込み|切り替え|見直し|呼びかけ|呼び掛け|働きかけ|働き掛け|話し合い|打ち合わせ|打合せ|聞き取り調査|下見|見回り|見守り|炊き出し|読み聞かせ)$/.test(x.surface_form))) sahen = true;
           if (c === null && x.pos === '助詞' && /^(を|に|へ|まで|から|で|が)$/.test(x.surface_form) && x.pos_detail_1 !== '接続助詞') c = x.surface_form;
         }
         if (c === null && !sahen && /^オコナ/.test(rd) && !/^行わ/.test(surf) && n1 && /^(て|た|てる|ちゃ)$/.test(n1.surface_form)) return fix(/^オコナ(ッ)/, 'イ$1');
@@ -4049,7 +4111,7 @@
       // 星が瞬く マタタク（瞬きする は マバタキ）
       if (/^瞬/.test(surf) && /^マバタ/.test(rd) && p1 && p1.surface_form === 'が' && p2 && /(星|灯|光|明かり|ネオン|火|灯火|ともしび|街灯|漁火|星々)$/.test(p2.surface_form)) return fix(/^マバタ/, 'マタタ');
       // 冠を被る カブル（損害を被る は コウムル）
-      if (/^被/.test(surf) && /^コー?ウ?ム/.test(rd) && !(p1 && p1.surface_form === 'を' && p2 && /(損害|被害|迷惑|恩恵|損失|罰|影響|打撃|ダメージ|批判|疑い|汚名|不利益|恩|災難|災い|累|嫌疑)$/.test(p2.surface_form))) return fix(/^コー?ウ?ム/, 'カブ');
+      if (/^被/.test(surf) && /^コー?ウ?ム/.test(rd) && !(p1 && p1.surface_form === 'を' && p2 && /(損害|被害|迷惑|恩恵|損失|罰|影響|打撃|ダメージ|批判|疑い|汚名|不利益|不利|恩|災難|災い|累|嫌疑|損|害|痛手|苦痛|屈辱|侮辱|辱め|非難|天罰|処分|制裁|不便|不都合|負担|被害者|風評被害|罪|傷|障害|差別|偏見|不当な扱い|扱い)$/.test(p2.surface_form))) return fix(/^コー?ウ?ム/, 'カブ');
       // 視界が開ける ヒラケル（窓を開ける は アケル）
       if (/^開け/.test(surf) && /^アケ/.test(rd) && p1 && p1.surface_form === 'が' && p2 && /(視界|道|未来|展望|前途|運|運命|眺望|景色|眼前|目の前|海|空|平野|土地|文明|世界|人生|将来|可能性|突破口|活路)$/.test(p2.surface_form)) return fix(/^アケ/, 'ヒラケ');
       // 学生の頃に通った店・足しげく通った カヨウ（道を通った は トオル）
