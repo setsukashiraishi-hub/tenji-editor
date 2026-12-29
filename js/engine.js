@@ -287,21 +287,25 @@
   }
   // 語の前のカッコ・記号と、後ろの句読点・閉じカッコは外して表を引く（「ペットボトル、」も区切る）
   const SP_HEAD = /^[「『（(〔［【⦅｟“〈《⁑]+/, SP_TAIL = /[」』）)〕］】⦆｠”〉》][」』）)〕］】⦆｠”〉》ァ-ヺー、。，．・！？!?…‥]*$|[、。，．・！？!?…‥]+$/;
+  // 接頭語のあとで区切った所の印（applySpacing で表を引いて前の語と続けないため。最後に消す）
+  const NOJOIN = '\ue0fe';
   function applySpacing(kana) {
-    if (!SPACING) return kana;
+    if (!SPACING) return kana.split(NOJOIN).join('');
     const deep = x => x.split(' ').map(y => SPACING.split[y] && y.length >= 4 ? SPACING.split[y] : y).join(' ');
     return kana.split('\n').map(line => {
       const ws = line.split(' ');
       const out = [];
       for (let i = 0; i < ws.length; i++) {
-        const raw = ws[i];
+        let raw = ws[i];
+        const noJoin = raw.indexOf(NOJOIN) >= 0;
+        if (noJoin) raw = raw.split(NOJOIN).join('');
         const hm = SP_HEAD.exec(raw), head = hm ? hm[0] : '';
         const rest = raw.slice(head.length);
         const tm = SP_TAIL.exec(rest), tail = tm ? tm[0] : '';
         let w = rest.slice(0, rest.length - tail.length);
         // 点字図書で1語に書かれている2語（じ ぶんの → ジブンノ、その上、 → ソノウエ、）は、語そのままの形で続ける
         const pv0 = out[out.length - 1];
-        if (pv0 && !pv0.tail && !head && SPACING.join2 && SPACING.join2[pv0.core + ' ' + w]) { pv0.core += w; pv0.tail = tail; continue; }
+        if (pv0 && !pv0.tail && !head && !noJoin && SPACING.join2 && SPACING.join2[pv0.core + ' ' + w]) { pv0.core += w; pv0.tail = tail; continue; }
         // 点字図書で区切って書かれている語（ソノコロ → ソノ コロ）
         if (SPACING.split2 && SPACING.split2[w]) { out.push({ head, core: SPACING.split2[w], tail }); continue; }
         if (SP_WORD.test(w)) {
@@ -315,12 +319,13 @@
           }
           // 前の語と続ける（前の語の後ろに句読点がなく、この語の前にカッコがないとき）
           const prev = out[out.length - 1];
-          if (prev && !prev.tail && !head && SP_WORD.test(prev.core) && SPACING.join[prev.core + ' ' + st]) { prev.core += w; prev.tail = tail; continue; }
+          // 接頭語のあとで区切った語（シン セイト カイチョー の セイト）は、前の語と続けない
+          if (prev && !prev.tail && !head && !noJoin && SP_WORD.test(prev.core) && SPACING.join[prev.core + ' ' + st]) { prev.core += w; prev.tail = tail; continue; }
         }
         out.push({ head, core: w, tail });
       }
       return out.map(x => x.head + x.core + x.tail).join(' ');
-    }).join('\n');
+    }).join('\n').split(NOJOIN).join('');
   }
 
   // prepareSumiji のあとの文を仮名にする。記号・絵文字の説明（\ue0d0…\ue0d1）は点訳者挿入符 ⦅ ⦆ にして、校正箇所の一覧に出す
@@ -2487,8 +2492,16 @@
   const COUNTER = { '章': 'ショー', '節': 'セツ', '条': 'ジョー', '項': 'コー', '号': 'ゴー', '巻': 'カン', '部': 'ブ', '話': 'ワ', '回': 'カイ', '位': 'イ', '世': 'セイ', '型': 'ガタ', '組': 'クミ', '期': 'キ', '類': 'ルイ', '式': 'シキ', '段': 'ダン', '級': 'キュー' };
   const SPACED = new Set(['→', '←', '↔', '＝']); // 前後を1マスあける記号
   // 1字の接頭語で、あとを区切るもの（約・満は数の前：ヤク 2000ニン 1731：1、マン 1サイ 4479：1。翌：ヨク エイギョービ 35：8）
-  // 新・両・前 は続ける（点字図書：シンセイド 54：1、シンキロク 14：0、リョーチーム 3：0、ゼンセイキ 8：1。点訳の間違い一覧も続ける）
-  const SEP_PREFIX = new Set(['各', '旧', '毎', '全', '現', '故', '総', '約', '満', '翌', '同', '貴', '当']); // 当法人 トー ホージン（愛盲時報） // 同議員 ドー ギイン・同規定 ドー キテイ（愛盲時報）、貴自治体 キ ジチタイ（厚労省 14：0）
+  // 新・両・前・全・総・元 は続ける（点字図書：シンセイド 54：1、シンキロク 14：0、リョーチーム 3：0、ゼンセイキ 8：1、ゼンシセツ 9：0、ゼンコーモク 5：0、
+  // ソーヒヨー 154：0、ソーメンセキ 11：0。点訳ナビゲーター（全視情協、『点訳のてびき』準拠）：ゼンシャイン、ゼンジチタイ、ソーシューニュー、リョーチョシャ、シンシャチョー）
+  // ただし、あとが数・固有名詞・2語以上の複合語のとき（ゼン 5カン、シン シコク、ゼン シカク ショーガイシャ、ソー コテイ シサンゼイ）と、
+  // 前・元 のあとが役職や人のとき（ゼン コーチョー、モト シャチョー：点訳ナビゲーター。点字データ ゼン カイチョー 3：0、モト シュショー 4：0）は区切る
+  const SEP_PREFIX = new Set(['各', '旧', '毎', '現', '故', '約', '満', '翌', '同', '貴', '当']); // 当法人 トー ホージン（愛盲時報） // 同議員 ドー ギイン・同規定 ドー キテイ（愛盲時報）、貴自治体 キ ジチタイ（厚労省 14：0）
+  const PREFIX_PERSON = /^(会長|副会長|社長|副社長|校長|副校長|教頭|園長|学長|総長|館長|所長|署長|院長|局長|部長|課長|係長|室長|店長|支店長|頭取|理事長|理事|監事|専務|常務|取締役|顧問|相談役|議長|副議長|議員|委員長|委員|代表|首相|総理|副総理|大臣|副大臣|長官|次官|知事|副知事|市長|副市長|町長|村長|区長|首長|大統領|副大統領|総裁|副総裁|幹事長|党首|首脳|大使|総領事|領事|監督|主将|選手|横綱|大関|王者|主席|国王|天皇|皇帝|将軍|藩主|職員|社員|教員|教諭|教授|准教授|講師|会員|役員|部員|隊員|団員|行員|館員|所員|局員|担当者|編集長|事務局長|事務総長|夫|妻|政権|内閣|執行部)$/;
+  // 旧 のあとでも、1語になっている語は続ける（点訳ナビゲーター：キューセイド、キューセカイ、キュータイリク、キューシャカイ。点字データ キュージタイ 5：0）
+  const KYU_JOIN = /^(制度|世界|大陸|社会|住民|街道|国道|市街|市街地|地区|字体|漢字|仮名|仮名遣い|かなづかい|正月|石器|暦)$/;
+  // 現 のあとでも、1語になっている語は続ける（点訳ナビゲーター：ゲンジテン、ゲンジューショ、ゲンダンカイ。点字データ ゲンダンカイ 26：2）
+  const GEN_JOIN = /^(段階|時点|住所|存在)$/;
   const ATTACH = new Set(['/', '／', '+', '×', '÷', '−', '-', '－', '‐', '\u02bc', '※', '～', '〜', '~']); // 前後を続ける記号（※1 は注記符、波線 ～ は公式 107704：14）
   const isKanji2 = s => /^[一-鿿々]{2}$/.test(s);
   const isLatinWord = s => /^[A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ][A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ0-9.]*$/.test(s);
@@ -3584,7 +3597,7 @@
     '寛平': 'カンピョー', '仁和': 'ニンナ', '元慶': 'ガンギョー', '貞観': 'ジョーガン', '弘仁': 'コーニン', '延暦': 'エンリャク', '宝亀': 'ホーキ', '神亀': 'ジンキ', '和銅': 'ワドー', '霊亀': 'レイキ',
     '白雉': 'ハクチ',
     // 千葉県文書館の点字で確かめた読みと区切り
-    '弘法大師': 'コーボー ダイシ', '駐日': 'チューニチ', '一晩中': 'ヒトバンジュー', '一日中': 'イチニチジュー', '一年中': 'イチネンジュー', '一コマ': 'ヒトコマ', '一こま': 'ヒトコマ',
+    '弘法大師': 'コーボー ダイシ', '駐日': 'チューニチ', '一晩中': 'ヒトバンジュー', '一日中': '1ニチジュー', '一年中': '1ネンジュー', '一コマ': 'ヒトコマ', '一こま': 'ヒトコマ',
     'ほんもの': 'ホンモノ', '生き証人': 'イキショーニン', '連合国軍': 'レンゴーコクグン', '大網白里町': 'オオアミ シラサトマチ', '大網白里市': 'オオアミ シラサトシ', '文書群': 'モンジョグン',
     // 日視連「愛盲時報」（点字版とテキスト版）で確かめた読みと区切り
     '皆様方': 'ミナサマガタ', '皆さん方': 'ミナサンガタ', '接遇': 'セツグー', '旧年中': 'キューネンチュー', '公私共に': 'コーシ トモニ', '公私ともに': 'コーシ トモニ',
@@ -4382,6 +4395,8 @@
         opts.trace.push({ s: surf + (r.eatNext && tokens[i + 1] ? tokens[i + 1].surface_form : ''), k: r.kana, k0: r.k0 || r.kana, p: t.pos, p1: t.pos_detail_1 || '', brk, rule: !!ctxCheck || (dr !== null && (r.k0 || r.kana) !== dr && !/^[ァ-ヺー]+$/.test(surf)), num: !!t.isNumber });
       }
       if (brk && out && !out.endsWith(' ')) out += ' ';
+      if (brk && ctx.prefixSep && out.endsWith(' ')) out += NOJOIN;
+      ctx.prefixSep = false;
       ctx.segMora = brk || !out ? ctx.curMora : (ctx.segMora || 0) + ctx.curMora;
       out += r.kana;
       t._kana = r.kana;
@@ -4389,13 +4404,22 @@
       if (r.eatNext) i++;
       // 1字の接頭語（各・旧・新・毎・全など）は、あとに2字以上の語が来れば区切る（カク ゴー、キュー キソク、マイ ジギョー）
       const nt = tokens[i + 1];
-      // 新・前・両 は、あとが数や固有名詞のときだけ区切る（ゼン 2ゴー 258：0、シン シコク 19：0。シンセイド 54：1 は続ける）
-      const sepPrefix = t.pos === '接頭詞' && (SEP_PREFIX.has(surf) || (/^(新|前|両)$/.test(surf) && nt && (nt.isNumber || nt.pos_detail_1 === '固有名詞' || nt.pos_detail_1 === '数'))) && nt && nt.pos === '名詞' && (surf === '各' || nt.isNumber || /^[一-鿿々](?:[一-鿿々]|[ヶヵ][一-鿿])/.test(nt.surface_form) || /^[ァ-ヺー]{3,}$/.test(nt.surface_form)) &&
-        !(nt && /^(年度|年|月|日|週|朝|晩|夕|年間|月分|年分|学期|期|営業日)$/.test(nt.surface_form) && surf !== '各' && !(surf === '翌' && nt.surface_form === '営業日'));
+      // 新・前・両・全・総・元 は、あとが数・固有名詞・2語以上の複合語のとき、前・元 は役職や人の前で区切る（ゼン 2ゴー 258：0、シン シコク 19：0。シンセイド 54：1 は続ける）
+      const nnt = tokens[i + 2];
+      // 2つめの語がサ変名詞で、あとに名詞が続かないときは、接頭語は前の語だけにかかる（新国家 建設 → シンコッカ ケンセツ：点訳ナビゲーター）
+      const n3 = tokens[i + 3];
+      const compoundAfter = nt && nnt && nt.pos === '名詞' && nnt.pos === '名詞' && /^[一-鿿々]{2,}$/.test(nt.surface_form) && !['接尾', '非自立', '代名詞', '数', '副詞可能'].includes(nnt.pos_detail_1) && /^(?:[一-鿿々]{2,}|[ァ-ヺー]{3,})$/.test(nnt.surface_form) &&
+        !(nnt.pos_detail_1 === 'サ変接続' && !(n3 && n3.pos === '名詞')) &&
+        // 接頭語＋次の語が点字データで1語に書かれていれば、接頭語は次の語だけにかかる（シンジギョー シエン 32：0、ケッコン シンセイカツ シエン）
+        !(SPACING && SPACING.join && SPACING.join[r.kana + ' ' + (nt.pronunciation && nt.pronunciation !== '*' ? nt.pronunciation : (nt.reading || ''))]);
+      // 接頭語が2つ重なるときも区切る（シン フクカイチョー、リョー フクイインチョー、ゼン シンカイイン：点訳ナビゲーター）
+      const joinPrefix = /^(新|前|両|全|総|元)$/.test(surf) && nt && ((nt.pos === '接頭詞' && /^(副|新|前|元|現|名|総|全|旧|両)$/.test(nt.surface_form) && nnt && nnt.pos === '名詞') || nt.isNumber || nt.pos_detail_1 === '数' || (nt.pos_detail_1 === '固有名詞' && surf !== '全' && nt.surface_form.length >= 2) || compoundAfter || (/^(前|元)$/.test(surf) && PREFIX_PERSON.test(nt.surface_form)));
+      const sepPrefix = t.pos === '接頭詞' && ((SEP_PREFIX.has(surf) && !(surf === '旧' && nt && KYU_JOIN.test(nt.surface_form)) && !(surf === '現' && nt && GEN_JOIN.test(nt.surface_form))) || joinPrefix) && nt && (nt.pos === '名詞' || (joinPrefix && nt.pos === '接頭詞')) && (surf === '各' || joinPrefix || nt.isNumber || nt.pos_detail_1 === '固有名詞' || /^[一-鿿々](?:[一-鿿々]|[ヶヵ][一-鿿])/.test(nt.surface_form) || /^[ァ-ヺー]{3,}$/.test(nt.surface_form)) &&
+        !(nt && /^(年度|年|月|日|週|朝|晩|夕|年間|月分|年分|学期|期|営業日|平日|週末)$/.test(nt.surface_form) && surf !== '各' && !(surf === '翌' && nt.surface_form === '営業日')); // ヨクヘイジツ 65：1
       // 「本展示」「本製品」「本図録」：この〜 の意味の 本 のあとも区切る（千葉県文書館・日視連・つくば市の点字：28 か所）。本会議・本試験は続ける
       const honSep = t.pos === '接頭詞' && surf === '本' && nt && /^(連合|協会|連盟|団体|法人|組合|学会|機構|財団|事務局|展示|図録|製品|研究|制度|計画|要綱|規程|規則|条例|法律|施設|冊子|資料|報告|報告書|企画|企画展|講座|講演|講演会|システム|プログラム|プロジェクト|アプリ|ガイドライン|マニュアル|ページ|サイト|ホームページ|商品|機器|装置|論文|協議会|委員会|取り組み|取組|取組み|ガイド|パンフレット|リーフレット|カタログ|展覧会|大会|イベント|セミナー|ワークショップ|コンテンツ|データ|ファイル|ソフト|ソフトウェア|図書|資料集|年報|事例|方針|ツール|キャンペーン|コーナー|特集|記事|基本|検討|決議|要件|チーム|有識者|サービス|点字|点検|調査|事業|要項|指針|提言|答申|声明|宣言|案|運動|活動)$/.test(nt.surface_form); // ホン キホン（読書バリアフリー基本計画）、ホン ケントーカイ 38、ホン ブカイ 29
       ctx.attachNext = (t.pos === '接頭詞' && !sepPrefix && !honSep) || OPEN_BRACKETS.has(surf);
-      if (sepPrefix || honSep) ctx.forceBreak = true;
+      if (sepPrefix || honSep) { ctx.forceBreak = true; ctx.prefixSep = true; }
       ctx.prevMora = ctx.curMora;
       // 数字のあとの名詞を続けるかどうか：「第2」のあと、「1日」のように助数詞まで読んだあとは除く
       ctx.numDai = !!(t.isNumber && prev && prev.surface_form === '第');
