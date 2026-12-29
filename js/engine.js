@@ -2986,6 +2986,21 @@
         if (k === 'は' && n2 && n2.surface_form === 'ない' && n2.pos === '形容詞') { res.push({ ...n2, pos: '助動詞', pos_detail_1: '*', reading: 'ナイ', pronunciation: 'ナイ', basic_form: 'ない' }); i++; }
         continue;
       }
+      // 「斯う」（こう）・「宜い」（いい）：辞書が 斯＋うい・宜＋いわ に分ける
+      if (t.surface_form === '斯' && tokens[i + 1] && /^う/.test(tokens[i + 1].surface_form)) {
+        const rest = tokens[i + 1].surface_form.slice(1) + (tokens[i + 2] && tokens[i + 2].surface_form === 'う' && tokens[i + 1].surface_form === 'うい' ? 'う' : '');
+        res.push({ ...t, surface_form: '斯う', basic_form: '斯う', pos: '副詞', pos_detail_1: '一般', pos_detail_2: '*', reading: 'コウ', pronunciation: 'コー' });
+        if (rest === 'し') res.push({ ...tokens[i + 1], surface_form: 'し', basic_form: 'する', pos: '動詞', pos_detail_1: '自立', pos_detail_2: '*', reading: 'シ', pronunciation: 'シ' });
+        else if (rest === 'いう' || rest === 'いふ') { res.push({ ...tokens[i + 1], surface_form: 'い' + rest.slice(1), basic_form: 'いう', pos: '動詞', pos_detail_1: '自立', pos_detail_2: '*', reading: 'イウ', pronunciation: 'イウ' }); i++; }
+        else if (rest) res.push({ ...tokens[i + 1], surface_form: rest, reading: toKatakana(rest), pronunciation: toKatakana(rest) });
+        i++; continue;
+      }
+      if (t.surface_form === '宜' && tokens[i + 1] && /^い/.test(tokens[i + 1].surface_form) && !/^いう/.test(tokens[i + 1].surface_form)) {
+        const rest = tokens[i + 1].surface_form.slice(1);
+        res.push({ ...t, surface_form: '宜い', basic_form: '宜い', pos: '形容詞', pos_detail_1: '自立', pos_detail_2: '*', reading: 'イイ', pronunciation: 'イイ' });
+        if (rest) res.push({ ...tokens[i + 1], surface_form: rest, basic_form: rest, pos: '助詞', pos_detail_1: '終助詞', pos_detail_2: '*', reading: toKatakana(rest), pronunciation: toKatakana(rest) });
+        i++; continue;
+      }
       // 歴史的仮名遣いの やう（様）は ヨー（点訳ナビゲーター：青みたるやうに アヲミタルヨーニ）
       if (t.surface_form === 'やう' && t.pos === '名詞') { res.push({ ...t, reading: 'ヨウ', pronunciation: 'ヨー' }); continue; }
       // 歴史的仮名遣いの さう・かう（そう・こう）：さうして ソーシテ、かうして コーシテ（辞書は さ＋うし＋て、かう（買う）に分ける）
@@ -3643,6 +3658,7 @@
     '俵': d => [1, 6, 8, 0].includes(d) ? 'ピョー' : d === 3 ? 'ビョー' : 'ヒョー',
     '敗': d => [1, 3, 6, 8, 0].includes(d) ? 'パイ' : 'ハイ', // 一敗 イッパイ、三敗 サンパイ
     '品': d => [1, 3, 6, 8, 0].includes(d) ? 'ピン' : 'ヒン', // 一品 イッピン、何品 ナンピン
+    '石': d => d === 3 ? 'ゴク' : 'コク', // 百万石 100マンゴク、千石 1000ゴク、百石 100コク（米の量。振り仮名注釈コーパス）
     '泊': d => [1, 3, 4, 6, 8, 0].includes(d) ? 'パク' : 'ハク',
     '拍': d => [1, 3, 4, 6, 8, 0].includes(d) ? 'パク' : 'ハク', // 3拍 → 3パク（日本点字委員会）
     '版': d => [1, 3, 6, 8, 0].includes(d) ? 'パン' : 'ハン', // 第3版 → ダイ3パン
@@ -3801,7 +3817,9 @@
     // X部＋活動 は 部活動 と読まない（セイネンブ カツドー：日視連の点字）
     '青年部活動': 'セイネンブ カツドー', '女性部活動': 'ジョセイブ カツドー', '婦人部活動': 'フジンブ カツドー', '学生部活動': 'ガクセイブ カツドー', '支部活動': 'シブ カツドー', '本部活動': 'ホンブ カツドー',
     // 読み（国勢調査の辞書の読みに長音がない）・点字関係者の名前（日本点字委員会・日視連の点字資料）
-    '国勢調査': 'コクセイ チョーサ', '顔だち': 'カオダチ', '藤野克己': 'フジノ カツヨシ', '下澤仁': 'シモザワ マサシ', '加藤善徳': 'カトー ヨシノリ', '木塚': 'キヅカ' };
+    '国勢調査': 'コクセイ チョーサ', '顔だち': 'カオダチ', '藤野克己': 'フジノ カツヨシ', '下澤仁': 'シモザワ マサシ', '加藤善徳': 'カトー ヨシノリ', '木塚': 'キヅカ',
+    // 昔の書き方・読み（振り仮名注釈コーパス）
+    'かの女': 'カノジョ', '其時': 'ソノトキ', '其の時': 'ソノトキ', '宜い': 'イイ', '禍い': 'ワザワイ', '頻に': 'シキリニ', '髪毛': 'カミノケ', '斯う': 'コー', '最早や': 'モハヤ' };
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイトシ', 'マイネン'], '翌年': ['ヨクネン', 'ヨクトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
@@ -3895,6 +3913,16 @@
       if (surf === '品' && t.pos === '名詞' && n1 && /^(の|が)$/.test(n1.surface_form) && tokens[i + 2] && /^(いい|よい|良い|好い|ある|あり|ない|なく|悪い|わるい|よさ|良さ|いい|よく|良く)$/.test(tokens[i + 2].surface_form) && !(p1 && p1.pos === '名詞')) return R('ヒン', 'シナ');
       // 真に受ける マニ ウケル（点字データ マニ ウケ 36：0）
       if (surf === '真に' && n1 && /^受け/.test(n1.surface_form)) return R('マニ', 'シンニ');
+      // その辺・この辺 ヘン（点字データ ソノヘン 355：149、コノヘン 305：279。振り仮名注釈コーパスも ソノヘン）
+      if (surf === '辺' && t.pos === '名詞' && p1 && /^(その|この|あの|どの)$/.test(p1.surface_form) && !(n1 && /^(り|に?は?の?長さ)/.test(n1.surface_form))) return R('ヘン', 'アタリ');
+      // 薪 マキ（点字データ マキヲ 69：14、点訳ナビゲーター 薪ストーブ マキストーブ）。薪能 は タキギノー
+      if (surf === '薪' && t.pos === '名詞' && !(n1 && /^(能)/.test(n1.surface_form))) return R('マキ', 'タキギ');
+      // 大手を振る オオデ
+      if (surf === '大手' && n1 && n1.surface_form === 'を' && tokens[i + 2] && /^(振|ふ[らりるれろっ])/.test(tokens[i + 2].surface_form)) return R('オオデ', 'オオテ');
+      // 眉を顰める ヒソメル
+      if (/^顰め/.test(surf) && p1 && p1.surface_form === 'を' && p2 && /^(眉|まゆ|眉根)$/.test(p2.surface_form)) return R('ヒソメ' + toKatakana(surf.slice(2)), 'シカメ');
+      // 「読んでいる中に」：〜ている中に ウチニ（振り仮名注釈コーパス）
+      if (surf === '中' && t.pos === '名詞' && p1 && /^(いる|いた|おる|ある|ない|うち)$/.test(p1.surface_form) && n1 && /^(に|は|にも)$/.test(n1.surface_form)) return R('ウチ', 'ナカ');
       // 雨水ポンプ・雨水管・雨水対策 ウスイ（下水道の用語。名古屋市会だより ウスイ 5：0）
       if (surf === '雨水' && t.pos === '名詞' && n1 && /^(ポンプ|管|排水|浸透|貯留|対策|処理|利用|タンク|ます|桝|渠|幹線|調整|流出|施設|整備|貯水|浸水|排除|事業|計画|量)/.test(n1.surface_form)) return R('ウスイ', 'アマミズ');
       // 身体を気にする・身体を壊す・身体が弱い カラダ（身体障害・身体検査 は シンタイ）
@@ -3986,7 +4014,9 @@
           if (c === null && x.pos === '助詞' && /^(を|に|へ|まで|から|で|が)$/.test(x.surface_form) && x.pos_detail_1 !== '接続助詞') c = x.surface_form;
         }
         if (c === null && !sahen && /^オコナ/.test(rd) && !/^行わ/.test(surf) && n1 && /^(て|た|てる|ちゃ)$/.test(n1.surface_form)) return fix(/^オコナ(ッ)/, 'イ$1');
-        if (c === 'を' && /^イッ/.test(rd) && !(tokens.slice(Math.max(0, i - 8), i).some(x => x.surface_form === 'に' || x.surface_form === 'へ'))) return fix(/^イ(ッ)/, 'オコナ$1');
+        // 「帰って行った」「照らして行った」：て・で のあとの 行く（補助動詞）は イク。「手分けして行った」のように サ変名詞＋して のあとだけ オコナウ
+        const teAux = !!(p1 && /^(て|で)$/.test(p1.surface_form) && p1.pos === '助詞' && !(p2 && p2.basic_form === 'する' && tokens[i - 3] && tokens[i - 3].pos_detail_1 === 'サ変接続'));
+        if (c === 'を' && !teAux && /^イッ/.test(rd) && !(tokens.slice(Math.max(0, i - 8), i).some(x => x.surface_form === 'に' || x.surface_form === 'へ'))) return fix(/^イ(ッ)/, 'オコナ$1');
       }
       // お腹が空いて・道が空いている スイ（席が空く は アク）
       if (/^空[いきくけか]/.test(surf) && /^ア/.test(rd) && p1 && p1.surface_form === 'が' && p2 && /^(腹|お腹|おなか|小腹|道|道路|電車|車内|バス|店|店内|お店|列車|高速|道路|館内)$/.test(p2.surface_form)) return fix(/^ア/, 'ス');
@@ -4028,7 +4058,7 @@
     // 助詞の前でひとつだけで使う1字の語は、辞書がまれな読み（柵 シガラミ、獣 シシ、琴 キン）を選ぶことがあるので、ふつうの読みにする
     if (t.pos === '名詞' && surf.length === 1 && /^[一-鿿]$/.test(surf) && n1 && (n1.pos === '助詞' || n1.pos === '記号' || n1.pos === '助動詞') &&
       !(p1 && p1.pos === '名詞' && /[一-鿿々ァ-ヺー]$/.test(p1.surface_form) && !p1.isNumber) && !(p1 && p1.isNumber) && !(p1 && p1.pos === '接頭詞')) {
-      const ONE = { '柵': 'サク', '獣': 'ケモノ', '甕': 'カメ', '瓶': 'カメ', '鋸': 'ノコギリ', '厄': 'ヤク', '碑': 'ヒ', '蓮': 'ハス', '灸': 'キュー', '轡': 'クツワ', '緒': 'オ', '妾': 'メカケ',
+      const ONE = { '裡': 'ウチ', '柵': 'サク', '獣': 'ケモノ', '甕': 'カメ', '瓶': 'カメ', '鋸': 'ノコギリ', '厄': 'ヤク', '碑': 'ヒ', '蓮': 'ハス', '灸': 'キュー', '轡': 'クツワ', '緒': 'オ', '妾': 'メカケ',
         '梁': 'ハリ', '琴': 'コト', '雄': 'オス', '雌': 'メス', '民': 'タミ', '姑': 'シュートメ', '鼓': 'ツヅミ', '庵': 'イオリ', '鯱': 'シャチホコ', '茸': 'キノコ', '渓': 'タニ', '溪': 'タニ', '嚢': 'フクロ', '礎': 'イシズエ', '杖': 'ツエ', '鞭': 'ムチ', '櫂': 'カイ', '桶': 'オケ', '樽': 'タル', '臼': 'ウス', '杵': 'キネ', '鍬': 'クワ', '鋤': 'スキ', '鎌': 'カマ', '斧': 'オノ', '錐': 'キリ', '鑿': 'ノミ', '鏝': 'コテ', '笊': 'ザル', '箕': 'ミ', '杓': 'シャク' };
       if (ONE[surf] && t.reading !== ONE[surf] && !(surf === '瓶' && t.reading === 'ビン')) return { surface: surf, kana: ONE[surf], options: [ONE[surf], t.reading || surf] };
       const nx2 = tokens[i + 2], nxs = tokens.slice(i + 1, i + 5).map(x => x.surface_form).join(''), pre = tokens.slice(Math.max(0, i - 4), i).map(x => x.surface_form).join('');
@@ -4297,6 +4327,13 @@
     }
     // 「負の数」「負の感情」の 負 はフ（負けの は送り仮名がある）
     if (surf === '負' && t.reading === 'マケ' && n1 && n1.surface_form === 'の') return { surface: '負', kana: 'フ', options: ['フ', 'マケ'] };
+    // 「あの方は」「この方の」「その方は」：人のカタ（点字データ アノ カタワ 29：1、ソノ カタワ 50：7、コノ カタノ 19：2）。
+    // 「その方が早い」のように比べるとき（ソノ ホーガ 205：45）と、方向の「〜の方へ」は ホー
+    if (surf === '方' && p1 && p1.pos === '連体詞' && /^(あの|この|その|どの)$/.test(p1.surface_form) && n1) {
+      const n2 = tokens[i + 2], n1s = n1.surface_form;
+      if (n1s === 'へ' || (n1s === 'が' && !(n2 && /^(いらっしゃ|おっしゃ|お見え|おいで|来|言|話|書|お書き|お話)/.test(n2.surface_form)) && (p1.surface_form !== 'あの' || predAdj(n2, tokens[i + 3]) || cmpAfterGa(n2, tokens[i + 3])))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'] };
+      if (/^(は|の|に|を|も|と|から|が|で|には|にも|とは)$/.test(n1s)) return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'] };
+    }
     // 「〜の方」：人ならカタ、方向・方面ならホー
     if (surf === '方' && p1 && p1.surface_form === 'の') {
       // 公式の点字データでは「の方は・に・が」の 85% 以上がカタ。方向（こちらの方・右の方・〜の方へ）や比べるとき（〜の方が良い）はホー
@@ -4318,7 +4355,15 @@
       const cmpP = n1 && /^(が|は|も)$/.test(n1.surface_form) && (predAdj(n2, n3) || cmpAfterGa(n2, n3));
       const choose = n1 && n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採|使|買)/.test(n2.surface_form);
       const orgX = org && p2s !== '人';
-      if (/^(前者|後者)$/.test(p2s) || ((cmpP || choose) && (!orgX || /より|ずっと|むしろ|よっぽど|よほど|はるかに|断然/.test(sent)))) return { surface: 'の方', kana: 'ホー', options: ['ホー', 'カタ'] };
+      // 「先生の方を見ながら」「子どもの方へ歩いて」：見る向き・動く向きは人のあとでも ホー。「君の方が叔母さんより」：あとに より があれば比べる ホー
+      const gaze = (n1 && n1.surface_form === 'を' && n2 && /^(見|向|振り|ふり|眺め|ながめ|指|睨|にら|窺|うかが|のぞ|覗|透かし|顧み|かえりみ|仰|あおぎ|見返|見やっ|見遣)/.test(n2.surface_form)) ||
+        (n1 && n1.surface_form === 'へ' && n2 && /^(行|い[かきくけこっ]|向|歩|走|進|近|寄|戻|帰|飛|駆|逃|回|まわ|来|き[たて]|出|移|流|転|曲|傾|寝返)/.test(n2.surface_form));
+      const after = tokens.slice(i + 1, i + 7).map(x => x.surface_form).join('');
+      // 人名・地名・外国の人名（ジャン・ヴァルジャン）のあと（ホー。振り仮名注釈コーパス）
+      const nameP = !!(p2 && (p2.pos_detail_2 === '人名' || p2.pos_detail_2 === '地域' || p2.nameWord || (/^[ァ-ヺー]+$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === '・')) && !org);
+      if (/^(前者|後者)$/.test(p2s) || gaze || (n1 && /^(が|は)$/.test(n1.surface_form) && /^(が|は).{0,12}?より/.test(after) && !/^(が|は)(よりよ|より良|よりい)/.test(after)) ||
+        (nameP && n1 && /^(が|は|に|へ|を|で|から|も)$/.test(n1.surface_form)) ||
+        ((cmpP || choose) && (!orgX || /より|ずっと|むしろ|よっぽど|よほど|はるかに|断然/.test(sent)))) return { surface: 'の方', kana: 'ホー', options: ['ホー', 'カタ'] };
       const person = !(dir || (side && !org)) || (org && !(n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))));
       const kana = person ? 'カタ' : 'ホー';
       return { surface: 'の方', kana, options: person ? ['カタ', 'ホー'] : ['ホー', 'カタ'] };
@@ -4370,7 +4415,7 @@
     // 「十分ほど」「十分後」：時間の10プン。「十分に・十分だ」はジューブン
     if (surf === '十分' && n1 && /^(ほど|ばかり|くらい|ぐらい|間|後|前|以内|以上|おき|ごと|遅れ|足らず|余り|あまり|経っ|たっ|位)$/.test(n1.surface_form)) return { surface: '十分', kana: '10プン', options: ['10プン', 'ジューブン'] };
     // 「この種の」「その種の」：シュ（日本点字委員会：コノ シュノ 14：0）
-    if (surf === '種' && p1 && /^(この|その|あの|どの|同|各)$/.test(p1.surface_form) && n1 && n1.surface_form === 'の') return { surface: '種', kana: 'シュ', options: ['シュ', 'タネ'] };
+    if (surf === '種' && p1 && /^(この|その|あの|どの|同|各|ある|或る)$/.test(p1.surface_form) && n1 && n1.surface_form === 'の') return { surface: '種', kana: 'シュ', options: ['シュ', 'タネ'] }; // ある種の アル シュノ
     // 「小・中・高」「中・高等部」の 中 はチュー
     if (surf === '中') {
       // 中点のあとのあき（ショー・ チュー）は飛ばして前後を見る
