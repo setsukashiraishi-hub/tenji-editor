@@ -2679,6 +2679,20 @@
       if (t.surface_form === 'だ' && t.pos === '助動詞' && tokens[i + 1] && tokens[i + 1].surface_form === 'より' && res.length && res[res.length - 1].pos === '名詞' && !res[res.length - 1].isNumber) {
         res.push({ ...tokens[i + 1], surface_form: 'だより', pos: '名詞', pos_detail_1: '接尾', pos_detail_2: '一般', reading: 'ダヨリ', pronunciation: 'ダヨリ', basic_form: 'だより' }); i++; continue;
       }
+      // 「名古屋市議会」「愛知県議会」：地名＋市議会 は 地名市＋議会 に分ける（ナゴヤシ ギカイ。点字の手本 ケン ギカイ 36：6、ク ギカイ 46：2）
+      const mg = /^([市県区都府])議会$/.exec(t.surface_form);
+      if (mg && res.length && res[res.length - 1].pos_detail_2 === '地域' && res[res.length - 1].pos === '名詞') {
+        const pv = res[res.length - 1], rd = { 市: 'シ', 県: 'ケン', 区: 'ク', 都: 'ト', 府: 'フ' }[mg[1]];
+        res[res.length - 1] = { ...pv, surface_form: pv.surface_form + mg[1], reading: (pv.reading || '') + rd, pronunciation: (pv.pronunciation || pv.reading || '') + rd, basic_form: pv.surface_form + mg[1] };
+        res.push({ ...t, surface_form: '議会', reading: 'ギカイ', pronunciation: 'ギカイ', basic_form: '議会' }); continue;
+      }
+      // 「市長一行」：人や役職のあとの 一行 は イッコー（点字の手本 イッコー 512）
+      if (t.surface_form === '一' && t.pos_detail_1 === '数' && tokens[i + 1] && tokens[i + 1].surface_form === '行' && res.length) {
+        const pv = res[res.length - 1];
+        if (pv.pos === '名詞' && !pv.isNumber && (pv.pos_detail_2 === '人名' || /(長|者|団|員|人|氏|様|さん|殿|臣|領|相|事|妻|家|表|使|陛下|殿下|ら)$/.test(pv.surface_form))) {
+          res.push({ ...t, surface_form: '一行', pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: 'イッコウ', pronunciation: 'イッコー', basic_form: '一行' }); i++; continue;
+        }
+      }
       // 漢数字で始まる語（一晩中・一コマ・百人一首）は読みの表を先に見る（読みの直しの表の「一晩」より長い語を優先）
       if (t.pos === '名詞' && t.pos_detail_1 === '数' && /^[〇一二三四五六七八九十百千]/.test(t.surface_form)) {
         let w0 = null, n0 = 0;
@@ -2956,8 +2970,8 @@
       if (P === R && t.pos === '名詞' && t.pos_detail_1 === '接尾' && /^[一-鿿]$/.test(surf)) return { kana: lexPron(R) };
       return { kana: longVowel(R, P, t.pos === '動詞') };
     }
-    // 辞書にない語（カタカナ語の区切りの中点はマスあけにする：ルイ・ブライユ → ルイ ブライユ）
-    if (/^[ぁ-ゖァ-ヺー・]+$/.test(surf)) return { kana: toKatakana(surf).replace(/・/g, ' ') };
+    // 辞書にない語（カタカナ語の区切りの中点はマスあけにする：ルイ・ブライユ → ルイ ブライユ。並べた語の中点は残す：アジア・ アジアパラ）
+    if (/^[ぁ-ゖァ-ヺー・]+$/.test(surf)) { const ps = toKatakana(surf).split('・'); return { kana: ps.map((x, k) => k < ps.length - 1 ? x + (kataDotKeep(x, ps[k + 1]) ? '・ ' : ' ') : x).join('') }; }
     if (/^[A-Za-z0-9.,\u02bc]+$/.test(surf)) return { kana: surf };
     if (opts && opts.fallback) { const k = opts.fallback(surf); if (k) return { kana: k, unresolved: true }; }
     // それでも読めない字は、1字の漢字の読みの表（js/kanji-yomi.js）で読む（泳力 → エイリョク）。要確認に残す
@@ -3080,6 +3094,8 @@
       if (d1 === '接尾' && /^[一-鿿]{2,}$/.test(surf) && prev.pos === '名詞' && !prev.isNumber && ctx.curMora >= 3 && Math.max(ctx.prevMora, ctx.segMora || 0) >= 3) return true;
       // 「参加可」「申込可」の可は区切る（公式：サンカ カ 82：0）
       if (surf === '可' && ((prev.pos === '名詞' && !prev.isNumber && prev.pos_detail_1 !== '接頭') || (prev.pos === '動詞' && /^連用/.test(prev.conjugated_form || '')))) return true;
+      // 「市長はじめ市当局」：ひらがなの語のあとの 市（接尾）は区切る（ハジメ シ トーキョク）
+      if (surf === '市' && d1 === '接尾' && /^[ぁ-ゖ]+$/.test(ps)) return true;
       // 「全国盲女性」：盲 は後ろの語に続け、前の語とは区切る（ゼンコク モージョセイ。愛盲時報）
       if (surf === '盲' && prev.pos === '名詞' && !prev.isNumber && ctx.nextSurf && /^[一-鿿]/.test(ctx.nextSurf)) return true;
       if (ps === '盲' && prev.pos === '名詞' && /^[一-鿿]/.test(surf)) return false;
@@ -3207,7 +3223,8 @@
     'タッチパネル': 'タッチ パネル', 'ラジオドラマ': 'ラジオ ドラマ', 'セクシャルハラスメント': 'セクシャル ハラスメント', 'セクシュアルハラスメント': 'セクシュアル ハラスメント',
     'ホームヘルプサービス': 'ホーム ヘルプ サービス', 'ホームヘルプ': 'ホーム ヘルプ', 'ホームヘルパー': 'ホーム ヘルパー', 'リンクワーカー': 'リンク ワーカー', '顔認証': 'カオニンショー',
     '紐付け': 'ヒモヅケ', '紐づけ': 'ヒモヅケ', 'ひも付け': 'ヒモヅケ', 'ひもづけ': 'ヒモヅケ', 'きめ細かい': 'キメ コマカイ', 'きめ細かな': 'キメ コマカナ', 'きめ細かく': 'キメ コマカク',
-    'きめ細やか': 'キメ コマヤカ', '非会員': 'ヒ カイイン', 'わが国': 'ワガ クニ', '地方裁判所': 'チホー サイバンショ', '高等裁判所': 'コートー サイバンショ', '家庭裁判所': 'カテイ サイバンショ',
+    'きめ細やか': 'キメ コマヤカ', '非会員': 'ヒ カイイン', 'わが国': 'ワガ クニ',
+    '四捨五入': '4シャ 5ニュー', '公欠': 'コーケツ', 'スクールロイヤー': 'スクール ロイヤー', '一行目': '1ギョーメ', '二行目': '2ギョーメ', '三行目': '3ギョーメ', '地方裁判所': 'チホー サイバンショ', '高等裁判所': 'コートー サイバンショ', '家庭裁判所': 'カテイ サイバンショ',
     '最高裁判所': 'サイコー サイバンショ', '簡易裁判所': 'カンイ サイバンショ', '非該当': 'ヒ ガイトー', '非認定': 'ヒ ニンテイ', 'クラスター': 'クラスター',
     '初春': 'ハツハル',
     // 厚生労働省の点字（障害者の等級表・法令）で確かめた読みと区切り
@@ -3280,6 +3297,19 @@
     tokens._legal = hit;
     return hit;
   }
+  // カタカナ語・カタカナ語の中点：人名や一つの語（ルイ・ブライユ、デジタル・デバイド）はマスあけ、並べた語（テレビ・ ラジオ、アメリカ・ イギリス）は中点を残す
+  // （点字の手本：残す 64・省く 127。国名どうし、同じ仲間の語、頭や終わりの3字が同じ語（オリンピック・ パラリンピック）は並べた語とみる）
+  const KATA_PARALLEL = new Set(['テレビ', 'ラジオ', 'パソコン', 'スマートフォン', 'スマホ', 'タブレット', 'メール', 'ファックス', 'ファクス', 'バス', 'タクシー', 'ハイヤー',
+    'ポスター', 'パンフレット', 'チラシ', 'リーフレット', 'リユース', 'リサイクル', 'リデュース', 'オン', 'オフ', 'インターネット', 'ネット', 'ホームページ', 'ウェブ',
+    'テープ', 'デイジー', 'ガラス', 'セメント', 'エレベーター', 'エスカレーター', 'スポーツ', 'レクリエーション', 'ゲーム', 'アニメ', 'マンガ', 'ドラマ', 'ビデオ', 'カメラ']);
+  function kataDotKeep(a, b, ta, tb) {
+    if (!a || !b) return false;
+    if (ta && tb && ta.pos_detail_3 === '国' && tb.pos_detail_3 === '国') return true;
+    if (KATA_PARALLEL.has(a) && KATA_PARALLEL.has(b)) return true;
+    const n = Math.min(a.length, b.length);
+    if (n >= 3 && (a.slice(0, 3) === b.slice(0, 3) || a.slice(-3) === b.slice(-3)) && a !== b) return true;
+    return false;
+  }
   function contextReading(tokens, i) {
     const t = tokens[i], surf = t.surface_form, p1 = tokens[i - 1], p2 = tokens[i - 2], n1 = tokens[i + 1];
     // 元号と同じ形のふつうの語（文化・天文・延長・治安…）は、あとに年の数が続くときだけ元号の読み
@@ -3298,6 +3328,10 @@
       const name = x => x && x.pos === '名詞' && x.pos_detail_1 === '固有名詞';
       if ((sp(n1) || name(n1) || (n1 && /^(点字|デイジー|データ)$/.test(n1.surface_form))) && (sp(p1) || name(p1))) return { surface: '訳', kana: 'ヤク', options: ['ヤク', 'ワケ'] };
     }
+    // 「プレミアム付商品券」「条件付採用」：語のあとの 付 で、次に名詞が続くときは ツキ（辞書は ヅケ）
+    if (surf === '付' && t.pos_detail_1 === '接尾' && n1 && n1.pos === '名詞' && n1.pos_detail_1 !== '接尾' && n1.pos_detail_1 !== '数') return { surface: '付', kana: 'ツキ', options: ['ツキ', 'ヅケ'] };
+    // 「開会中に行った所管事務調査」：時のことば＋に のあとの 行った で、次がサ変の名詞なら オコナッタ（辞書は イッタ）
+    if (surf === '行っ' && t.basic_form === '行く' && n1 && n1.surface_form === 'た' && p1 && p1.surface_form === 'に' && tokens[i - 2] && /(中|間|内|際|時|日|月|年|度|期|後|前|会)$/.test(tokens[i - 2].surface_form) && tokens[i + 2] && tokens[i + 2].pos_detail_1 === 'サ変接続') return { surface: '行っ', kana: 'オコナッ', options: ['オコナッ', 'イッ'] };
     // 「名実共に」の 共 はトモ（ドモ ではない）
     if (surf === '共' && t.pos === '名詞' && n1 && n1.surface_form === 'に' && t.reading !== 'トモ') return { surface: '共', kana: 'トモ', options: ['トモ', 'ドモ'] };
     // 「怒り、心配」：文の中で名詞として使った 怒り はイカリ（怒り出す・怒りっぽい は辞書のまま）
@@ -3466,7 +3500,7 @@
       if (/^[\s　]+$/.test(surf)) { out += ' '; prev = null; ctx.attachNext = false; continue; }
       // カタカナ語どうしを区切る中点はマスあけにする（ルイ・ブライユ → ルイ ブライユ）
       const nx = tokens[i + 1];
-      if (surf === '・' && prev && nx && /^[ァ-ヺー]+$/.test(prev.surface_form) && /^[ァ-ヺー]+/.test(nx.surface_form)) {
+      if (surf === '・' && prev && nx && /^[ァ-ヺー]+$/.test(prev.surface_form) && /^[ァ-ヺー]+/.test(nx.surface_form) && !kataDotKeep(prev.surface_form, nx.surface_form.replace(/・.*/, ''), prev, nx)) {
         out += ' '; prev = null; ctx.attachNext = false; continue;
       }
       let r = tokenKana(t, prev, tokens[i + 1], opts);
