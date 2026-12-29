@@ -2425,7 +2425,7 @@
   const COUNTER = { '章': 'ショー', '節': 'セツ', '条': 'ジョー', '項': 'コー', '号': 'ゴー', '巻': 'カン', '部': 'ブ', '話': 'ワ', '回': 'カイ', '位': 'イ', '世': 'セイ', '型': 'ガタ', '組': 'クミ', '期': 'キ', '類': 'ルイ', '式': 'シキ', '段': 'ダン', '級': 'キュー' };
   const SPACED = new Set(['→', '←', '↔', '＝']); // 前後を1マスあける記号
   // 1字の接頭語で、あとを区切るもの（約・満は数の前：ヤク 2000ニン 1731：1、マン 1サイ 4479：1。翌：ヨク エイギョービ 35：8）
-  const SEP_PREFIX = new Set(['各', '旧', '新', '毎', '全', '現', '前', '両', '故', '総', '約', '満', '翌']);
+  const SEP_PREFIX = new Set(['各', '旧', '新', '毎', '全', '現', '前', '両', '故', '総', '約', '満', '翌', '同']); // 同議員 ドー ギイン・同規定 ドー キテイ（愛盲時報）
   const ATTACH = new Set(['/', '／', '+', '×', '÷', '−', '-', '－', '‐', '\u02bc', '※', '～', '〜', '~']); // 前後を続ける記号（※1 は注記符、波線 ～ は公式 107704：14）
   const isKanji2 = s => /^[一-鿿々]{2}$/.test(s);
   const isLatinWord = s => /^[A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ][A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ0-9.]*$/.test(s);
@@ -2612,8 +2612,60 @@
   const FUSE_SUFFIX = /^(年|月|日|時|分|秒|号|番|回|人|個|円|歳|週|件|本|枚|台|階|丁目|番地|か月|ヶ月|カ月|ケ月|年度|年生|回目|号室|号線|月号|市|町|村|区|県|都|道|府|郡|さん|様|さま|氏|君|くん|ちゃん|殿|駅|課|係|社|家|寺|川|線|丁)$/;
   const FUSE_READ = { '年': 'ネン', '月': 'ガツ', '日': 'ニチ', '時': 'ジ', '分': 'フン', '秒': 'ビョー', '号': 'ゴー', '番': 'バン', '回': 'カイ', '人': 'ニン', '個': 'コ', '円': 'エン', '歳': 'サイ', '週': 'シュー', '件': 'ケン',
     '本': 'ホン', '枚': 'マイ', '台': 'ダイ', '階': 'カイ', '市': 'シ', '町': 'チョー', '村': 'ソン', '区': 'ク', '県': 'ケン', '都': 'ト', '道': 'ドー', '府': 'フ', '郡': 'グン', '駅': 'エキ', '課': 'カ', '係': 'ガカリ', '社': 'シャ', '家': 'ケ', '寺': 'ジ', '川': 'ガワ', '線': 'セン', '丁': 'チョー' };
+  // 「竹下義樹（たけしたよしき）」：漢字の語のすぐ後の、ひらがなだけのカッコは読みがな。点字では読みがなを書かない
+  // （日視連「愛盲時報」の点字：人名のあとの読みがな 100 か所以上をすべて省いている）。読みが違うときは読みがなの読みにする
+  function dropRubyParens(tokens) {
+    const KAN = /^[一-鿿々ヶ〆]+$/;
+    const norm = x => (x || '').replace(/[\s　]/g, '').replace(/ー/g, '');
+    const nameKana = r => r.replace(/([オコソトノホモヨロゴゾドボポョ])ウ/g, '$1ー').replace(/([ウクスツヌフムユルグズヅブプュ])ウ/g, '$1ー');
+    for (let i = 1; i < tokens.length; i++) {
+      if (!/^[（(]$/.test(tokens[i].surface_form)) continue;
+      let j = i + 1, rd = '';
+      while (j < tokens.length && !/^[）)]$/.test(tokens[j].surface_form)) {
+        if (!/^[ぁ-ゖー\s　]+$/.test(tokens[j].surface_form)) { rd = null; break; }
+        rd += tokens[j].surface_form; j++;
+      }
+      if (!rd || j >= tokens.length) continue;
+      const R = toKatakana(rd.replace(/[\s　]/g, ''));
+      if (R.length < 2) continue;
+      const kan = []; for (let k = i - 1; k >= 0 && kan.length < 4 && KAN.test(tokens[k].surface_form); k--) kan.unshift(tokens[k]);
+      if (!kan.length) continue;
+      // 読みがなと同じ読みになる、直前の漢字の語の並び（後ろから）
+      let hit = false;
+      for (let n = 1; n <= kan.length && !hit; n++) {
+        const part = kan.slice(kan.length - n);
+        const rs = part.map(t => t.reading && t.reading !== '*' ? t.reading : '').join('');
+        const ps = part.map(t => t.pronunciation && t.pronunciation !== '*' ? t.pronunciation : '').join('');
+        if (norm(rs) === norm(R) || norm(ps) === norm(R) || norm(nameKana(rs)) === norm(nameKana(R))) hit = true;
+      }
+      if (!hit && kan.some(t => t.pos_detail_2 === '人名')) {
+        // 人名：前（姓）の読みが読みがなの頭と合えば、残りの語をまとめて読みがなの残りで読む（仮屋暢聡 → カリヤ ノブアキ）。後ろが合えば前を
+        const rd0 = t => t.reading && t.reading !== '*' ? t.reading : '';
+        const first = i - kan.length;
+        for (let m = kan.length - 1; m >= 1 && !hit; m--) {
+          const head = kan.slice(0, m).map(rd0).join(''), tail = kan.slice(m).map(rd0).join('');
+          let x = null, from = -1, cnt = 0;
+          if (head && R.startsWith(head) && R.length > head.length) { x = nameKana(R.slice(head.length)); from = first + m; cnt = kan.length - m; }
+          else if (tail && R.endsWith(tail) && R.length > tail.length) { x = nameKana(R.slice(0, -tail.length)); from = first; cnt = m; }
+          if (x) {
+            const merged = { ...tokens[from], surface_form: tokens.slice(from, from + cnt).map(t => t.surface_form).join(''), reading: x, pronunciation: x, fixKana: x, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名' };
+            tokens.splice(from, cnt, merged); i -= cnt - 1; j -= cnt - 1; hit = true;
+          }
+        }
+        if (!hit && kan.length === 1) { const x = nameKana(R); Object.assign(kan[0], { reading: x, pronunciation: x, fixKana: x }); hit = true; }
+        // 名だけが2語に分かれたもの（暢＋聡）は、まとめて読みがなで読む
+        if (!hit && kan.length === 2 && kan.every(t => t.pos_detail_2 === '人名') && !kan.some(t => t.pos_detail_3 === '姓')) {
+          const x = nameKana(R), from = i - 2;
+          tokens.splice(from, 2, { ...tokens[from], surface_form: kan[0].surface_form + kan[1].surface_form, reading: x, pronunciation: x, fixKana: x });
+          i -= 1; j -= 1; hit = true;
+        }
+      }
+      if (hit) { tokens.splice(i, j - i + 1); i--; }
+    }
+    return tokens;
+  }
   function prepareTokens(tokens) {
-    tokens = splitMarks(tokens);
+    tokens = dropRubyParens(splitMarks(tokens));
     const res = [];
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i];
@@ -3018,6 +3070,8 @@
       if (d1 === '接尾' && /^[一-鿿]{2,}$/.test(surf) && prev.pos === '名詞' && !prev.isNumber && ctx.curMora >= 3 && Math.max(ctx.prevMora, ctx.segMora || 0) >= 3) return true;
       // 「参加可」「申込可」の可は区切る（公式：サンカ カ 82：0）
       if (surf === '可' && ((prev.pos === '名詞' && !prev.isNumber && prev.pos_detail_1 !== '接頭') || (prev.pos === '動詞' && /^連用/.test(prev.conjugated_form || '')))) return true;
+      // 助詞のあとの「接尾」の語（指圧を業とする の 業）は、ひとつの語として区切る
+      if (d1 === '接尾' && prev.pos === '助詞' && /^[一-鿿]+$/.test(surf)) return true;
       if (d1 === '接尾') return false;
       // 「ように」「そうだ」などの「よう・そう」は前に続ける（デキルヨーニ、ソチノヨーニ）
       if ((d1 === '非自立' || d1 === '特殊') && t.pos_detail_2 === '助動詞語幹') return false;
@@ -3125,6 +3179,13 @@
     // 千葉県文書館の点字で確かめた読みと区切り
     '弘法大師': 'コーボー ダイシ', '駐日': 'チューニチ', '一晩中': 'ヒトバンジュー', '一日中': 'イチニチジュー', '一年中': 'イチネンジュー', '一コマ': 'ヒトコマ', '一こま': 'ヒトコマ',
     'ほんもの': 'ホンモノ', '生き証人': 'イキショーニン', '連合国軍': 'レンゴーコクグン', '大網白里町': 'オオアミ シラサトマチ', '大網白里市': 'オオアミ シラサトシ', '文書群': 'モンジョグン',
+    // 日視連「愛盲時報」（点字版とテキスト版）で確かめた読みと区切り
+    '皆様方': 'ミナサマガタ', '皆さん方': 'ミナサンガタ', '接遇': 'セツグー', '旧年中': 'キューネンチュー', '公私共に': 'コーシ トモニ', '公私ともに': 'コーシ トモニ',
+    '中途失聴者': 'チュート シッチョーシャ', '失聴者': 'シッチョーシャ', '委任払い': 'イニンバライ', '駅ホーム': 'エキ ホーム', '関係府省庁': 'カンケイ フショーチョー',
+    '府省庁': 'フショーチョー', '施術': 'セジュツ', 'ゆうちょ銀行': 'ユーチョ ギンコー', 'ゆうちょ': 'ユーチョ', 'ロービジョン': 'ロービジョン', '西日本': 'ニシニホン',
+    '東日本': 'ヒガシニホン', '地方裁判所': 'チホー サイバンショ', '高等裁判所': 'コートー サイバンショ', '家庭裁判所': 'カテイ サイバンショ',
+    '最高裁判所': 'サイコー サイバンショ', '簡易裁判所': 'カンイ サイバンショ', '非該当': 'ヒ ガイトー', '非認定': 'ヒ ニンテイ', 'クラスター': 'クラスター',
+    '初春': 'ハツハル',
     // 厚生労働省の点字（障害者の等級表・法令）で確かめた読みと区切り
     '体幹': 'タイカン', '心疾患': 'シン シッカン', '前各号': 'ゼン カクゴー', '前各項': 'ゼン カッコー', '各省各庁': 'カクショー カクチョー',
     '一上肢': '1ジョーシ', '一下肢': '1カシ', '両上肢': 'リョージョーシ', '両下肢': 'リョーカシ', '非進行性': 'ヒ シンコーセイ',
@@ -3451,7 +3512,7 @@
       const sepPrefix = t.pos === '接頭詞' && SEP_PREFIX.has(surf) && nt && nt.pos === '名詞' && (surf === '各' || nt.isNumber || /^[一-鿿々]{2,}/.test(nt.surface_form)) &&
         !(nt && /^(年度|年|月|日|週|朝|晩|夕|年間|月分|年分|学期|期|営業日)$/.test(nt.surface_form) && surf !== '各' && !(surf === '翌' && nt.surface_form === '営業日'));
       // 「本展示」「本製品」「本図録」：この〜 の意味の 本 のあとも区切る（千葉県文書館・日視連・つくば市の点字：28 か所）。本会議・本試験は続ける
-      const honSep = t.pos === '接頭詞' && surf === '本' && nt && /^(展示|図録|製品|研究|制度|計画|要綱|規程|規則|条例|法律|施設|冊子|資料|報告|報告書|企画|企画展|講座|講演|講演会|システム|プログラム|プロジェクト|アプリ|ガイドライン|マニュアル|ページ|サイト|ホームページ|商品|機器|装置|論文|協議会|委員会|取り組み|取組|取組み|ガイド|パンフレット|リーフレット|カタログ|展覧会|イベント|セミナー|ワークショップ|コンテンツ|データ|ファイル|ソフト|ソフトウェア|図書|資料集|年報|事例|方針|ツール|キャンペーン|コーナー|特集|記事)$/.test(nt.surface_form);
+      const honSep = t.pos === '接頭詞' && surf === '本' && nt && /^(連合|協会|連盟|団体|法人|組合|学会|機構|財団|事務局|展示|図録|製品|研究|制度|計画|要綱|規程|規則|条例|法律|施設|冊子|資料|報告|報告書|企画|企画展|講座|講演|講演会|システム|プログラム|プロジェクト|アプリ|ガイドライン|マニュアル|ページ|サイト|ホームページ|商品|機器|装置|論文|協議会|委員会|取り組み|取組|取組み|ガイド|パンフレット|リーフレット|カタログ|展覧会|イベント|セミナー|ワークショップ|コンテンツ|データ|ファイル|ソフト|ソフトウェア|図書|資料集|年報|事例|方針|ツール|キャンペーン|コーナー|特集|記事)$/.test(nt.surface_form);
       ctx.attachNext = (t.pos === '接頭詞' && !sepPrefix && !honSep) || OPEN_BRACKETS.has(surf);
       if (sepPrefix || honSep) ctx.forceBreak = true;
       ctx.prevMora = ctx.curMora;
