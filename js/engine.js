@@ -459,7 +459,9 @@
       kana += k;
       res.forEach(r => { unresolved.push(...r.unresolved); checks.push(...r.checks); });
     }
-    return { kana: kana.replace(/ +$/, ''), unresolved, checks, foreign };
+    // 〔 〕【 】［ ］は第1カッコ（ ）にする。丸カッコの中や、中に丸カッコがあるときだけそのまま（第2カッコ ⠐⠶ ⠶⠂）
+    // （点字の手本：【】→（） 名古屋市会だより 564・愛盲時報 217・厚労省 4、〔〕［］も（）。第2カッコの例 0）
+    return { kana: sqToParen(kana.replace(/ +$/, '')), unresolved, checks, foreign };
   }
 
   // ---------- 点字に専用の記号がないものの読み替え ----------
@@ -603,6 +605,21 @@
   }
 
   // 墨字の1行を、形態素解析の前に整える（記号の読み替え・飾りの除去）
+  function sqToParen(s) {
+    const OPEN = { '〔': '〕', '【': '】', '［': '］' };
+    let depth = 0, out = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === '（' || c === '(') depth++;
+      else if ((c === '）' || c === ')') && depth > 0) depth--;
+      if (OPEN[c] && depth === 0) {
+        const j = s.indexOf(OPEN[c], i + 1);
+        if (j > i && !/[（()）〔【［]/.test(s.slice(i + 1, j))) { out += '（' + s.slice(i + 1, j) + '）'; i = j; continue; }
+      }
+      out += c;
+    }
+    return out;
+  }
   function prepareSumiji(line) {
     let s = MARK_RE.test(line) ? line.replace(MARK_RE, MARK + ' ') : line.replace(BULLET_RE, '');
     // 行頭の ※・＊ は星印（⠔⠔＋マスあけ）。「※1 」のような注の番号だけは注記符のまま（公式の点字データの書き方）
@@ -1590,7 +1607,8 @@
       .replace(URL_RE, m => { const t = /[.,;:!?)\]]+$/.exec(m); const tail = t ? t[0] : ''; return '⟬' + m.slice(0, m.length - tail.length) + '⟭' + tail; }) // アドレス（手で書いたときも）
       .replace(IPA_RE, (m, a, b, c, d) => { const t = a || b || c || d; return isIpaText(t) ? '⟦' + (c || d ? IPA_SLASH : '') + t + '⟧' : m; })
       // 2文字以上の英語の語が2つ以上ある語句は外国語引用符（A B C・FAX 261 は1語ずつ外字符）
-      .replace(EN_PHRASE_RE, m => m.split(/ +/).filter(w => (w.match(/[A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ]/g) || []).length >= 2).length >= 2 ? '⟪' + m + '⟫' : m)
+      // （数字で始まる語 1053kHz は英語の語に数えない：AM 1053kHz は外字符で書く。名古屋市会だより）
+      .replace(EN_PHRASE_RE, m => m.split(/ +/).filter(w => !/^[0-9]/.test(w) && (w.match(/[A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ]/g) || []).length >= 2).length >= 2 ? '⟪' + m + '⟫' : m)
       // 1語でも、英単語なら外国語引用符（略語・単位は外字符のまま）
       .split(/(⟪[^⟫]*⟫)/).map((q, j) => j % 2 ? q : q.replace(EN_WORD_RE, w => enQuoteWord(w) ? '⟪' + w + '⟫' : w)).join('')).join('');
     // 前の行から続くアドレスの印 ↪ は、記号の読み替えで矢印にならないように先に置き換える
@@ -1599,7 +1617,7 @@
     const unknown = [];
     const bad = []; // 変換できなかった文字の、点字列での位置
     let inNum = false, inLatin = false, latinCapAll = false, latinCapEnd = -1, latinCapStart = -1;
-    const parens = [], sqBr = []; // 開いている丸カッコ（true＝カッコの中のカッコ）・角カッコなど（true＝第2カッコ）
+    const parens = []; // 開いている丸カッコ（true＝カッコの中のカッコ）
     // 表示用：かなの1単位（1文字、拗音なら2文字）と、それに対応する点字のマスの組
     const units = [];
     let ui = 0, uo = 0;
@@ -1704,7 +1722,8 @@
           const run = s.slice(i, j).join('');
           latinCapAll = run.length > 1 && run === run.toUpperCase();
           // 頭の大文字の続き＋小文字（SDGs）：⠰⠠⠠ SDG ⠰ s
-          const pm = /^([A-Z]{2,})([a-z]+)$/.exec(run);
+          // （小文字が複数形の s でないとき（MHz・GHz）は1字ずつの大文字符：⠰⠠⠍⠠⠓⠵。名古屋市会だより）
+          const pm = /^([A-Z]{2,})(s)$/.exec(run);
           latinCapEnd = pm ? i + pm[1].length : -1;
           if (pm) latinCapAll = true;
           // 小文字のあとの語末の大文字の続き（eGFR・iOS）は、そこから二重大文字符（点字の手本 70：0）
@@ -1780,14 +1799,6 @@
       // 丸カッコ：カッコの中のカッコは第2の形（⠰⠶ … ⠶⠆）にする
       if (c === '（' || c === '(') { out += parens.length ? '⠰⠶' : '⠶'; parens.push(parens.length > 0); inNum = false; inLatin = false; continue; }
       if (c === '）' || c === ')') { out += parens.pop() ? '⠶⠆' : '⠶'; inNum = false; inLatin = false; continue; }
-      // 〔 〕【 】［ ］は第1カッコ（⠶ ⠶）で書く。丸カッコの中や、中に丸カッコがあるときだけ第2カッコ（⠐⠶ ⠶⠂）
-      // （点字の手本：【】→（） 愛盲時報 217・名古屋市会だより 564・厚労省 4、〔〕［］も（）。第2カッコの例 0）
-      if (c === '〔' || c === '【' || c === '［' || c === '[') {
-        const cl = { '〔': '〕', '【': '】', '［': '］', '[': ']' }[c], j = s.indexOf(cl, i + 1);
-        const second = parens.length > 0 || j < 0 || /[（(]/.test(s.slice(i + 1, j));
-        out += second ? '⠐⠶' : '⠶'; sqBr.push(second); inNum = false; inLatin = false; continue;
-      }
-      if ((c === '〕' || c === '】' || c === '］' || c === ']') && sqBr.length) { out += sqBr.pop() ? '⠶⠂' : '⠶'; inNum = false; inLatin = false; continue; }
       if (PUNCT[c]) { out += PUNCT[c]; continue; }
       if (c >= '⠀' && c <= '⣿') { out += c; continue; } // すでに点字
       if (c === '\u02bc' || c === "'") { out += '⠄'; inLatin = /[A-Za-z]/.test(next || ''); continue; } // アポストロフィ
