@@ -2889,7 +2889,9 @@
             for (const x of inside) { cand.push({ ...t, surface_form: s.slice(x.st, x.en), basic_form: s.slice(x.st, x.en), pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: x.w, pronunciation: x.w, word_type: 'KNOWN', hiraLex: true }); spans.push({ st: x.st, en: x.en }); }
             continue;
           }
-          cand.push({ ...t, surface_form: s.slice(st, en) }); spans.push({ st, en });
+          // もとの解析と同じ位置・同じ字の語は、もとの語（品詞）を使う（自分｜が の が を、分け直した文の頭の接続詞にしない）
+          const keep = st === 0 && run[0] && run[0].surface_form.length === en && /^(助詞|助動詞)$/.test(run[0].pos) && t.pos !== run[0].pos;
+          cand.push(keep ? run[0] : { ...t, surface_form: s.slice(st, en) }); spans.push({ st, en });
         }
         const junk = junkOf(cand, pv, after);
         // 置きかえた語を元のひらがなに戻すと、助詞・助動詞などの並びになる語（ベンキョーし｜ました）は置きかえない
@@ -4149,7 +4151,7 @@
     // 大勢：人がおおぜい は オオゼイ。「大勢に影響」「大勢が決する」は タイセイ
     if (surf === '大勢' && !(n1 && /^(に|が|は|を)$/.test(n1.surface_form) && tokens[i + 2] && /^(影響|決|判明|変わ|傾|占|定ま|逆転)/.test(tokens[i + 2].surface_form))) return { surface: '大勢', kana: 'オオゼイ', options: ['オオゼイ', 'タイセイ'] };
     // 宝物：タカラモノ。宝物殿・宝物館・宝物庫 は ホーモツ
-    if (surf === '宝物' && !(n1 && /^(殿|館|庫|蔵)/.test(n1.surface_form))) return { surface: '宝物', kana: 'タカラモノ', options: ['タカラモノ', 'ホーモツ'] };
+    if (surf === '宝物' && !(n1 && /^(殿|館|庫|蔵|展|類|帳|目録)/.test(n1.surface_form)) && !(p1 && /^(御|ご|お)$/.test(p1.surface_form))) return { surface: '宝物', kana: 'タカラモノ', options: ['タカラモノ', 'ホーモツ'] }; // 宝物展・御宝物 は ホーモツ
     // 天草：熊本の地名は アマクサ（海藻は テングサ）
     if (surf === '天草' && ((n1 && /^(諸島|市|四郎|灘|五橋|下島|上島|町|郡|の乱|地方|空港)/.test(n1.surface_form)) || (p1 && /(熊本|県|九州)/.test(p1.surface_form)) || (p2 && /(熊本|県)/.test(p2.surface_form)))) return { surface: '天草', kana: 'アマクサ', options: ['アマクサ', 'テングサ'] };
     // 細々と：した・する は コマゴマ、暮らす・続く は ホソボソ
