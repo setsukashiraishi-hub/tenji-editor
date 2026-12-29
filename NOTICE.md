@@ -75,7 +75,7 @@
   日本点字委員会『日本の点字』（会報。墨字 PDF と点字）と委員会の資料（https://www.braille.jp/data/ ）、
   日本点字図書館の公開資料（墨字 PDF と点字。https://www.nittento.or.jp/data_download/index.html ）、
   サクセスネットの点字図書（https://saccessnet.com/visual/bblib/ ）、点訳サークル「モビール」の点字図書（http://www.katch.ne.jp/~blind/mobile/mobi/newpage2.htm ）、
-  名古屋点訳ネットワークの点字図書の一覧（https://www.n-braille.net/ ）。
+  名古屋点訳ネットワークの点字図書（https://www.n-braille.net/database/ 。青空文庫に同じ作品がある7作品を、青空文庫（https://www.aozora.gr.jp/ ）の墨字と見比べました）。
 - 英語の発音記号の点字は、文部科学省「点字学習指導の手引」（令和5年）の表によります。英語の発音記号の表にない記号は、上の IPA Braille（ICEB, 2025）によります。
 - 漢文の返り点は「点字では書き下し文に直して書く」（文部科学省「点字学習指導の手引」第6章）ことによります。
 - 数式の点字（数学点字）は、文部科学省「点字学習指導の手引」（令和5年）第8章第3節・第4節、同「点字教科書の編集資料」（小学部算数・中学部数学）の例によります。
