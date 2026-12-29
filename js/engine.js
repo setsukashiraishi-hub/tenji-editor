@@ -1599,7 +1599,7 @@
     const unknown = [];
     const bad = []; // 変換できなかった文字の、点字列での位置
     let inNum = false, inLatin = false, latinCapAll = false, latinCapEnd = -1, latinCapStart = -1;
-    const parens = []; // 開いている丸カッコ（true＝カッコの中のカッコ）
+    const parens = [], sqBr = []; // 開いている丸カッコ（true＝カッコの中のカッコ）・角カッコなど（true＝第2カッコ）
     // 表示用：かなの1単位（1文字、拗音なら2文字）と、それに対応する点字のマスの組
     const units = [];
     let ui = 0, uo = 0;
@@ -1780,6 +1780,14 @@
       // 丸カッコ：カッコの中のカッコは第2の形（⠰⠶ … ⠶⠆）にする
       if (c === '（' || c === '(') { out += parens.length ? '⠰⠶' : '⠶'; parens.push(parens.length > 0); inNum = false; inLatin = false; continue; }
       if (c === '）' || c === ')') { out += parens.pop() ? '⠶⠆' : '⠶'; inNum = false; inLatin = false; continue; }
+      // 〔 〕【 】［ ］は第1カッコ（⠶ ⠶）で書く。丸カッコの中や、中に丸カッコがあるときだけ第2カッコ（⠐⠶ ⠶⠂）
+      // （点字の手本：【】→（） 愛盲時報 217・名古屋市会だより 564・厚労省 4、〔〕［］も（）。第2カッコの例 0）
+      if (c === '〔' || c === '【' || c === '［' || c === '[') {
+        const cl = { '〔': '〕', '【': '】', '［': '］', '[': ']' }[c], j = s.indexOf(cl, i + 1);
+        const second = parens.length > 0 || j < 0 || /[（(]/.test(s.slice(i + 1, j));
+        out += second ? '⠐⠶' : '⠶'; sqBr.push(second); inNum = false; inLatin = false; continue;
+      }
+      if ((c === '〕' || c === '】' || c === '］' || c === ']') && sqBr.length) { out += sqBr.pop() ? '⠶⠂' : '⠶'; inNum = false; inLatin = false; continue; }
       if (PUNCT[c]) { out += PUNCT[c]; continue; }
       if (c >= '⠀' && c <= '⣿') { out += c; continue; } // すでに点字
       if (c === '\u02bc' || c === "'") { out += '⠄'; inLatin = /[A-Za-z]/.test(next || ''); continue; } // アポストロフィ
