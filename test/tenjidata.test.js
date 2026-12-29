@@ -166,6 +166,35 @@ const { getTokenizer, engine: E } = require('./harness');
   // 点字から仮名に読み戻しても、概数の形が残る
   const back = E.brailleToKana('⠼⠃⠼⠉⠇⠗');
   if ((typeof back === 'string' ? back : back.kana) !== '2・3ニチ') { ng++; console.log('NG 概数の読み戻し', back); }
+  // 点字ファイルを読み戻した仮名と、それをまた点字にした形（手本の点字と同じに戻る）
+  const rt = [
+    ['⠤⠰⠠⠇⠌⠠⠉⠤⠞', '「L/C」ト'],                    // 英字のあいだのスラッシュ（外字符を書き直さない）
+    ['⠰⠍⠛⠌⠙⠇', 'mg/dl'],
+    ['⠰⠄⠰⠠⠟⠠⠆⠀⠐⠡', '〈Q〉 ガ'],                     // 英字のあとの ⠠⠆ は第2カギの閉じ
+    ['⠰⠠⠍⠼⠉⠛⠤⠆⠲', 'M37』。'],                       // 英字・数字のあとの ⠤⠆ は二重カギの閉じ
+    ['⠤⠰⠠⠠⠃⠁⠎⠊⠉⠤⠌⠀⠤⠰⠠⠠⠉⠕⠃⠕⠇⠤⠅⠐⠞⠀', '「BASIC」ヤ 「COBOL」ナド '],
+    ['⠤⠰⠠⠞⠤⠈⠱⠝⠤', '「Tシャツ」'],
+    ['⠰⠠⠠⠊⠊⠤⠼⠁', 'II-1'],                            // 英字のあとの ⠤⠼ はハイフン
+    ['⠰⠠⠁⠤⠤⠰⠠⠑', 'A～E'],
+    ['⠰⠋⠊⠛⠤⠼⠚⠃⠤⠼⠚⠋⠤⠰⠏⠼⠚⠙', 'fig-02-06-p04'],
+    ['⠰⠑⠠⠠⠛⠋⠗', 'eGFR'],                              // 語末の大文字の続きは二重大文字符
+    ['⠰⠠⠁⠠⠍⠑⠠⠠⠙⠁⠎', 'AMeDAS'],
+    ['⠦⠠⠠⠏⠊⠉⠅⠀⠠⠠⠥⠏⠀⠠⠠⠝⠑⠺⠎⠴', '⟪PICK UP NEWS⟫'],  // 一般の書き方では語ごとに ⠠⠠
+    ['⠠⠦⠓⠞⠞⠏⠎⠐⠂⠌⠌⠼⠚⠚⠍⠲⠊⠝⠌⠗⠺⠠⠠⠽⠙⠙⠠⠴', '⟬https://00m.in/rwYDD⟭'], // アドレスの大文字の続き
+    ['⠠⠦⠼⠙⠠⠃⠠⠝⠞⠠⠎⠠⠴', '⟬4BNtS⟭'],                  // 数字のあとの大文字（外字符なし）
+    ['⠼⠂', '⠼⠂'],                                     // 前付けのページ番号（下がり数字）は点のまま
+    ['⠸⠌⠍', '⠸ヤヌ'],                                  // 読めない点は点のまま
+    ['⠼⠃⠷⠼⠃⠌⠼⠑⠾⠰⠍', '⟮2⅖⟯m'],                        // 式のあとの単位
+    ['⠰⠭⠰⠅⠍', '⟮x⟯km'],
+    ['⠰⠭⠘⠼⠃⠢⠭', '⟮x^2+x⟯'],                          // ⠘⠼⠃ と ⠣ を分ける
+    ['⠰⠭⠣', '⟮x²⟯'],
+    ['⠰⠠⠉⠦⠔⠼⠉⠂⠙⠂⠀⠼⠚⠴', '⟮C(-3.4, 0)⟯'],              // 座標（区切りのあとの1マス）
+  ];
+  for (const [c, want] of rt) {
+    const k0 = E.brailleToKana(c), k = typeof k0 === 'string' ? k0 : k0.kana;
+    const c2 = E.kanaToBraille(k).cells;
+    if (k !== want || c2 !== c) { ng++; console.log('NG 読み戻し', c, '\n  want:', want, '\n  got: ', k, c2 === c ? '' : '→ ' + c2); }
+  }
   assert.strictEqual(ng, 0, ng + ' 件失敗');
-  console.log('tenjidata: all passed (' + (cases.length + br.length) + ')');
+  console.log('tenjidata: all passed (' + (cases.length + br.length + rt.length) + ')');
 })().catch(e => { console.error(e.message || e); process.exit(1); });

@@ -654,7 +654,8 @@
     s = s.replace(/([一-鿿々ぁ-ゖァ-ヺ]) +(?=[0-9０-９])/g, '$1').replace(/([0-9０-９]) +(?=[一-鿿々ぁ-ゖァ-ヺ])/g, '$1')
       .replace(/([一-鿿々0-9０-９）)]) +(?=[のにをがでとへはも][^ 　、。]?)/g, '$1');
     // 数の前のマイナス（気温は－3度）：－・- も − と同じく「マイナス」と読む（番地・電話番号の 3－1 は数のあいだなのでそのまま）
-    s = s.replace(/(^|[^0-9０-９A-Za-zＡ-Ｚａ-ｚ\-－−‐])[－](?=[0-9０-９])(?![0-9０-９]+\s*[－\-])/g, '$1−'); // －1－（ページ番号）は除く
+    // 前が文の頭・空白・カッコ・句読点・助詞のときだけ（①－1・1月－3月 のような番号や範囲はそのまま。－1－ のページ番号も除く）
+    s = s.replace(/(^|[\s　「『（(、。，,：:＝=はがをにでともへやの])[－](?=[0-9０-９])(?![0-9０-９]+\s*[－\-])/g, '$1−');
     // 法令の号の番号（行頭の「一　」「二　」）は（1）（2）と書く（厚生労働省の点字：（2） 89 か所・2 0）
     s = s.replace(/^([ 　]*)([一二三四五六七八九]|十[一二三四五六七八九]?|[二三四五六七八九]十[一二三四五六七八九]?)[ 　]+(?=[^ 　0-9０-９一二三四五六七八九十〇])/, (m, sp, k) => {
       const n = k.length === 1 ? (k === '十' ? 10 : '一二三四五六七八九'.indexOf(k) + 1) : (k[0] === '十' ? 10 + '一二三四五六七八九'.indexOf(k[1]) + 1 : ('一二三四五六七八九'.indexOf(k[0]) + 1) * 10 + (k[2] ? '一二三四五六七八九'.indexOf(k[2]) + 1 : 0));
@@ -971,7 +972,8 @@
   // 合字・特別な文字
   const EN_SPECIAL = { 'œ': '⠕⠘⠖⠑', 'æ': '⠁⠘⠖⠑', 'ß': '⠨⠮', 'ø': '⠈⠡⠕', 'ð': '⠼⠫', 'þ': '⠼⠮' };
   const LAT = 'A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ';
-  const EN_PHRASE_RE = new RegExp(`[${LAT}][${LAT}0-9'’ʼ.\\-]*(?:,? +(?:&|[${LAT}0-9][${LAT}0-9'’ʼ.\\-]*))+[.?!]?`, 'g');
+  // 語のあいだは1マスだけ（2マスあけた「ADHD  LD」は別々の項目なので、ひとつの語句にしない）
+  const EN_PHRASE_RE = new RegExp(`[${LAT}][${LAT}0-9'’ʼ.\\-]*(?:,? (?:&|[${LAT}0-9][${LAT}0-9'’ʼ.\\-]*))+[.?!]?`, 'g');
   // 日本語の文中の英単語：外国語引用符で囲む語か、外字符で書く語（略語・単位・ローマ数字）か
   // 公式の点字データ（厚生労働省・自治体の広報など）では、小文字を含む4文字以上の英単語は外国語引用符（2766例 対 81例）、
   // 大文字だけの略語（NPO・ALT）は外字符。2〜3文字は、ふつうの英単語（new・the・in など）は引用符、略語（id・hp・vs）は外字符。
@@ -1151,7 +1153,7 @@
       if (!capsTok[i]) { i++; continue; }
       let j = i, n = 0, last = i;
       while (j < words.length && (capsTok[j] || neutral[j])) { if (capsTok[j]) { n++; last = j; } j++; }
-      if (n >= 3) { pStart.add(i); pEnd.add(last); }
+      if (n >= 3 && ueb) { pStart.add(i); pEnd.add(last); } // 一般の書き方では語ごとに ⠠⠠（点字の手本：3語以上の大文字 117 か所、パッセージ符 1）
       i = last + 1;
     }
     let out = '', inPassage = false, sqOpen = 0;
@@ -1378,7 +1380,7 @@
         if (SUB[c]) { let d = ''; while (SUB[s[i]]) d += SUB[s[i++]]; e += d.length === 1 ? SIGN.CAP + LOW_DIGIT[d] : SIGN.FOREIGN + numCells(d); continue; }
         if (c === '^') {
           i++;
-          if ((s[i] === '2' || s[i] === '3') && !isDigit(s[i + 1] || '') && s[i + 1] !== '.') { e += s[i] === '2' ? '⠣' : '⠩'; i++; continue; }
+          // x^2 は ⠘⠼⠃ のまま（² と書いたときだけ手引の短い形 ⠣。点字の ⠘⠼⠃ を読み戻した形もこれ）
           last = ''; e += '⠘' + (element() || ''); last = 'let'; continue;
         }
         if (c === '_') { i++; last = ''; e += SIGN.FOREIGN + (element() || ''); last = 'let'; continue; }
@@ -1417,6 +1419,7 @@
           parts.push({ el: post('⠷' + unwrap(num) + '⠌' + unwrap(den) + '⠾') }); last = 'let'; continue;
         }
         if (MATH_OP[c]) { parts.push({ op: MATH_OP[c] }); i++; last = 'op'; continue; }
+        if (c === ',' || c === '，') { parts.push({ op: '⠂⠀' }); i++; last = ''; continue; } // 座標 (3, 4)：区切りの点のあとを1マスあける（小数点 ⠂ と分ける）
         const e = element();
         if (e === null) { parts.push({ op: SIGN.UNKNOWN }); i++; continue; }
         parts.push({ el: e });
@@ -1472,38 +1475,49 @@
   const REV_INFO = {}; for (const k in INFO_SYM) if (!REV_INFO[INFO_SYM[k]]) REV_INFO[INFO_SYM[k]] = k;
   const URL_RE = /(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+|[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/g;
   // 1文字ずつの点字（折り返しのため）
+  // 大文字が2字以上続き、英字の小文字が続かないところは二重大文字符 ⠠⠠（点字の手本：⠠⠠ 1,866・1字ずつ 7）。
+  // 小文字が続くところは1字ずつ ⠠（210）。数字のあとの大文字は外字符なしで ⠠ から（680：42）
   function infoUnits(str) {
-    const units = []; let num = false;
-    for (const ch of str) {
+    const units = []; let num = false, capRun = 0;
+    const a = Array.from(str);
+    for (let i = 0; i < a.length; i++) {
+      const ch = a[i];
       let c = '';
-      if (isDigit(ch)) { if (!num) c += SIGN.NUM; num = true; c += DIGIT[ch]; }
+      if (isDigit(ch)) { if (!num) c += SIGN.NUM; num = true; capRun = 0; c += DIGIT[ch]; }
       else if (/[A-Za-z]/.test(ch)) {
-        const lc = ch.toLowerCase();
-        if (num && 'abcdefghij'.includes(lc)) c += SIGN.FOREIGN;
+        const lc = ch.toLowerCase(), up = ch !== lc;
+        if (num && !up && 'abcdefghij'.includes(lc)) c += SIGN.FOREIGN;
         num = false;
-        c += (ch !== lc ? SIGN.CAP : '') + LETTER[lc];
-      } else { c += INFO_SYM[ch] || SIGN.UNKNOWN; if (ch !== '.' && ch !== ',') num = false; }
+        if (up && !capRun) {
+          let j = i; while (j < a.length && /[A-Z]/.test(a[j])) j++;
+          if (j - i >= 2 && !/[a-z]/.test(a[j] || '')) { c += SIGN.CAP + SIGN.CAP; capRun = j - i; }
+          else c += SIGN.CAP;
+        } else if (up && capRun) { /* ⠠⠠ の続き */ }
+        if (capRun) capRun--;
+        c += LETTER[lc];
+      } else { c += INFO_SYM[ch] || SIGN.UNKNOWN; capRun = 0; if (ch !== '.' && ch !== ',') num = false; }
       units.push({ text: ch, cells: c });
     }
     return units;
   }
   // s[i] から読み、⠠⠴（または ⠴）で閉じる。戻り値 [文字列, 次の位置, 閉じたか]
   function infoFromBraille(s, i) {
-    let out = '', num = false, cap = false;
+    let out = '', num = false, cap = false, capAll = false;
     for (; i < s.length; i++) {
       const c = s[i], n1 = s[i + 1];
       if (c === '⠴') return [out, i + 1, true];
       if (c === '⠠' && n1 === '⠴') return [out, i + 2, true];
       if (c === '⠀') return [out, i, false];
-      if (c === '⠼') { num = true; continue; }
-      if (c === '⠰') { num = false; continue; }
-      if (c === '⠠') { cap = true; continue; }
+      if (c === '⠼') { num = true; capAll = false; continue; }
+      if (c === '⠰') { num = false; capAll = false; continue; }
+      if (c === '⠠' && n1 === '⠠') { capAll = true; num = false; i++; continue; } // 二重大文字符：英字の続くかぎり大文字
+      if (c === '⠠') { cap = true; num = false; continue; } // 大文字符のあとは数字でなく英字（4B）
       if (num && REV_DIGIT[c] !== undefined) { out += REV_DIGIT[c]; continue; }
       const two = c + (n1 || '');
-      if (REV_INFO[two] && two.length === 2 && (c === '⠐' || c === '⠒')) { out += REV_INFO[two]; i++; if (REV_INFO[two] !== '.') num = false; continue; }
-      if (REV_LETTER[c]) { out += cap ? REV_LETTER[c].toUpperCase() : REV_LETTER[c]; cap = false; num = false; continue; }
-      if (REV_INFO[c]) { out += REV_INFO[c]; if (c !== '⠲' && c !== '⠂') num = false; continue; }
-      out += '〓';
+      if (REV_INFO[two] && two.length === 2 && (c === '⠐' || c === '⠒')) { out += REV_INFO[two]; i++; capAll = false; if (REV_INFO[two] !== '.') num = false; continue; }
+      if (REV_LETTER[c]) { out += cap || capAll ? REV_LETTER[c].toUpperCase() : REV_LETTER[c]; cap = false; num = false; continue; }
+      if (REV_INFO[c]) { out += REV_INFO[c]; capAll = false; if (c !== '⠲' && c !== '⠂') num = false; continue; }
+      out += c; // 読めない点はそのまま
     }
     return [out, i, false];
   }
@@ -1527,7 +1541,7 @@
     let out = '';
     const unknown = [];
     const bad = []; // 変換できなかった文字の、点字列での位置
-    let inNum = false, inLatin = false, latinCapAll = false, latinCapEnd = -1;
+    let inNum = false, inLatin = false, latinCapAll = false, latinCapEnd = -1, latinCapStart = -1;
     const parens = []; // 開いている丸カッコ（true＝カッコの中のカッコ）
     // 表示用：かなの1単位（1文字、拗音なら2文字）と、それに対応する点字のマスの組
     const units = [];
@@ -1634,9 +1648,13 @@
           const pm = /^([A-Z]{2,})([a-z]+)$/.exec(run);
           latinCapEnd = pm ? i + pm[1].length : -1;
           if (pm) latinCapAll = true;
+          // 小文字のあとの語末の大文字の続き（eGFR・iOS）は、そこから二重大文字符（点字の手本 70：0）
+          const tm = !pm && !latinCapAll && /^(.*[a-z])([A-Z]{2,})$/.exec(run);
+          latinCapStart = tm ? i + tm[1].length : -1;
           out += SIGN.FOREIGN + (latinCapAll ? SIGN.CAP + SIGN.CAP : '');
         }
         if (i === latinCapEnd) { out += SIGN.FOREIGN; latinCapAll = false; }
+        if (i === latinCapStart) { out += SIGN.CAP + SIGN.CAP; latinCapAll = true; latinCapStart = -1; }
         inLatin = true; inNum = false;
         const upper = c !== c.toLowerCase();
         const base = /[A-Za-z]/.test(c) ? c : accBase(c);
@@ -1662,6 +1680,15 @@
         if (SMALL[c]) { out += '⠘' + BASE[SMALL[c]]; continue; }
         if (c === 'ヵ') { out += BASE['カ']; continue; }
         if (c === 'ヶ') { out += BASE['ケ']; continue; }
+      }
+      // mg/dl・L/C・DOS/V：英字のあいだのスラッシュは ⠌ で、外字符を書き直さない（点字の手本 18：0）
+      if ((c === '/' || c === '／') && inLatin && next && isLatin(next)) {
+        out += '⠌';
+        let j = i + 1; while (j < s.length && isLatin(s[j])) j++;
+        const run = s.slice(i + 1, j).join('');
+        latinCapAll = run.length > 1 && run === run.toUpperCase(); latinCapEnd = -1;
+        if (latinCapAll) out += SIGN.CAP + SIGN.CAP;
+        continue;
       }
       inNum = false; inLatin = false;
       // 点線：「……」は ⠂⠂⠂。目次などの長い点線（3字以上）は長さをそのまま残す
@@ -1752,6 +1779,7 @@
   const VULGAR_OF = {}; for (const k in VULGAR) VULGAR_OF[VULGAR[k].join('/')] = k;
   function mathFromBraille(w) {
     let i = w[0] === '⠰' ? 1 : 0;
+    mathFromBraille.stop = -1;
     function element(numMode) {
       const c = w[i];
       if (c === '⠼') {
@@ -1781,7 +1809,7 @@
         const c = w[i];
         if (c === '⠣') { e += '²'; i++; continue; }
         if (c === '⠩') { e += '³'; i++; continue; }
-        if (c === '⠘') { i++; const x = element() || ''; e += /^[0-9]+$/.test(x) ? Array.from(x).map(SUP_OF).join('') : '^' + (x.length > 1 && !/^\(/.test(x) ? '(' + x + ')' : x); continue; }
+        if (c === '⠘') { i++; const x = element() || ''; e += /^[0-9]+$/.test(x) && x !== '2' && x !== '3' ? Array.from(x).map(SUP_OF).join('') : '^' + (x.length > 1 && !/^\(/.test(x) ? '(' + x + ')' : x); continue; } // ⠘⠼⠃ は ^2（² の ⠣ と分ける）
         if (c === '⠠' && REV_LOW[w[i + 1]] !== undefined) { e += SUB_OF(REV_LOW[w[i + 1]]); i += 2; continue; }
         if (c === '⠰' && w[i + 1] === '⠼') { i++; const x = element() || ''; e += Array.from(x).map(SUB_OF).join(''); continue; }
         return e;
@@ -1791,6 +1819,9 @@
     function seq(end) {
       let out = '';
       while (i < w.length && w[i] !== end) {
+        // 式のあとの単位（2⅖m の ⠾⠰⠍）：要らないところの外字符からは式の外（数字のあとの a〜j は式の文字）
+        if (end === undefined && out && w[i] === '⠰' && REV_LETTER[w[i + 1]] && !(/[0-9]$/.test(out) && 'abcdefghij'.includes(REV_LETTER[w[i + 1]]))) { mathFromBraille.stop = i; break; }
+        if (w[i] === '⠂' && w[i + 1] === '⠀' && out) { out += ', '; i += 2; continue; } // 座標の区切り
         const op = OPS.find(([b]) => w.slice(i, i + b.length).join('') === b);
         if (op && out) { out += op[1]; i += op[0].length; continue; }
         if (op && !out && op[1] === '-') { out += '-'; i++; continue; }
@@ -1858,7 +1889,7 @@
     // ⠰ で始まる語で、英字のすぐ後に演算記号・累乗・添え字がある（一般の外字の語にはない形）
     if (/^⠰⠠{0,2}[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]/.test(t)) {
       const L = '[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]';
-      return new RegExp(L + '(⠒⠒|⠌⠌|[⠢⠔⠡⠘⠣⠩]|⠠[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴])').test(t);
+      return new RegExp(L + '(⠒⠒|⠌⠌|[⠢⠔⠡⠘⠣⠩]|⠠[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴]|⠦[⠼⠔⠢⠁-⠵⠠])').test(t); // f(x)・C(−3, 4) も式
     }
     return false;
   }
@@ -2090,9 +2121,20 @@
       }
       if ((c === '⠰' || c === '⠼') && atStart(i)) { // 数式（1語まるごと）
         let j = i; while (j < s.length && s[j] !== '⠀') j++;
+        // C(−3.4, 0)：カッコの中の「, 」のあとも式の続き
+        for (;;) {
+          const part = s.slice(i, j); let open = 0; for (const x of part) { if (x === '⠦') open++; else if (x === '⠴') open--; }
+          if (open <= 0 || s[j - 1] !== '⠂' || s[j] !== '⠀' || !/[⠼⠰⠔⠢⠦⠁-⠵]/.test(s[j + 1] || '')) break;
+          j++; while (j < s.length && s[j] !== '⠀') j++;
+        }
         let w = s.slice(i, j), tail = '';
         if (w.length > 1 && (w[w.length - 1] === '⠰' || w[w.length - 1] === '⠲')) { tail = w[w.length - 1] === '⠰' ? '、' : '。'; w = w.slice(0, -1); } // 式のあとの読点・句点
-        if (isMathWord(w)) { const mt = mathFromBraille(w); if (!/〓/.test(mt)) { out += '⟮' + mt + '⟯' + tail; i = j - 1; continue; } }
+        else if (w.length > 2 && w[w.length - 1] === '⠠' && w[w.length - 2] !== '⠠') { tail = '⠠'; w = w.slice(0, -1); } // 次の行に続く式の行末の ⠠ は点のまま
+        if (isMathWord(w)) {
+          const mt = mathFromBraille(w), stop = mathFromBraille.stop;
+          if (!/〓/.test(mt) && stop > 0) { out += '⟮' + mt + '⟯'; i = i + stop - 1; continue; } // 式のあとの単位は外字の語として読む
+          if (!/〓/.test(mt)) { out += '⟮' + mt + '⟯' + tail; i = j - 1; continue; }
+        }
       }
       if (c === '⠠' && n1 === '⠦') { // アドレス囲み符号
         const [t, j, closed] = infoFromBraille(s, i + 2);
@@ -2109,6 +2151,10 @@
           if (REV_DIGIT[s[j]] !== undefined) { num += REV_DIGIT[s[j]]; j++; continue; }
           if ((s[j] === '⠂' || s[j] === '⠄') && REV_DIGIT[s[j + 1]] !== undefined) { num += s[j] === '⠂' ? '.' : ','; j++; continue; }
           break;
+        }
+        if (!num) { // 数字の続かない数符（前付けのページ番号 ⠼⠂ などの下がり数字）は、点のまま残す
+          let k = j; while (k < s.length && /[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴]/.test(s[k])) k++;
+          out += s.slice(i, k).join(''); i = k - 1; continue;
         }
         if (/[0-9]$/.test(out) && /^[0-9]/.test(num)) out += '・'; // 数符を書き直した数（⠼⠃⠼⠉ 二三日）→ 2・3
         out += num;
@@ -2137,12 +2183,26 @@
           if (d === '⠠' && s[j + 1] === '⠤') break; // 小見出し符
           if (d === '⠠' && s[j + 1] === '⠠') { capAll = true; j += 2; continue; }
           if (d === '⠰' && capAll && REV_LETTER[s[j + 1]]) { capAll = false; j++; continue; } // 大文字の終わり（SDGs）
+          if (d === '⠠' && !REV_LETTER[s[j + 1]]) break; // 大文字符でない ⠠（〈Q〉 の閉じ ⠠⠆ など）
           if (d === '⠠') { capNext = true; j++; continue; }
-          if (d === '⠤') { j++; break; } // つなぎ符：ここから仮名
+          if (d === '⠤') {
+            if (j + 1 >= s.length || s[j + 1] === '⠀' || s[j + 1] === '⠲' || (s[j + 1] === '⠰' && blank(j + 2))) break; // あとが区切り・句読点なら閉じカギ
+            if (s[j + 1] === '⠆' || s[j + 1] === '⠤') break; // ⠤⠆ は二重カギの閉じ（『M37』）、⠤⠤ は波線（A～E）
+            if (s[j + 1] === '⠼' && word) { word += '-'; j++; continue; } // II-1・LV-1・A-014：英字のあとの ⠤⠼ はハイフン
+            // 「BASIC」や・「L/C」と：カギの中が英字だけで、あとが助詞1つなら閉じカギ（行の残りのカギが対になるときだけ）
+            if (kagi && word && s[i - 1] === '⠤') {
+              let k = 0; for (let m = j + 1; m < s.length; m++) if (s[m] === '⠤' && s[m - 1] !== '⠤' && s[m + 1] !== '⠤') k++;
+              if (k % 2 === 0 && /^([⠞⠌⠎⠔⠄⠇⠾⠯⠡]|⠐[⠡⠟]|⠅⠐⠞)(⠀|$)/.test(s.slice(j + 1, j + 5).join(''))) break;
+            }
+            j++; break; // つなぎ符：ここから仮名
+          }
+          if (d === '⠌' && word && (REV_LETTER[s[j + 1]] || s[j + 1] === '⠠')) { word += '/'; capAll = false; j++; continue; } // mg/dl・L/C・DOS/V
           if (d === '⠼') { // 英字の中の数字
             j++;
             while (REV_DIGIT[s[j]] !== undefined) { word += REV_DIGIT[s[j]]; j++; }
-            if (s[j] === '⠤') { j++; break; }
+            if (s[j] === '⠤' && s[j + 1] === '⠼') { word += '-'; j++; continue; } // fig-02-06
+            if (s[j] === '⠤' && s[j + 1] === '⠰' && REV_LETTER[s[j + 2]]) { word += '-'; j += 2; continue; } // 01-p044
+            if (s[j] === '⠤') { if (s[j + 1] === '⠆' || s[j + 1] === '⠤' || blank(j + 1) || s[j + 1] === '⠲') break; j++; break; } // ⠤⠆ は 』
             if (s[j] === '⠰') { j++; continue; } // 数字のあとも英字（a〜j）
             break; // 数字のあとは仮名（H17ネン）
           }
@@ -2154,6 +2214,8 @@
           }
           break;
         }
+        if (j === i + 1) { out += '⠰'; continue; } // 何も続かない外字符は、点のまま残す
+        if (word && s[j] === '⠰' && (REV_LETTER[s[j + 1]] || (s[j + 1] === '⠠' && REV_LETTER[s[j + 2]])) && !/[0-9]$/.test(word)) { out += '⟮' + word + '⟯'; i = j - 1; continue; } // xkm・yL（⠰⠭⠰⠅⠍：文字と単位）
         out += word;
         i = j - 1; continue;
       }
@@ -2218,7 +2280,7 @@
       if (c === '⠒' && n1 === '⠒') { out += '―'; i++; continue; }
       if (c === '⠂' && n1 === '⠂' && s[i + 2] === '⠂') { out += '…'; i += 2; continue; }
       if (REV_BASE[c]) { out += REV_BASE[c]; continue; }
-      out += '〓';
+      out += c; // 読めない点はそのまま残す（かなを手直しして書き直しても、元の点に戻る）
     }
     return out;
   }
@@ -3337,7 +3399,7 @@
   function looksLikeGraphic(cells, kana) {
     const t = (cells || '').replace(/⠀/g, '');
     if (t.length < 6) return false;
-    const bad = (kana.match(/〓/g) || []).length;
+    const bad = (kana.match(/[〓\u2801-\u28ff]/g) || []).length; // 読めなかった点（点のまま残したもの）
     const dense = (t.match(/[⠿⠾⠷⠯⠟⠻⠽]/g) || []).length / t.length;
     return bad / t.length > 0.25 || (dense > 0.6 && !/[ァ-ン]{3}/.test(kana.replace(/メ|モ|ミ|ヘ|テ|セ|ム/g, '')));
   }

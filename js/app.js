@@ -72,7 +72,7 @@
   const speakCell = bits => {
     const c = E.bitsCell(bits);
     if (!bits) return 'マスあけ';
-    const kana = E.brailleToKana(c).replace(/〓/g, '').trim();
+    const kana = E.brailleToKana(c).replace(/[〓\u2801-\u28ff]/g, '').trim();
     return (kana ? kana + '、' : '') + cellDots(c);
   };
   // 行を読み上げ用の文にする
@@ -87,7 +87,7 @@
       (row.blob || row.tactile) && (row.noFigure || !row.figure) ? '点図は別ファイル' : '');
     else if (E.DECOR_TYPES.has(type)) parts.push(`${cellLen(cells)}マス`);
     else if (type !== 'blank') {
-      parts.push(displayKana(row.kana || '') || '空行');
+      parts.push(displayKana(row.kana || '').replace(/[\u2801-\u28ff]+/g, m => `（読めない点字 ${cellsDots(m)}）`) || '空行');
       if (cells) parts.push(`点字 ${cellLen(cells)}マス`);
       if (els.srmode.value === 'dots' && cells) parts.push('点字：' + cellsDots(cells));
     }
@@ -310,7 +310,7 @@
         continue;
       }
       out.push({ src: r.cells, type: 'body', kana, cells: r.cells, unknown: [], bad: [], checks: [],
-        unresolved: kana.includes('〓') ? ['〓'] : [], para: false });
+        unresolved: /[〓\u2801-\u28ff]/.test(kana) ? ['〓'] : [], para: false }); // 読めない点は点のままかなに残る
     }
     return out;
   }
@@ -2770,7 +2770,7 @@
     if (!v) return '';
     return v.split(/([⠀-⣿]+)/).map((part, k) => {
       if (!part) return '';
-      if (k % 2) { const z = E.brailleToKana(part); return (typeof z === 'string' ? z : z.kana).replace(/〓/g, ''); }
+      if (k % 2) { const z = E.brailleToKana(part); return (typeof z === 'string' ? z : z.kana).replace(/[〓\u2801-\u28ff]/g, ''); }
       if (/^[ぁ-ゖァ-ヺー・ 　]+$/.test(part)) return E.toKatakana(part);
       if (!state.tokenizer) return E.toKatakana(part);
       return E.sumijiToKana(part, t => state.tokenizer.tokenize(t), { fallback: readByChar }).kana;
