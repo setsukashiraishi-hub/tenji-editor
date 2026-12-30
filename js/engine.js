@@ -295,6 +295,54 @@
   const SP_HEAD = /^[「『（(〔［【⦅｟“〈《⁑]+/, SP_TAIL = /[」』）)〕］】⦆｠”〉》][」』）)〕］】⦆｠”〉》ァ-ヺー、。，．・！？!?…‥]*$|[、。，．・！？!?…‥]+$/;
   // 接頭語のあとで区切った所の印（applySpacing で表を引いて前の語と続けないため。最後に消す）
   const NOJOIN = '\ue0fe';
+  // 辞書にない長いカタカナの複合語（コロナウイルスワクチンコールセンター）を、知っているカタカナの語に分ける
+  // （点字データ：コール センター 108：0、コロナ ウイルス 296：0、プラグイン ハイブリッド 1：0）
+  // 語の候補は、分かち書きの表で区切って書かれている語（約4,300語）と、エディタの辞書（IPA辞書）の1語のカタカナの名詞（3字以上）
+  let KVOCAB = null;
+  const kataKnown = new Map();
+  function kataSegment(w, tokenize) {
+    if (!KVOCAB) { KVOCAB = new Set(); if (SPACING) for (const tb of [SPACING.split, SPACING.split2]) for (const v of Object.values(tb || {})) for (const p of String(v).split(' ')) if (/^[ァ-ヺー]{2,}$/.test(p)) KVOCAB.add(p); }
+    const known = x => {
+      if (KVOCAB.has(x)) return true;
+      if (!tokenize || x.length < 3) return false;
+      if (kataKnown.has(x)) return kataKnown.get(x);
+      let ok = false; try { const t = tokenize(x); ok = t.length === 1 && t[0].word_type === 'KNOWN' && t[0].pos === '名詞'; } catch (e) { ok = false; }
+      kataKnown.set(x, ok); return ok;
+    };
+    if (w.length < 6 || known(w)) return null;
+    // 少ない数の語に分ける（どの語も2字以上）
+    const n = w.length, best = new Array(n + 1).fill(null); best[0] = [];
+    for (let i = 0; i < n; i++) {
+      if (!best[i]) continue;
+      for (let j = Math.min(n, i + 14); j >= i + 2; j--) {
+        const x = w.slice(i, j);
+        if (/^[ーッャュョァィゥェォ]/.test(x)) continue;
+        // （2字の語は語の終わりだけ：ルート｜バス。プラグ｜イン のように途中で分けない）
+        if (x.length === 2 && j < n) continue;
+        if (known(x) && (!best[j] || best[j].length > best[i].length + 1)) best[j] = best[i].concat([x]);
+      }
+    }
+    const r = best[n];
+    if (!r || r.length < 2) return null;
+    // 続けて書く組（表の join）はつなぐ
+    const out = [r[0]];
+    for (let k = 1; k < r.length; k++) { const pv = out[out.length - 1]; if (SPACING && SPACING.join[pv + ' ' + r[k]]) out[out.length - 1] = pv + r[k]; else out.push(r[k]); }
+    return out.length >= 2 ? out.join(' ') : null;
+  }
+  // 墨字でカタカナだけの、辞書にない長い語（6字以上）を、知っているカタカナの語に分ける
+  function splitKataTokens(tokens, tokenize) {
+    if (!tokenize || !SPACING) return tokens;
+    const out = [];
+    for (const t of tokens) {
+      const sf = t.surface_form || '';
+      if (sf.length >= 6 && /^[ァ-ヺー]+$/.test(sf) && SPACING.split[sf] === undefined && !(SPACING.split2 && SPACING.split2[sf])) {
+        const ks = kataSegment(sf, tokenize);
+        if (ks) { for (const p of ks.split(' ')) out.push({ ...t, surface_form: p, basic_form: p, reading: p, pronunciation: p, word_type: 'KNOWN', pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', kataSeg: true }); continue; }
+      }
+      out.push(t);
+    }
+    return out;
+  }
   function applySpacing(kana) {
     if (!SPACING) return kana.split(NOJOIN).join('');
     const deep = x => x.split(' ').map(y => SPACING.split[y] && y.length >= 4 ? SPACING.split[y] : y).join(' ');
@@ -5116,6 +5164,11 @@
           if (x.pos === '名詞' && (x.pos_detail_1 === 'サ変接続' || /(活動|運動|事業|作業|業務|取組|取り組み|行事|儀式|式典|祭り|会議|手術|治療|検査|試験|授業|講義|研修|訓練|工事|貸出|貸し出し|受付|受け付け|取扱い|取り扱い|取扱|手続き|手続|申込み|申し込み|申込|問合せ|問い合わせ|持ち込み|払い戻し|払戻し|引き渡し|聞き取り|立ち入り|貸付|貸し付け|割引|値引き|仕分け|振込|振り込み|切り替え|見直し|呼びかけ|呼び掛け|働きかけ|働き掛け|話し合い|打ち合わせ|打合せ|聞き取り調査|下見|見回り|見守り|炊き出し|読み聞かせ)$/.test(x.surface_form))) sahen = true;
           if (c === null && x.pos === '助詞' && /^(を|に|へ|まで|から|で|が)$/.test(x.surface_form) && x.pos_detail_1 !== '接続助詞') c = x.surface_form;
         }
+        // 「市バスで行ってみよう」「自転車で行く」：乗り物＋で のあとは イク
+        if (c === 'で' && /^オコナ/.test(rd) && !/^行わ/.test(surf)) {
+          let k = i - 1; while (k > 0 && tokens[k].surface_form !== 'で') k--;
+          if (k > 0 && /(バス|電車|車|自転車|地下鉄|徒歩|タクシー|飛行機|船|新幹線|列車|バイク|自動車|ヘリコプター|ロープウェイ|モノレール|リニア|鉄道|JR|私鉄|リフト|フェリー)$/.test(tokens[k - 1].surface_form)) return fix(/^オコナ(ッ)?/, 'イ$1');
+        }
         // 「国などの行っている仕事」「現在行っている取り組み」：行っている のあとが仕事や催しの名詞なら オコナウ（オコナッテ イル ジギョー）
         const actNext = !!(n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(いる|おり|いた|おる|き|きた)$/.test(tokens[i + 2].surface_form) && tokens[i + 3] && tokens[i + 3].pos === '名詞' && /^(仕事|事業|活動|取り組み|取組み|取組|支援|サービス|調査|研究|検査|治療|訓練|指導|相談|教育|研修|講座|教室|点訳|作業|業務|手続き|工事|イベント|行事|施策|対策|運動|実験|保育|介護|事務|販売|配布|取材|手術|授業|事例|試み|講習|講習会|催し|審査|手続|管理|運営|整備|点検|清掃|募集|啓発|周知)$/.test(tokens[i + 3].surface_form));
         if (c === null && !sahen && !actNext && /^オコナ/.test(rd) && !/^行わ/.test(surf) && n1 && /^(て|た|てる|ちゃ)$/.test(n1.surface_form)) return fix(/^オコナ(ッ)/, 'イ$1');
@@ -5713,7 +5766,7 @@
 
   // 1行分の kuromoji トークン → 分かち書きした点字仮名
   function tokensToKana(rawTokens, opts) {
-    const tokens = splitAfterTime(prepareTokens(applyHiraLex(applyLexicon(mergeLaughter(fixHiraBlobs(splitFullNames(joinSpacedKanji(rawTokens, opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize))))), opts && opts.tokenize);
+    const tokens = splitAfterTime(prepareTokens(applyHiraLex(applyLexicon(mergeLaughter(fixHiraBlobs(splitFullNames(joinSpacedKanji(splitKataTokens(rawTokens, opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize))))), opts && opts.tokenize);
     let out = '';
     const unresolved = [];
     const checks = [];
