@@ -2664,7 +2664,7 @@
       let sf = t.surface_form;
       if (!pending && !sf.includes('\ue066')) {
         const cs = Array.from(sf);
-        if (cs.length > 1 && cs.every(isMark) && cs.some(c => ATTACH.has(c) || OPEN_BRACKETS.has(c) || CLOSE_BRACKETS.has(c))) { for (const c of cs) out.push(symTok(c)); continue; } // ")【" も分ける（読みがなのカッコを見つけるため）
+        if (cs.length > 1 && cs.every(c => isMark(c) || /^[―—─‐]$/.test(c)) && cs.some(c => ATTACH.has(c) || OPEN_BRACKETS.has(c) || CLOSE_BRACKETS.has(c))) { for (const c of cs) out.push(symTok(c)); continue; } // ")【" も分ける（読みがなのカッコを見つけるため）
         out.push(t); continue;
       }
       while (sf) {
@@ -2709,7 +2709,7 @@
       if (!rd || j >= tokens.length) continue;
       const R = toKatakana(rd.replace(/[\s　]/g, ''));
       if (R.length < 2) continue;
-      const kan = []; for (let k = i - 1; k >= 0 && kan.length < 4 && KAN.test(tokens[k].surface_form); k--) kan.unshift(tokens[k]);
+      const kan = []; for (let k = i - 1; k >= 0 && kan.length < 8 && KAN.test(tokens[k].surface_form); k--) kan.unshift(tokens[k]);
       if (!kan.length) continue;
       // 読みがなと同じ読みになる、直前の漢字の語の並び（後ろから）
       let hit = false;
@@ -2729,9 +2729,24 @@
             const x = sr.find(y => rs === norm(R) + y);
             if (!x) continue;
             const from = i - n, surf = part.map(t => t.surface_form).join('');
-            const kana = R + x;
+            const kana = nameKana(R) + x;
             tokens.splice(from, n, { ...part[0], surface_form: surf, basic_form: surf, reading: kana, pronunciation: kana, fixKana: kana, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '地域', pos_detail_3: '一般' });
             i -= n - 1; j -= n - 1; hit = true;
+          }
+        }
+      }
+      // 「日本視覚障害者団体連合(にほん…)」：1語だけ辞書の読みと違う（ニッポン → ニホン）。前後の語の読みが合えば、その語を読みがなの読みにする
+      if (!hit && kan.length >= 2) {
+        const X = nameKana(R), rk = kan.map(t => nameKana(t.reading && t.reading !== '*' ? t.reading : ''));
+        for (let n = 2; n <= kan.length && !hit; n++) {
+          const part = kan.slice(kan.length - n), pr = rk.slice(kan.length - n);
+          if (pr.some(x => !x)) continue;
+          for (let m = 0; m < n && !hit; m++) {
+            const pre = pr.slice(0, m).join(''), suf = pr.slice(m + 1).join('');
+            if (!X.startsWith(pre) || !X.endsWith(suf) || X.length <= pre.length + suf.length) continue;
+            const mid = X.slice(pre.length, X.length - suf.length);
+            if (mid === pr[m] || mid.length > 3 * part[m].surface_form.length || 2 * mid.length < pr[m].length || unvoice(mid[0]) !== unvoice(pr[m][0])) continue;
+            Object.assign(part[m], { reading: mid, pronunciation: mid, fixKana: mid }); hit = true;
           }
         }
       }
@@ -2764,19 +2779,29 @@
       if (!hit && !kan.some(t => t.pos_detail_2 === '人名')) {
         const rd0 = t => t.reading && t.reading !== '*' ? t.reading : '';
         let best = 0, bd = 1e9;
-        for (let n = 1; n <= kan.length; n++) {
+        for (let n = 1; n <= Math.min(kan.length, 4); n++) {
           const part = kan.slice(kan.length - n);
           if (part.some(t => t.pos !== '名詞' && t.pos !== '接頭詞')) break;
-          const pr = norm(part.map(rd0).join(''));
+          // 辞書に読みのない字（棋友館 の 棋）は1字2音と見る
+          const pr = norm(part.map(rd0).join('')), plen = part.reduce((a, t) => a + (rd0(t) ? norm(rd0(t)).length : 2 * t.surface_form.length), 0);
           // 頭の音が同じときだけ（「氏名（ふりがな）」の ふりがな は読みがなではない）
-          if (!pr || unvoice(pr[0]) !== unvoice(norm(R)[0])) continue;
-          const d = Math.abs(pr.length - norm(R).length);
+          if (rd0(part[0]) && (!pr || unvoice(pr[0]) !== unvoice(norm(R)[0]))) continue;
+          const d = Math.abs(plen - norm(R).length);
           if (d < bd) { bd = d; best = n; }
         }
         if (best && bd <= 2) {
           const from = i - best, part = kan.slice(kan.length - best), surf = part.map(t => t.surface_form).join('');
-          tokens.splice(from, best, { ...part[0], surface_form: surf, basic_form: surf, reading: R, pronunciation: R, fixKana: R, pos: '名詞', pos_detail_1: part[0].pos_detail_1 === '固有名詞' ? '固有名詞' : '一般' });
-          i -= best - 1; j -= best - 1; hit = true;
+          const r0 = rd0(part[0]), x = nameKana(R);
+          // 「福岡資麿(ふくおかたかまろ)」：頭の固有名詞の読みが読みがなの頭と同じなら、姓と名に分ける
+          if (best >= 2 && part[0].pos_detail_1 === '固有名詞' && r0 && x.startsWith(r0) && x.length - r0.length >= 2) {
+            const rest = part.slice(1).map(t => t.surface_form).join(''), y = x.slice(r0.length);
+            tokens.splice(from, best, { ...part[0], pos_detail_2: '人名', pos_detail_3: '姓', fixKana: r0 },
+              { ...part[1], surface_form: rest, basic_form: rest, reading: y, pronunciation: y, fixKana: y, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名' });
+            i -= best - 2; j -= best - 2; hit = true;
+          } else {
+            tokens.splice(from, best, { ...part[0], surface_form: surf, basic_form: surf, reading: x, pronunciation: x, fixKana: x, pos: '名詞', pos_detail_1: part[0].pos_detail_1 === '固有名詞' ? '固有名詞' : '一般' });
+            i -= best - 1; j -= best - 1; hit = true;
+          }
         }
       }
       if (hit) { tokens.splice(i, j - i + 1); i--; }
@@ -2830,6 +2855,14 @@
         tokens[i] = { ...t, pos: '名詞', pos_detail_1: '副詞可能', reading: 'マエ', pronunciation: 'マエ' };
         tokens[i + 1] = { ...tokens[i + 1], timeSep: true };
       }
+      // 「京都駅前周辺」：駅＋接頭詞の 前 は 駅前（エキマエ）。次の語とは区切る
+      if (t.surface_form === '前' && t.pos === '接頭詞' && p.surface_form === '駅' && tokens[i + 1].pos === '名詞') {
+        const rd = (p.reading && p.reading !== '*' ? p.reading : 'エキ') + 'マエ';
+        tokens.splice(i - 1, 2, { ...p, surface_form: '駅前', basic_form: '駅前', reading: rd, pronunciation: rd });
+        tokens[i] = { ...tokens[i], timeSep: true }; i--; continue;
+      }
+      // 「〜したい旨説明」：旨（ムネ）のあとのサ変の名詞は区切る
+      if (t.surface_form === '旨' && t.pos === '名詞' && p.pos !== '接頭詞' && tokens[i + 1].pos === '名詞' && tokens[i + 1].pos_detail_1 === 'サ変接続') tokens[i + 1] = { ...tokens[i + 1], timeSep: true };
     }
     for (let i = 1; i < tokens.length - 1; i++) {
       const t = tokens[i], p = tokens[i - 1], n = tokens[i + 1];
@@ -3903,7 +3936,9 @@
     // 大曾根（曽 は 曾 にそろえてから引く）
     '大曾根': 'オオゾネ',
     // 旧国名＋国 は 〜ノ クニ（千葉県文書館の点字 カズサノ クニ 551、シモーサノ クニ 554）
-    '山城国': 'ヤマシロノ クニ', '大和国': 'ヤマトノ クニ', '河内国': 'カワチノ クニ', '和泉国': 'イズミノ クニ', '摂津国': 'セッツノ クニ', '伊賀国': 'イガノ クニ', '伊勢国': 'イセノ クニ', '志摩国': 'シマノ クニ', '尾張国': 'オワリノ クニ', '三河国': 'ミカワノ クニ', '遠江国': 'トオトーミノ クニ', '駿河国': 'スルガノ クニ', '伊豆国': 'イズノ クニ', '甲斐国': 'カイノ クニ', '相模国': 'サガミノ クニ', '武蔵国': 'ムサシノ クニ', '安房国': 'アワノ クニ', '上総国': 'カズサノ クニ', '下総国': 'シモーサノ クニ', '常陸国': 'ヒタチノ クニ', '近江国': 'オーミノ クニ', '美濃国': 'ミノノ クニ', '飛騨国': 'ヒダノ クニ', '信濃国': 'シナノノ クニ', '上野国': 'コーズケノ クニ', '下野国': 'シモツケノ クニ', '陸奥国': 'ムツノ クニ', '出羽国': 'デワノ クニ', '若狭国': 'ワカサノ クニ', '越前国': 'エチゼンノ クニ', '加賀国': 'カガノ クニ', '能登国': 'ノトノ クニ', '越中国': 'エッチューノ クニ', '越後国': 'エチゴノ クニ', '佐渡国': 'サドノ クニ', '丹波国': 'タンバノ クニ', '丹後国': 'タンゴノ クニ', '但馬国': 'タジマノ クニ', '因幡国': 'イナバノ クニ', '伯耆国': 'ホーキノ クニ', '出雲国': 'イズモノ クニ', '石見国': 'イワミノ クニ', '隠岐国': 'オキノ クニ', '播磨国': 'ハリマノ クニ', '美作国': 'ミマサカノ クニ', '備前国': 'ビゼンノ クニ', '備中国': 'ビッチューノ クニ', '備後国': 'ビンゴノ クニ', '安芸国': 'アキノ クニ', '周防国': 'スオーノ クニ', '長門国': 'ナガトノ クニ', '紀伊国': 'キイノ クニ', '淡路国': 'アワジノ クニ', '阿波国': 'アワノ クニ', '讃岐国': 'サヌキノ クニ', '伊予国': 'イヨノ クニ', '土佐国': 'トサノ クニ', '筑前国': 'チクゼンノ クニ', '筑後国': 'チクゴノ クニ', '豊前国': 'ブゼンノ クニ', '豊後国': 'ブンゴノ クニ', '肥前国': 'ヒゼンノ クニ', '肥後国': 'ヒゴノ クニ', '日向国': 'ヒューガノ クニ', '大隅国': 'オオスミノ クニ', '薩摩国': 'サツマノ クニ', '壱岐国': 'イキノ クニ', '対馬国': 'ツシマノ クニ', '陸前国': 'リクゼンノ クニ', '陸中国': 'リクチューノ クニ', '磐城国': 'イワキノ クニ', '岩代国': 'イワシロノ クニ', '羽前国': 'ウゼンノ クニ', '羽後国': 'ウゴノ クニ' };
+    '山城国': 'ヤマシロノ クニ', '大和国': 'ヤマトノ クニ', '河内国': 'カワチノ クニ', '和泉国': 'イズミノ クニ', '摂津国': 'セッツノ クニ', '伊賀国': 'イガノ クニ', '伊勢国': 'イセノ クニ', '志摩国': 'シマノ クニ', '尾張国': 'オワリノ クニ', '三河国': 'ミカワノ クニ', '遠江国': 'トオトーミノ クニ', '駿河国': 'スルガノ クニ', '伊豆国': 'イズノ クニ', '甲斐国': 'カイノ クニ', '相模国': 'サガミノ クニ', '武蔵国': 'ムサシノ クニ', '安房国': 'アワノ クニ', '上総国': 'カズサノ クニ', '下総国': 'シモーサノ クニ', '常陸国': 'ヒタチノ クニ', '近江国': 'オーミノ クニ', '美濃国': 'ミノノ クニ', '飛騨国': 'ヒダノ クニ', '信濃国': 'シナノノ クニ', '上野国': 'コーズケノ クニ', '下野国': 'シモツケノ クニ', '陸奥国': 'ムツノ クニ', '出羽国': 'デワノ クニ', '若狭国': 'ワカサノ クニ', '越前国': 'エチゼンノ クニ', '加賀国': 'カガノ クニ', '能登国': 'ノトノ クニ', '越中国': 'エッチューノ クニ', '越後国': 'エチゴノ クニ', '佐渡国': 'サドノ クニ', '丹波国': 'タンバノ クニ', '丹後国': 'タンゴノ クニ', '但馬国': 'タジマノ クニ', '因幡国': 'イナバノ クニ', '伯耆国': 'ホーキノ クニ', '出雲国': 'イズモノ クニ', '石見国': 'イワミノ クニ', '隠岐国': 'オキノ クニ', '播磨国': 'ハリマノ クニ', '美作国': 'ミマサカノ クニ', '備前国': 'ビゼンノ クニ', '備中国': 'ビッチューノ クニ', '備後国': 'ビンゴノ クニ', '安芸国': 'アキノ クニ', '周防国': 'スオーノ クニ', '長門国': 'ナガトノ クニ', '紀伊国': 'キイノ クニ', '淡路国': 'アワジノ クニ', '阿波国': 'アワノ クニ', '讃岐国': 'サヌキノ クニ', '伊予国': 'イヨノ クニ', '土佐国': 'トサノ クニ', '筑前国': 'チクゼンノ クニ', '筑後国': 'チクゴノ クニ', '豊前国': 'ブゼンノ クニ', '豊後国': 'ブンゴノ クニ', '肥前国': 'ヒゼンノ クニ', '肥後国': 'ヒゴノ クニ', '日向国': 'ヒューガノ クニ', '大隅国': 'オオスミノ クニ', '薩摩国': 'サツマノ クニ', '壱岐国': 'イキノ クニ', '対馬国': 'ツシマノ クニ', '陸前国': 'リクゼンノ クニ', '陸中国': 'リクチューノ クニ', '磐城国': 'イワキノ クニ', '岩代国': 'イワシロノ クニ', '羽前国': 'ウゼンノ クニ', '羽後国': 'ウゴノ クニ',
+    // 撥く ハジク（撥 バチ ではない）
+    '撥いて': 'ハジイテ', '撥いた': 'ハジイタ', '撥く': 'ハジク', '撥き': 'ハジキ', '撥かれ': 'ハジカレ', '撥ねる': 'ハネル', '撥ねた': 'ハネタ', '撥ねて': 'ハネテ', '撥ね': 'ハネ' };
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイトシ', 'マイネン'], '翌年': ['ヨクネン', 'ヨクトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
@@ -3951,6 +3986,8 @@
     if (!n2) return false;
     const w = n2.surface_form;
     if (/^(より|ずっと|はるかに|むしろ|もっと|断然|圧倒的)/.test(w)) return true;
+    // 「〜している方が多くいます」「来られる方が多くおいでに」は人（カタ）
+    if (/^(多く|少なく)$/.test(w) && n3 && /^(い|いる|いらっしゃ|おら|おいで|見られ|みられ|お見え|参加|来|集|訪)/.test(n3.surface_form)) return false;
     if (/^(多く|少なく|大きく|小さく|強|弱|高く|低|長|短|早く|遅く|速|優れ|勝|上回|下回|好まし|望まし|適し|向い|重要|大切|大事|有効|効率|自然|適切|楽しい|面白|おもしろ)/.test(w)) return true;
     if (n3 && /^(やすい|やすく|にくい|にくく|づらい|づらく)/.test(n3.surface_form) && n2.pos === '動詞') return true;
     return false;
@@ -4259,7 +4296,7 @@
       '払い': 'バライ', '撮り': 'ドリ', '彫り': 'ボリ', '酢': 'ズ', '雲': 'グモ', '避け': 'ヨケ', '除け': 'ヨケ' };
     if (REN[surf] && p1 && ((plainNoun(p1) && p1.pos_detail_1 !== '副詞可能') || (renyo(p1) && /^(菓子|時計|撮り|彫り)$/.test(surf)) || (/^(暮らし)$/.test(surf) && p1.pos_detail_2 === '助数詞')) &&
       !(p1.pos_detail_1 === '固有名詞' && surf === '会社') && !/^(過|大|お|御)$/.test(p1.surface_form) && !(n1 && n1.pos === '名詞' && surf === '好き') &&
-      !(/^(避け|除け)$/.test(surf) && t.pos === '動詞' && n1 && /^(て|た|ない|ず|ぬ|られ|させ|ます|まし|よう|ろ)/.test(n1.surface_form))) { // 何でも避けて ヨケテ（区切る）
+      !(t.pos === '動詞' && n1 && /^(て|た|だ|ない|ず|ぬ|られ|させ|ます|まし|よう|ろ|たい|たく|ながら|つつ)/.test(n1.surface_form))) { // 何でも避けて ヨケテ、1年暮らした クラシタ（区切る）
       return { surface: surf, kana: REN[surf], options: [REN[surf], t.reading || surf], attach: true };
     }
     // 雪深い・愛情深い ユキブカイ、根気強く コンキヅヨク：名詞のあとの 深い・強い（決まった組み合わせ）
@@ -4669,7 +4706,7 @@
       // 2つめの語がサ変名詞で、あとに名詞が続かないときは、接頭語は前の語だけにかかる（新国家 建設 → シンコッカ ケンセツ：点訳ナビゲーター）
       const n3 = tokens[i + 3];
       const compoundAfter = nt && nnt && nt.pos === '名詞' && nnt.pos === '名詞' && /^[一-鿿々]{2,}$/.test(nt.surface_form) && !['接尾', '非自立', '代名詞', '数', '副詞可能'].includes(nnt.pos_detail_1) && /^(?:[一-鿿々]{2,}|[ァ-ヺー]{3,})$/.test(nnt.surface_form) &&
-        !(nnt.pos_detail_1 === 'サ変接続' && !(n3 && n3.pos === '名詞')) &&
+        !(nnt.pos_detail_1 === 'サ変接続' && !(n3 && (n3.pos === '名詞' || (n3.pos === '接頭詞' && tokens[i + 4] && tokens[i + 4].pos === '名詞')))) &&
         // 接頭語＋次の語が点字データで1語に書かれていれば、接頭語は次の語だけにかかる（シンジギョー シエン 32：0、ケッコン シンセイカツ シエン）
         !(SPACING && SPACING.join && SPACING.join[r.kana + ' ' + (nt.pronunciation && nt.pronunciation !== '*' ? nt.pronunciation : (nt.reading || ''))]);
       // 接頭語が2つ重なるときも区切る（シン フクカイチョー、リョー フクイインチョー、ゼン シンカイイン：点訳ナビゲーター）
