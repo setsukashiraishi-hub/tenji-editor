@@ -2874,6 +2874,21 @@
   const TIME_PERSON = /^(母|父|妻|夫|姉|兄|弟|妹|子|娘|息子|彼|彼女|私|僕|俺|皆|祖母|祖父|孫|主人|家族|友人|客)$/;
   function splitAfterTime(tokens, tokenize) {
     if (typeof tokenize !== 'function') return tokens;
+    // 「熊太くん」「亀太さん」：1字の名詞＋太＋敬称 は名前の 〜タ（クマタ クン。全視情協の問題集。辞書は 熊＋太（フト））
+    for (let i = 1; i + 1 < tokens.length; i++) {
+      let t = tokens[i], n = tokens[i + 1];
+      const p = tokens[i - 1];
+      // 辞書が 太く＋ん と切った「熊太くん」も同じ
+      if (t.surface_form === '太く' && t.pos === '形容詞' && n.surface_form === 'ん' && p.pos === '名詞' && /^[一-鿿]$/.test(p.surface_form) && p.reading && p.reading !== '*' && !(tokens[i + 2] && /^[ぁ-ゖ]/.test(tokens[i + 2].surface_form || '') && !/^[はがのにをもとやへ]/.test(tokens[i + 2].surface_form))) {
+        tokens.splice(i, 2, { ...t, surface_form: '太', basic_form: '太', pos: '名詞', pos_detail_1: '一般', reading: 'フト', pronunciation: 'フト' }, { ...n, surface_form: 'くん', basic_form: 'くん', pos: '名詞', pos_detail_1: '接尾', pos_detail_2: '人名', reading: 'クン', pronunciation: 'クン' });
+        t = tokens[i]; n = tokens[i + 1];
+      }
+      if (t.surface_form === '太' && /^フト/.test(t.reading || '') && /^(くん|君|さん|ちゃん|様|さま)$/.test(n.surface_form) && p.pos === '名詞' && /^[一-鿿]$/.test(p.surface_form) && p.reading && p.reading !== '*' && !(tokens[i - 2] && /^[一-鿿々]$/.test((tokens[i - 2].surface_form || '').slice(-1)))) {
+        const rd = p.reading + 'タ', pr = (p.pronunciation && p.pronunciation !== '*' ? p.pronunciation : p.reading) + 'タ';
+        tokens.splice(i - 1, 2, { ...p, surface_form: p.surface_form + '太', basic_form: p.surface_form + '太', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', reading: rd, pronunciation: pr });
+        i--;
+      }
+    }
     // 「今二つ」「今一歩」：数の前の 接頭詞 今 は イマ（コン ではない）。数とは区切る
     for (let i = 0; i + 1 < tokens.length; i++) {
       const t = tokens[i], n = tokens[i + 1];
@@ -3816,7 +3831,8 @@
     if (ps === '・' && t.isNumber && ctx.pp && ctx.pp.isNumber && /^[0-9]$/.test(ctx.pp.surface_form) && /^[0-9]$/.test(surf) &&
       ((+surf === +ctx.pp.surface_form + 1 && /^(人|回|本|枚|個|度|歳|才|件|名|台|冊|軒|頭|匹|羽|杯|割|倍|センチ|メートル|キロ|ページ|行|語|言|歩|口|粒|滴)/.test(ctx.nextSurf)) || (ctx.nextSurf === 'の' && ctx.next2Surf === '点'))) return false;
     if (PUNCTS.has(ps) && ps !== '…' && ps !== '‥') return true;
-    if (CLOSE_BRACKETS.has(ps)) return !(p === '助詞' || p === '助動詞' || (p === '名詞' && d1 === '接尾')); // （ヘイセイ 30）ネン
+    // 「金山」駅・「のぞみ」号：カギのあとの 駅・号・線 などの1字の語も続ける（点字データ 」エキ 235：3。「…」登は のような人は区切る）
+    if (CLOSE_BRACKETS.has(ps)) return !(p === '助詞' || p === '助動詞' || (p === '名詞' && d1 === '接尾') || (/^[」』]$/.test(ps) && p === '名詞' && /^(駅|号|線|店|館|展|賞|丸|町|村|市|区|県|寺|橋|港|園|座|社|版|編|杯|戦|祭|節|派|流|式|型|系|調|風|作|集|会|部|課|局|室|屋|亭|堂|院|殿|宮|城|湖|池|沼|島|峠|岬|通)$/.test(surf))); // （ヘイセイ 30）ネン
     if (ATTACH.has(surf) || ATTACH.has(ps)) return false;
     if (SPACED.has(surf) || SPACED.has(ps)) return true;
     if (prev.isNumber && (UNITS.has(surf) || (/^[A-Za-z]{1,3}$/.test(surf) && /^[a-zA-Z]+$/.test(surf) && /^(?:mm|cm|m|km|g|kg|mg|t|ml|l|L|kl|dl|cc|a|ha|W|kW|V|A|Hz|kHz|MHz|GHz|B|KB|MB|GB|TB|px|pt|dB|K)$/.test(surf)))) return false;
@@ -3839,6 +3855,8 @@
     if (p === '助詞' || p === '助動詞') return false;
     // 「1人当たり」「1月当たり」は続ける（公式 ヒトリアタリ 428：2）
     if (/^(当たり|当り|あたり)$/.test(surf) && (prev.isNumber || prev.pos_detail_1 === '接尾' || prev.pos_detail_1 === '助数詞' || /^(一人|二人|人|月|日|年|回|件|世帯)$/.test(ps))) return false;
+    // 「＃なごやを歩こう」：＃ のあとはあける（点字データ ＃ ナゴヤ 89：4）
+    if (/^[＃#]$/.test(ps) && /^[ぁ-ゖァ-ヺ一-鿿々]/.test(surf)) return true;
     if (p === '名詞') {
       // 「等（とう）」と「以上・以下・未満・以内・以外」は区切る（テアテ トー、50サイ ミマン）
       // 「1等」「2等賞」：数のあとの 等（順位）は数に続ける（1トー・ ゼンゴショー。広報なごや点字版）
@@ -3847,6 +3865,8 @@
       if (ps === '等' && prev.reading === 'トウ' && !(surf === '法' && t.pos_detail_1 === '接尾') && !(ctx.pp && (ctx.pp.isNumber || ctx.pp.pos_detail_1 === '数') && /^[一-鿿]$/.test(surf))) return true;
       // 2字以上の接尾語で、前もあとも3拍以上なら区切る（ショーガイ テイド、ジギョー ネンド）
       if (d1 === '接尾' && /^[一-鿿]{2,}$/.test(surf) && prev.pos === '名詞' && !prev.isNumber && ctx.curMora >= 3 && Math.max(ctx.prevMora, ctx.segMora || 0) >= 3) return true;
+      // 「資格喪失届」「転出届」：漢語のあとの 届（トドケ）は区切る（点字データ 区切る 1,139・続ける 74。テンシュツ トドケ）
+      if (surf === '届' && /^トドケ/.test(t.reading || '') && prev.pos === '名詞' && !prev.isNumber && /^[一-鿿々]{2,}$/.test(ps) && moraCount(prev._kana || prev.reading || ps) >= 3) return true;
       // 「参加可」「申込可」の可は区切る（公式：サンカ カ 82：0）
       if (surf === '可' && ((prev.pos === '名詞' && !prev.isNumber && prev.pos_detail_1 !== '接頭') || (prev.pos === '動詞' && /^連用/.test(prev.conjugated_form || '')))) return true;
       // 「市長はじめ市当局」：ひらがなの語のあとの 市（接尾）は区切る（ハジメ シ トーキョク）
@@ -4177,7 +4197,13 @@
     // 今一歩（イマ 1ポ。辞書は 今一＋歩 と切る）、市県民税、乗り放題、市役所の 西庁舎 など
     '今一歩': 'イマ 1ポ', '市県民税': 'シケンミンゼイ', '乗り放題': 'ノリホーダイ', '見放題': 'ミホーダイ', '西庁舎': 'ニシチョーシャ', '東庁舎': 'ヒガシチョーシャ', '北庁舎': 'キタチョーシャ', '南庁舎': 'ミナミチョーシャ', '本庁舎': 'ホンチョーシャ', '新庁舎': 'シンチョーシャ',
     // 鐚一文 ビタイチモン
-    '鐚一文': 'ビタイチモン' };
+    '鐚一文': 'ビタイチモン',
+    // 広報なごや点字版から（2）：保佐人、東山（ヒガシヤマ。東山道 トーサンドー）、隣居、白鳥庭園 シロトリ、名フィル、志段味 シダミ、殺処分、毅然、複数人、四つ切、御霊屋 ゴレイヤ、豊山町、米作り、開庁日、若干人、納屋橋、須田亜香里
+    '保佐人': 'ホサニン', '東山': 'ヒガシヤマ', '東山道': 'トーサンドー', '隣居': 'リンキョ', '白鳥庭園': 'シロトリ テイエン', '名フィル': 'メイフィル', '志段味': 'シダミ', '殺処分': 'サツショブン', '毅然': 'キゼン', '複数人': 'フクスーニン', '四つ切': 'ヨツギリ', '八つ切': 'ヤツギリ', '御霊屋': 'ゴレイヤ', '豊山町': 'トヨヤマチョー', '米作り': 'コメヅクリ', '開庁日': 'カイチョービ', '若干人': 'ジャッカンニン', '納屋橋': 'ナヤバシ', '須田亜香里': 'スダ アカリ',
+    // 東山魁夷（日本画家）
+    '東山魁夷': 'ヒガシヤマ カイイ',
+    // 広報なごや点字版から（3）：祝休日 シュクキュージツ（593：4）、同水準（19：2）、根上がり、アンバサダー、期末（平均期末 ヘイキン キマツ）
+    '祝休日': 'シュクキュージツ', '同水準': 'ドースイジュン', '根上がり': 'ネアガリ', 'アンバサダー': 'アンバサダー', '期末': 'キマツ' };
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイトシ', 'マイネン'], '翌年': ['ヨクネン', 'ヨクトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
@@ -4212,10 +4238,13 @@
     'ポスター', 'パンフレット', 'チラシ', 'リーフレット', 'リユース', 'リサイクル', 'リデュース', 'オン', 'オフ', 'インターネット', 'ネット', 'ホームページ', 'ウェブ',
     'テープ', 'デイジー', 'ガラス', 'セメント', 'エレベーター', 'エスカレーター', 'スポーツ', 'レクリエーション', 'ゲーム', 'アニメ', 'マンガ', 'ドラマ', 'ビデオ', 'カメラ',
     'アクセシビリティ', 'コミュニケーション', 'ユーザビリティ']); // 情報アクセシビリティ・ コミュニケーション施策推進法（16：2）
-  function kataDotKeep(a, b, ta, tb) {
+  function kataDotKeep(a, b, ta, tb, runA, listLike) {
     if (!a || !b) return false;
     if (ta && tb && ta.pos_detail_3 === '国' && tb.pos_detail_3 === '国') return true;
-    if (KATA_PARALLEL.has(a) && KATA_PARALLEL.has(b)) return true;
+    if ((KATA_PARALLEL.has(a) || KATA_PARALLEL.has(runA || '')) && KATA_PARALLEL.has(b)) return true;
+    // 「ブース・ステージなど」「オンス・リットル等」：など・等 が続く ふつうの名詞は並べた語（中点を残す。広報なごや点字版）。
+    // 人名（ルイ）や辞書にない語が入るときはマスあけ
+    if (ta && tb && listLike && [ta, tb].every(t => t.word_type === 'KNOWN' && t.pos === '名詞' && t.pos_detail_1 !== '数') && [ta, tb].some(t => t.pos_detail_2 !== '人名')) return true;
     const n = Math.min(a.length, b.length);
     if (n >= 3 && (a.slice(0, 3) === b.slice(0, 3) || a.slice(-3) === b.slice(-3)) && a !== b) return true;
     return false;
@@ -4960,7 +4989,12 @@
       if (/^[\s　]+$/.test(surf)) { out += ' '; prev = null; ctx.attachNext = false; continue; }
       // カタカナ語どうしを区切る中点はマスあけにする（ルイ・ブライユ → ルイ ブライユ）
       const nx = tokens[i + 1];
-      if (surf === '・' && prev && nx && /^[ァ-ヺー]+$/.test(prev.surface_form) && /^[ァ-ヺー]+/.test(nx.surface_form) && !kataDotKeep(prev.surface_form, nx.surface_form.replace(/・.*/, ''), prev, nx)) {
+      // 辞書が2語に分けたカタカナ語（スマート＋フォン）は、続いたカタカナをひとまとめにして見る
+      let runA = ''; for (let k = i - 1; k >= 0 && /^[ァ-ヺー]+$/.test(tokens[k].surface_form); k--) runA = tokens[k].surface_form + runA;
+      // あとに など・等・や が続くか（3つ以上の並びは ワーク・ライフ・バランス のような一つの語が多いので見ない）
+      let listLike = false;
+      { let k = i + 1; while (k < tokens.length && /^[ァ-ヺー]+$/.test(tokens[k].surface_form)) k++; if (k < tokens.length && /^(など|等|や|などの)$/.test(tokens[k].surface_form)) listLike = true; }
+      if (surf === '・' && prev && nx && /^[ァ-ヺー]+$/.test(prev.surface_form) && /^[ァ-ヺー]+/.test(nx.surface_form) && !kataDotKeep(prev.surface_form, nx.surface_form.replace(/・.*/, ''), prev, nx, runA, listLike)) {
         out += ' '; prev = null; ctx.attachNext = false; continue;
       }
       let r = tokenKana(t, prev, tokens[i + 1], opts);
