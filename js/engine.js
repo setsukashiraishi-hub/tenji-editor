@@ -3038,9 +3038,10 @@
         a = i; head.length = 0; R = hit.reading; PR = hit.pron || hit.reading;
         for (const t of tail) { PR = PR.slice(0, PR.length - rd(t).length); R = R.slice(0, R.length - rd(t).length); }
       }
-      // ふつうの語で、後ろを切ると頭の1字だけが残る（易｜疲労 イ｜ヒロー）ときは、切らずに1語にする（イヒローセイ）
+      // ふつうの語で、後ろを切ると頭の1字だけが残る（易｜疲労 イ｜ヒロー）ときは、すぐ後ろの語と1語にする（イヒローセイ、受変電｜設備 ジュヘンデン セツビ）
       if (hit.pos === 'N' && !head.length && tail.length && Array.from(tokens.slice(a, b + 1).map(t => t.surface_form).join('')).length === 1) {
-        a = i; b = hitJ; head.length = 0; tail.length = 0; R = hit.reading; PR = hit.pron || hit.reading;
+        const t1 = tail.shift(), r1 = rd(t1); b++;
+        R += r1; const fp = hit.pron || hit.reading; PR = fp.length === hit.reading.length ? fp.slice(0, R.length) : R;
       }
       const whole = a === i && b === hitJ;
       const mid = tokens.slice(a, b + 1);

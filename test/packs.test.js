@@ -42,8 +42,9 @@ const { getTokenizer, engine: E } = require('./harness');
   }
   {
     // 切ると接尾語・「ヶ」・1字だけが残る見出しは1語にする。ひらがなだけの語は切らない
-    const D = ['御園橋\tミソノバシ\t\tL\t\tm\t4', '姫ヶ池\tヒメガイケ\t\tL\t\tm\t4', '易疲労\tイヒロウ\tイヒロー\tN\t\tm\t5', '水ようかん\tミズヨウカン\tミズヨーカン\tN\t\tm\t5'].sort().join('\n') + '\n';
-    eq(E.loadLexicon(D, 'test-e'), 4);
+    const D = ['御園橋\tミソノバシ\t\tL\t\tm\t4', '姫ヶ池\tヒメガイケ\t\tL\t\tm\t4', '易疲労\tイヒロウ\tイヒロー\tN\t\tm\t5', '水ようかん\tミズヨウカン\tミズヨーカン\tN\t\tm\t5', '受変電設備\tジュヘンデンセツビ\t\tN\t\tm\t5'].sort().join('\n') + '\n';
+    eq(E.loadLexicon(D, 'test-e'), 5);
+    eq(kana('受変電設備に'), 'ジュヘンデン セツビニ', '頭の1字は、すぐ後ろの語とだけ1語にする');
     eq(kana('御園橋'), 'ミソノバシ', '御園｜橋 を ミソノ バシ にしない');
     eq(kana('姫ヶ池通'), 'ヒメガイケドオリ', '姫｜ヶ池 を切らない');
     eq(kana('易疲労性'), 'イヒローセイ', '易｜疲労 を切らない');
