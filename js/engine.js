@@ -399,8 +399,16 @@
       if (/[ 　]/.test(a.slice(-2)) || /^[ 　]/.test(b)) continue;
       let toks; try { toks = tokenize(a.replace(/^.*[ 　]/, '') + b.replace(/[ 　].*$/, '')); } catch (e) { continue; }
       const al = a.replace(/^.*[ 　]/, '').length;
-      let pos = 0, span = false;
-      for (const x of toks) { const e0 = pos + x.surface_form.length; if (pos < al && e0 > al && (x.word_type === 'KNOWN' || /^[ァ-ヺー]{3,}$/.test(x.surface_form)) && x.surface_form.length >= 2) { span = true; break; } pos = e0; }
+      let pos = 0, span = false, prevTok = null;
+      for (const x of toks) {
+        const e0 = pos + x.surface_form.length;
+        if (pos < al && e0 > al && (x.word_type === 'KNOWN' || /^[ァ-ヺー]{3,}$/.test(x.surface_form)) && x.surface_form.length >= 2) { span = true; break; }
+        // 空白のあとが助詞・助動詞・接尾語（希望　者は・40歳　になる）：語の頭にならないので、前の語に続ける
+        // （本の「和田　秀樹　著」「宗学院 編」の 著・編・訳 などと、人名のあとは残す）
+        if (pos === al && prevTok && prevTok.pos !== '記号' && prevTok.pos_detail_2 !== '人名' && !/^(著|編|訳|作|画|監修|編著|共著|著作|撰|述|筆|原作|脚本|作画|選|編集|発行|監訳|編訳)$/.test(x.surface_form) &&
+          (x.pos === '助詞' || x.pos === '助動詞' || (x.pos === '名詞' && x.pos_detail_1 === '接尾'))) { span = true; break; }
+        prevTok = x; pos = e0;
+      }
       if (span) cuts.push(m.index);
     }
     if (!cuts.length) return text;
