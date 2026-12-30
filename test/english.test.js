@@ -51,6 +51,16 @@ const { getTokenizer, engine: E } = require('./harness');
   assert.ok(cells('café に行った').startsWith('⠦⠉⠁⠋⠈⠑⠴'), 'アクセント記号の付いた文字は外字符では書けない'); n++;
   assert.ok(cells('2000kcal').endsWith('⠰⠅⠉⠁⠇'), '単位は外字符'); n++;
   assert.ok(cells('id を入力').startsWith('⠰⠊⠙'), '略語は外字符'); n++;
+  // 大文字だけの語：語として読むもの（LINE・WEB・ZUMBA・ローマ字の NAGOYA）は外国語引用符、略語（NHK・URL・FAX・DAISY）は外字符
+  // （公式の点字データ：⟪LINE⟫ 283：LINE（外字符）14、⟪WEB⟫ 59：5、⟪ZUMBA⟫ 158：5）
+  assert.ok(cells('LINEで予約').startsWith('⠦⠠⠠⠇⠊⠝⠑⠴⠀'), 'LINE'); n++;
+  assert.ok(cells('WEB申込').startsWith('⠦⠠⠠⠺⠑⠃⠴⠀'), 'WEB'); n++;
+  eq(cells('I LOVE NAGOYA'), '⠦⠠⠊⠀⠠⠠⠇⠕⠧⠑⠀⠠⠠⠝⠁⠛⠕⠽⠁⠴', '英語の語句（1文字の大文字は ⠠）');
+  eq(cells('NAGOYA'), '⠦⠠⠠⠝⠁⠛⠕⠽⠁⠴', 'ローマ字の語');
+  assert.ok(cells('NHKの番組').startsWith('⠰⠠⠠⠝⠓⠅⠀'), '略語'); n++;
+  assert.ok(cells('URLを入力').startsWith('⠰⠠⠠⠥⠗⠇⠀'), '略語'); n++;
+  assert.ok(cells('DAISY図書').startsWith('⠰⠠⠠⠙⠁⠊⠎⠽⠀'), '略語（読める形でも略語）'); n++;
+  eq(cells('FAX 261-0535'), '⠰⠠⠠⠋⠁⠭⠀⠼⠃⠋⠁⠤⠼⠚⠑⠉⠑', '番号の前の FAX は外字符（手本は FAX のまま 27：1。ファクスにしない）');
   // 番号のハイフン（公式データ：Q１－３－１ は ⠟⠼⠁⠤⠼⠉⠤⠼⠁）は数式にしない
   assert.ok(cells('Q１－３－１．').includes('⠟⠼⠁⠤⠼⠉⠤⠼⠁⠲'), 'Q番号'); n++;
   // 点字から読み戻すとき（公式の点字データで見つかった形）
