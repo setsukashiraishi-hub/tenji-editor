@@ -79,16 +79,16 @@
    "kind": "lexicon",
    "title": "日本語：JMdict・JMnedict の読み",
    "desc": "電子辞書研究グループ（EDRDG）の JMdict（今の言葉 約20万語）と JMnedict（地名・人名など）のうち、エディタとほかのパックの読みと違う語（筋萎縮性側索硬化症・心室中隔・軸椎 ジクツイ のような専門用語、無灯火、地名・駅・橋など）。今の文書に出てくる語は、点字データの読みと合うものだけを入れています。このパックは CC BY-SA 4.0 です。",
-   "version": "2026-12-31.2",
-   "entries": 45129,
+   "version": "2026-12-31.5",
+   "entries": 45128,
    "license": "JMdict・JMnedict（EDRDG、CC BY-SA 4.0）",
    "files": [
     {
      "name": "ja-jmdict.tsv.gz",
      "path": "ja/ja-jmdict.tsv.gz",
-     "size": 550072,
+     "size": 550056,
      "type": "application/gzip",
-     "sha256": "f7e000612ab58a3d159d5d432bc975079ef204e59eb9403c1f684c27eba1d4ac"
+     "sha256": "f0643d65ed8fcc31c42e5a61cb9f7bcedb5ef43d540fd37ca0cbdb916b2b37f3"
     }
    ]
   },
