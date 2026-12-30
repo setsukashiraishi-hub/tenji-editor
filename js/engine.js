@@ -235,7 +235,12 @@
     let m;
     if ((m = /^[ 　]*[（(]([0-9０-９]+|[ア-ン])[）)][ 　]*(?=\S)/.exec(text))) return { kana: '（' + zen(m[1]) + '）', sep: ' ', rest: text.slice(m[0].length) };
     if ((m = /^[ 　]*([ア-ン])(?:[．.、][ 　]*|[ 　]+)(?=\S)/.exec(text))) return { kana: m[1] + '。', sep: ' ', rest: text.slice(m[0].length) };
-    if ((m = /^[ 　]*([0-9０-９]+)[．.][ 　]*(?=\S)/.exec(text))) return { kana: zen(m[1]) + '。', sep: ' ', rest: text.slice(m[0].length) };
+    // 「1.1 背景」「2.3.1 詳細」：章・節の番号（数.数）のあとに空白があれば見出しの番号として区切る
+    if ((m = /^[ 　]*([0-9０-９]+(?:[．.][0-9０-９]+)+)[ 　]+(?=[^ 　0-9０-９+\-−×÷=＝<>＜＞＋－/^√²³%％倍円人回])/.exec(text))) return { kana: zen(m[1]).replace(/．/g, '.'), sep: '  ', rest: text.slice(m[0].length) };
+    // 全角の「５．１語の…」「２．2011年度…」「３．６点漢字…」：全角の ． のあとの数に語が続けば項目の番号（日本点字委員会の点字：⠼⠑⠲⠀⠼⠁⠐⠪⠎）
+    if ((m = /^[ 　]*([0-9０-９]+)．(?=[0-9０-９]+[一-鿿々ぁ-ゖァ-ヺ])(?![0-9０-９]+[％倍億万円兆])/.exec(text))) return { kana: zen(m[1]) + '。', sep: ' ', rest: text.slice(m[0].length) };
+    // 「1.5倍」「3.14」「0.5」のように . のすぐあとが数字なら小数（項目の番号にしない）
+    if ((m = /^[ 　]*([0-9０-９]+)[．.](?![0-9０-９])[ 　]*(?=\S)/.exec(text))) return { kana: zen(m[1]) + '。', sep: ' ', rest: text.slice(m[0].length) };
     if ((m = /^[ 　]*(第?)([0-9０-９]+)[ 　]+(?=\S)(?![+\-−×÷=＝<>＜＞＋－/^√²³])/.exec(text))) return { kana: (m[1] ? 'ダイ' : '') + zen(m[2]), sep: '  ', rest: text.slice(m[0].length) };
     return null;
   }
@@ -433,7 +438,9 @@
     // 数式・単位（m²）は数学点字で書くので、読まずに ⟮ ⟯ で囲んで残す
     for (let k = segs.length - 1; k >= 0; k--) {
       if (!segs[k].text) continue;
-      const t = normalizeInput(segs[k].text).replace(/[㎡㎥㎠㎤㎢㎦㎟㎣]/g, c => COMPAT_UNIT[c]), sp = findMath(t);
+      // 式の中の χ（ギリシャ文字のカイ）は、文字の x を取り違えたもののことが多い（日本点字委員会の点字：χ＝１ → ⠰⠭⠒⠒⠼⠁）。χ² や χ2乗 はカイのまま
+      const t = normalizeInput(segs[k].text).replace(/[㎡㎥㎠㎤㎢㎦㎟㎣]/g, c => COMPAT_UNIT[c])
+        .replace(/(?<=^|[0-9０-９=＝+＋\-−－(（,，、 　])χ(?=[ 　]*[=＝+＋\-−－<>＜＞≦≧≠,，)）])/g, 'x'), sp = findMath(t);
       if (!sp.length) continue;
       const parts = []; let p0 = 0;
       for (const x of sp) {
@@ -461,8 +468,7 @@
       if (sg.url) { kana += (kana && !/ $/.test(kana) ? ' ' : '') + '⟬' + sg.url + '⟭'; continue; }
       // 単位（10m²）は数に続け、数式は前後を1マスあける
       if (sg.math) {
-        kana += (sg.unit || !kana || / $/.test(kana) ? '' : ' ') + '⟮' + sg.math + '⟯';
-        if (/[≦≤≧≥]/.test(sg.math)) checks.push({ surface: sg.math, kana: '⟮' + sg.math + '⟯', options: [], note: '≦ ≧ の点字（⠔⠔⠒⠒・⠢⠢⠒⠒）' });
+        kana += (sg.unit || !kana || / $/.test(kana) || /[「『（(〔［【“〈《＜]$/.test(kana) ? '' : ' ') + '⟮' + sg.math + '⟯';
         continue;
       }
       if (!sg.text.trim()) { if (kana) kana += ' '; continue; }
@@ -492,8 +498,8 @@
     '〒': 'ユー ', '☎': 'デンワ ', '☏': 'デンワ ', '№': 'No.', '〃': 'ドージョー', '仝': 'ドージョー', '〆': 'シメ',
     '±': ' プラスマイナス ', '∓': ' マイナスプラス ', '≦': ' ショーナリ イコール ', '≤': ' ショーナリ イコール ', '≧': ' ダイナリ イコール ', '≥': ' ダイナリ イコール ',
     '≠': ' ノット イコール ', '≒': ' ニアリー イコール ', '≈': ' ニアリー イコール ', '∞': 'ムゲンダイ', '√': 'ルート', '∴': 'ユエニ', '∵': 'ナゼナラバ',
-    '∑': 'シグマ', '∫': 'インテグラル', '∠': 'カク', '⊥': 'スイチョク', '∥': 'ヘイコー', '△': 'サンカク',
-    '↑': 'ウエムキ ヤジルシ', '↓': 'シタムキ ヤジルシ', '⇧': 'ウエムキ ヤジルシ', '⇩': 'シタムキ ヤジルシ',
+    '∑': 'シグマ', '∫': 'インテグラル', '∠': 'カク ', '⊥': 'スイチョク', '∥': 'ヘイコー', '△': 'サンカク',
+    '↑': 'ウエムキ ヤジルシ ', '↓': 'シタムキ ヤジルシ ', '⇧': 'ウエムキ ヤジルシ ', '⇩': 'シタムキ ヤジルシ ',
     '¥': 'エン', '￥': 'エン', '$': 'ドル', '＄': 'ドル', '€': 'ユーロ', '£': 'ポンド', '￡': 'ポンド', '¢': 'セント', '￠': 'セント', '₩': 'ウォン',
     'α': 'アルファ', 'β': 'ベータ', 'γ': 'ガンマ', 'δ': 'デルタ', 'ε': 'イプシロン', 'ζ': 'ゼータ', 'η': 'イータ', 'θ': 'シータ',
     'ι': 'イオタ', 'κ': 'カッパ', 'λ': 'ラムダ', 'μ': 'ミュー', 'ν': 'ニュー', 'ξ': 'クシー', 'ο': 'オミクロン', 'π': 'パイ',
@@ -653,6 +659,8 @@
   }
   let NAME_JOIN_RE = null;
   function prepareSumiji(line) {
+    // 行頭の「△ABC」は項目の印でなく 三角形（サンカクケイ ABC）
+    line = line.replace(/^([ 　]*)[△⊿Δ](?=[A-ZＡ-Ｚ]{3}(?![A-Za-zＡ-Ｚａ-ｚ]))/, '$1三角形 ');
     // 行頭の「★館長コラム★本文…」：同じ印ではさんだ見出しは、印を書かずに見出しのあとを区切る（日視連 点字図書館ニュースの点字版：カンチョー コラム）
     line = line.replace(/^([ 　]*)([★☆])([^★☆\n]{1,40}?[^？?！!。])\2(?=[ 　]*\S)/, (m, sp, c, h) => sp + h + ' ');
     // 「☆ 元気はありますか？☆ 太ったり…」：文の終わりのあとの印は、次の項目の印（星印 ⁑）
@@ -680,6 +688,8 @@
     s = s.replace(/(陰暦|旧暦|新暦|太陰暦|太陽暦)(?=[一二三四五六七八九十]+月)/g, '$1 ');
     // 「かような」「かように」：斯様 の かよう は カヨー
     s = s.replace(/(^|[^ぁ-ゖ])かよう(?=[なにで])/g, '$1斯様');
+    // 「△ABC」「△ABC∽△DEF」：大文字の頂点の名前が続く △ は 三角形（サンカクケイ ABC。項目の印にしない）
+    s = s.replace(/[△⊿Δ](?=[A-ZＡ-Ｚ]{3}(?![A-Za-zＡ-Ｚａ-ｚ]))/g, '三角形 ');
     // 「此の島」「其の時」：此の・其の は この・その（コノ シマ。コノノ にしない）
     s = s.replace(/此の(?!度)/g, 'この').replace(/其の(?!度)/g, 'その');
     // 「引ッ張る」「突ッ立つ」：漢字のあいだの カタカナの ッ は 小さい つ（ヒッパル）
@@ -871,8 +881,11 @@
     s = s.replace(/[=＝]/g, ' イコール ').replace(/[+＋]/g, ' プラス ').replace(/÷/g, 'ワル').replace(/−/g, 'マイナス')
       .replace(/(?<=[○◯〇])×|×(?=[印式])/g, 'バツ').replace(/×/g, ' カケル '); // ○×・×印はバツ、語と語のあいだ（縦×横）はカケル
     for (const k in MATH) s = s.split(MATH[k]).join(k);
+    // ≪お知らせ≫ のように語句を囲む ≪ ≫ は二重山カッコ《 》（数式の a≪b はそのまま）
+    s = s.replace(/≪([^≪≫]*[^≪≫\x00-\x7f][^≪≫]*)≫/g, '《$1》');
     // 不等号：対になっていれば山カッコ、数の比較なら読み、それ以外は矢印として扱う
     const paired = /[<＜][^<＜>＞]+[>＞]/.test(s) && !/\d[ 　]*[<＜>＞][ 　]*\d/.test(s);
+    if (paired) s = s.replace(/<([^<＜>＞]+)>/g, '＜$1＞'); // 半角の <注> も山カッコ（＜注＞ と同じ）
     if (!paired) {
       s = s.replace(/([0-9０-９])[ 　]*[<＜][ 　]*(?=[0-9０-９])/g, '$1 ショーナリ ').replace(/([0-9０-９])[ 　]*[>＞][ 　]*(?=[0-9０-９])/g, '$1 ダイナリ ')
         .replace(/[>＞]/g, '→').replace(/[<＜]/g, '←');
@@ -1537,8 +1550,15 @@
   const MATH_OP = { '+': '⠢', '＋': '⠢', '-': '⠔', '−': '⠔', '–': '⠔', '－': '⠔', '×': '⠡', '÷': '⠌⠌', '=': '⠒⠒', '＝': '⠒⠒',
     '<': '⠔⠔', '＜': '⠔⠔', '>': '⠢⠢', '＞': '⠢⠢',
     // ± は「＋の下に－」の1つの記号（文部科学省 中学部点字教科書編集資料）なので ⠢⠔。
-    // ≦ ≧ は「＜・＞の下に＝」の形として ⠔⠔⠒⠒・⠢⠢⠒⠒ で書き、校正の一覧に出す
-    '±': '⠢⠔', '∓': '⠔⠢', '≦': '⠔⠔⠒⠒', '≤': '⠔⠔⠒⠒', '≧': '⠢⠢⠒⠒', '≥': '⠢⠢⠒⠒' };
+    // ≦ ⠖⠖・≧ ⠲⠲・≠ ⠨⠒・≒ ⠐⠒（点字数学記号解説の表、数学の点字書：⠖⠖ 331・⠲⠲ 129・⠨⠒ 322・⠐⠒ 14、⠔⠔⠒⠒ の形 0）
+    '±': '⠢⠔', '∓': '⠔⠢', '≦': '⠖⠖', '≤': '⠖⠖', '≧': '⠲⠲', '≥': '⠲⠲', '≠': '⠨⠒', '≒': '⠐⠒', '≈': '⠐⠒',
+    '≡': '⠶⠶' }; // 合同 ≡ ⠶⠶（数学検定の点字：△ABD≡△ACD）
+  // ギリシャ文字：小文字は ⠈、大文字は ⠨ に続けて対応する英字（数学の点字書：α ⠈⠁・β ⠈⠃・θ ⠈⠹・π ⠈⠏・Δ ⠨⠙・Σ ⠨⠎）
+  const GREEK_LETTER = { 'α': '⠁', 'β': '⠃', 'γ': '⠛', 'δ': '⠙', 'ε': '⠑', 'ζ': '⠵', 'η': '⠱', 'θ': '⠹', 'ι': '⠊', 'κ': '⠅', 'λ': '⠇', 'μ': '⠍',
+    'ν': '⠝', 'ξ': '⠭', 'ο': '⠕', 'π': '⠏', 'ρ': '⠗', 'σ': '⠎', 'ς': '⠎', 'τ': '⠞', 'υ': '⠥', 'φ': '⠋', 'ϕ': '⠋', 'χ': '⠯', 'ψ': '⠽', 'ω': '⠺' };
+  const greekCells = c => { const lc = c.toLowerCase(); return GREEK_LETTER[lc] ? (c === lc ? '⠈' : '⠨') + GREEK_LETTER[lc] : null; };
+  // 関数の名前（sin・log）は英字を続けて書き、あとの文字にも続ける（y=sinx ⠰⠽⠒⠒⠎⠊⠝⠭。数学の点字書）
+  const MATH_FUNC_RE = /arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|log|ln|exp|lim|max|min/g;
   // ---------- 化学式：化学式の指示符 ⠰⠠ から書き、元素記号に大文字符を付けず、右下の数は下がり数字、カッコは ⠣ ⠜（点字学習指導の手引 理科） ----------
   const ELEMENTS = new Set('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pt Au Hg Pb Bi Rn Ra U Pu'.split(' '));
   const CHEM_RE = /(?<![A-Za-z0-9\-])([0-9]*)((?:\(?(?:[A-Z][a-z]?[0-9₀-₉]*)+\)?[0-9₀-₉]*)+(?:[¹²³⁴-⁹]?[⁺⁻]+)?)(?![A-Za-z0-9])/g;
@@ -1589,6 +1609,7 @@
     function post(e) { // 累乗・添え字
       for (;;) {
         const c = s[i];
+        if (c === '°' && last === 'num') { e += SIGN.FOREIGN + LETTER.d; i++; last = 'let'; continue; } // 式の中の角度 30° は 30d（数学検定の点字：∠CAB=30° ⠒⠒⠼⠉⠚⠰⠙）
         if (c === '²') { e += '⠣'; i++; continue; }
         if (c === '³') { e += '⠩'; i++; continue; }
         if (SUP[c]) { let d = ''; while (SUP[s[i]]) d += SUP[s[i++]]; e += '⠘' + numCells(d); continue; }
@@ -1609,15 +1630,24 @@
         let d = '';
         while (i < s.length && (isDigit(s[i]) || (s[i] === '.' && isDigit(s[i + 1] || '')))) d += s[i++];
         let e = numCells(d);
-        if (VULGAR[s[i]]) e += vul(s[i++]); // 帯分数 3½
+        // 帯分数 3½。分数囲み ⠾ のあとの a〜j には外字符を付けない（⅔ab² → ⠷⠼⠃⠌⠼⠉⠾⠁⠃⠣。数学検定の点字）
+        if (VULGAR[s[i]]) { e += vul(s[i++]); last = 'let'; return post(e); }
         last = 'num'; return post(e);
       }
-      if (VULGAR[c]) { i++; last = 'num'; return post(vul(c)); }
+      if (VULGAR[c]) { i++; last = 'let'; return post(vul(c)); }
       if (/[A-Za-z]/.test(c)) {
         i++; const lc = c.toLowerCase();
         const e = (last === 'num' && 'abcdefghij'.includes(lc) ? SIGN.FOREIGN : '') + (c !== lc ? SIGN.CAP : '') + LETTER[lc];
         last = 'let'; return post(e);
       }
+      if (greekCells(c)) { i++; last = 'let'; return post(greekCells(c)); }
+      // 三角形 △ABC ⠬⠠⠠⠁⠃⠉・角 ∠A ⠹⠠⠁（数学の点字書：△KDF ⠰⠬⠠⠠⠅⠙⠋、∠CAB ⠰⠹⠠⠠⠉⠁⠃）
+      if ((c === '△' || c === '∠') && /[A-Z]/.test(s[i + 1] || '')) {
+        i++; let lab = ''; while (i < s.length && /[A-Z]/.test(s[i])) lab += s[i++];
+        last = 'let';
+        return post((c === '△' ? '⠬' : '⠹') + (lab.length > 1 ? SIGN.CAP + SIGN.CAP : SIGN.CAP) + Array.from(lab.toLowerCase()).map(x => LETTER[x]).join(''));
+      }
+      if (c === '∞') { i++; last = 'let'; return post('⠿'); }
       if (c === '(') { i++; last = ''; const inner = expr(')'); if (s[i] === ')') i++; last = 'let'; return post('⠦' + inner + '⠴'); }
       if (c === '√') { i++; last = ''; const e = element(); last = 'let'; return '⠜' + (e || ''); }
       return null;
@@ -1647,7 +1677,16 @@
   // 文の中の数式・単位（m² など）を探す。戻り値 [{ start, end, raw, unit }]
   const UNIT_POW_RE = /(?<![A-Za-z])(km|cm|mm|dm|m)([²³])/g;
   const COMPAT_UNIT = { '㎡': 'm²', '㎥': 'm³', '㎠': 'cm²', '㎤': 'cm³', '㎢': 'km²', '㎦': 'km³', '㎟': 'mm²', '㎣': 'mm³' };
-  const FORMULA_RUN_RE = /[0-9A-Za-z.+\-−–×÷=＝<>＜＞()（）\/⁄^_√²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅕-⅞ ＋－±∓≦≤≧≥]+/g;
+  const FORMULA_RUN_RE = /[0-9A-Za-z.+\-−–×÷=＝<>＜＞()（）\/⁄^_√²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅕-⅞ ＋－±∓≦≤≧≥≠≒≈≡∞α-ωΑ-Ω△∠°]+/g;
+  // 文字式：英字はどれも1字ずつの小文字で、係数のあとの文字（4x・3y・)x）か、文字と数の引き算（x−3）がある
+  const isAlgebra = t => {
+    const u = t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')');
+    if (/[A-Za-z]{2,}/.test(u) || /[A-Z]/.test(u) || !/[a-z]/.test(u)) return false;
+    if (/[0-9a-z)][−－–][0-9a-z(]/.test(u)) return /[0-9)][a-z]|[a-z][(]|[a-z][−－–][0-9(]|[−－–][0-9]*[a-z]/.test(u) && !/^(?:[0-9.]+[mgl][−－–])+[0-9.]+[mgl]$/.test(u) && !/^[0-9]+[−－–][0-9]+\([a-z]\)$/.test(u);
+    // 半角の - は番号（3-2a・a-1 棟・p-3）にも使うので、係数のついた文字が2つ以上か、カッコの中に文字のある式だけ
+    if (!/[0-9a-z)]-[0-9a-z(]/.test(u)) return false;
+    return (u.match(/[0-9)][a-z]/g) || []).length >= 2 || /[0-9]\([^)]*[a-z]/.test(u);
+  };
   function findMath(text) {
     const spans = [];
     let m;
@@ -1664,20 +1703,32 @@
     }
     FORMULA_RUN_RE.lastIndex = 0;
     while ((m = FORMULA_RUN_RE.exec(text))) {
-      const lead = m[0].length - m[0].trimStart().length;
-      const t = m[0].trim();
+      let lead = m[0].length - m[0].trimStart().length;
+      let t = m[0].trim();
+      // 対になっていない前後のカッコは式に入れない（（x＝1，2，3）の （ は日本語のカッコ。日本点字委員会の点字：⠶⠰⠭⠒⠒⠼⠁）
+      const depth = u => { let d = 0, minD = 0; for (const ch of u) { if (ch === '(' || ch === '（') d++; else if (ch === ')' || ch === '）') { d--; minD = Math.min(minD, d); } } return [d, minD]; };
+      for (;;) {
+        const [d, minD] = depth(t);
+        if (d > 0 && /^[(（]/.test(t)) { t = t.slice(1).trimStart(); lead = m[0].length - m[0].trimStart().length + (m[0].trim().length - t.length); continue; }
+        if ((d < 0 || minD < 0) && /[)）]$/.test(t)) { t = t.slice(0, -1).trimEnd(); continue; }
+        // 全体を囲む全角のカッコ「答え（x=2）」は日本語のカッコ（（x＋1）（x−2） のように中で閉じるものは式のカッコ）
+        if (/^（/.test(t) && /）$/.test(t) && t.length > 2 && depth(t.slice(1, -1))[1] >= 0 && depth(t.slice(1, -1))[0] === 0) { t = t.slice(1, -1).trim(); lead = m[0].length - m[0].trimStart().length + 1; continue; }
+        break;
+      }
       if (!t) continue;
       const start = m.index + lead, end = start + t.length;
       if (spans.some(sp => sp.start < end && start < sp.end)) continue;
       // 数式のしるし：根号・累乗・添え字・分数の文字・÷、または「数か文字 演算記号 数か文字」（- だけの 2026-11-08・03-1234 は数式にしない）
-      const strong = /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅕-⅞÷]/.test(t);
-      const binary = /[0-9A-Za-z)²³½⅓⅔¼¾][+×=＝<>＜＞÷＋－±∓≦≤≧≥][-−－]?[0-9A-Za-z(√½⅓⅔¼¾]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
-      if (!strong && !binary) continue;
+      const strong = /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅕-⅞÷]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t);
+      const binary = /[0-9A-Za-z)²³½⅓⅔¼¾α-ωΑ-Ω∞°][+×=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡][-−－]?[0-9A-Za-z(√½⅓⅔¼¾α-ωΑ-Ω∞△∠]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
+      const alg = !strong && isAlgebra(t);
+      if (!strong && !binary && !alg) continue;
       // 引き算の記号だけでつながったもの（Q４－１－５・1－2－3 番地）は番号なので数式にしない
-      if (!strong && !/[+×=＝<>＜＞÷＋±∓≦≤≧≥]/.test(t)) continue;
-      if (/[A-Za-z]{3,}/.test(t)) continue; // 英単語の入った語句は数式にしない
+      // ただし文字式（13x−10y・3(5x−8)−5(2x−5)・x−3）は数式（数学検定の点字：⠼⠁⠉⠭⠔⠼⠁⠚⠽）
+      if (!strong && !/[+×=＝<>＜＞÷＋±∓≦≤≧≥≠≒≈≡]/.test(t) && !alg) continue;
+      if (/[A-Za-z]{3,}/.test(t.replace(MATH_FUNC_RE, '\u0391').replace(/[△∠][A-Z]+/g, '\u0391'))) continue; // 英単語の入った語句は数式にしない（関数の名前 sin・log、図形の名前 △ABC は除く）
       if (/^\+\d/.test(t)) continue; // 国際電話番号
-      if (!/[0-9A-Za-z½⅓⅔¼¾]/.test(t)) continue;
+      if (!/[0-9A-Za-z½⅓⅔¼¾α-ωΑ-Ω]/.test(t)) continue;
       spans.push({ start, end, raw: t });
     }
     return spans.sort((a, b) => a.start - b.start);
@@ -1999,6 +2050,7 @@
   const SUB_OF = d => String.fromCharCode(0x2080 + +d);
   const SUP_OF = d => ({ '1': '¹', '2': '²', '3': '³' })[d] || String.fromCharCode(0x2070 + +d);
   const VULGAR_OF = {}; for (const k in VULGAR) VULGAR_OF[VULGAR[k].join('/')] = k;
+  const REV_GREEK = {}; for (const k in GREEK_LETTER) if (!REV_GREEK[GREEK_LETTER[k]] && k !== 'ς' && k !== 'ϕ') REV_GREEK[GREEK_LETTER[k]] = k;
   function mathFromBraille(w) {
     let i = w[0] === '⠰' ? 1 : 0;
     mathFromBraille.stop = -1;
@@ -2021,6 +2073,13 @@
         return g(a) + '/' + g(b);
       }
       if (c === '⠜') { i++; return '√' + (element() || ''); }
+      if ((c === '⠈' || c === '⠨') && REV_GREEK[w[i + 1]]) { i += 2; const g = REV_GREEK[w[i - 1]]; return c === '⠨' ? g.toUpperCase() : g; } // ギリシャ文字
+      if (c === '⠿') { i++; return '∞'; }
+      if ((c === '⠬' || c === '⠹') && w[i + 1] === '⠠' && (REV_LETTER[w[i + 2]] || (w[i + 2] === '⠠' && REV_LETTER[w[i + 3]]))) { // △ABC・∠A
+        const sym = c === '⠬' ? '△' : '∠'; i += 2; if (w[i] === '⠠') i++;
+        let lab = ''; while (REV_LETTER[w[i]]) lab += REV_LETTER[w[i++]].toUpperCase();
+        return sym + lab;
+      }
       if (c === '⠰' && REV_LETTER[w[i + 1]]) { i++; return element(); } // 数字のあとの a〜j
       if (c === '⠠' && REV_LETTER[w[i + 1]]) { i += 2; return REV_LETTER[w[i - 1]].toUpperCase(); }
       if (REV_LETTER[c]) { i++; return REV_LETTER[c]; }
@@ -2031,13 +2090,14 @@
         const c = w[i];
         if (c === '⠣') { e += '²'; i++; continue; }
         if (c === '⠩') { e += '³'; i++; continue; }
+        if (c === '⠰' && w[i + 1] === '⠙' && /^[0-9.]+$/.test(e) && !REV_LETTER[w[i + 2]]) { e += '°'; i += 2; continue; } // 30° ⠼⠉⠚⠰⠙
         if (c === '⠘') { i++; const x = element() || ''; e += /^[0-9]+$/.test(x) && x !== '2' && x !== '3' ? Array.from(x).map(SUP_OF).join('') : '^' + (x.length > 1 && !/^\(/.test(x) ? '(' + x + ')' : x); continue; } // ⠘⠼⠃ は ^2（² の ⠣ と分ける）
         if (c === '⠠' && REV_LOW[w[i + 1]] !== undefined) { e += SUB_OF(REV_LOW[w[i + 1]]); i += 2; continue; }
         if (c === '⠰' && w[i + 1] === '⠼') { i++; const x = element() || ''; e += Array.from(x).map(SUB_OF).join(''); continue; }
         return e;
       }
     }
-    const OPS = [['⠔⠔⠒⠒', '≦'], ['⠢⠢⠒⠒', '≧'], ['⠒⠒', '='], ['⠌⠌', '÷'], ['⠔⠔', '<'], ['⠢⠢', '>'], ['⠢⠔', '±'], ['⠔⠢', '∓'], ['⠢', '+'], ['⠔', '-'], ['⠡', '×']];
+    const OPS = [['⠔⠔⠒⠒', '≦'], ['⠢⠢⠒⠒', '≧'], ['⠖⠖', '≦'], ['⠲⠲', '≧'], ['⠨⠒', '≠'], ['⠐⠒', '≒'], ['⠶⠶', '≡'], ['⠒⠒', '='], ['⠌⠌', '÷'], ['⠔⠔', '<'], ['⠢⠢', '>'], ['⠢⠔', '±'], ['⠔⠢', '∓'], ['⠢', '+'], ['⠔', '-'], ['⠡', '×']];
     function seq(end) {
       let out = '';
       while (i < w.length && w[i] !== end) {
@@ -2107,11 +2167,11 @@
   function isMathWord(w) {
     const t = w.join('');
     if (!/^[⠰⠼]/.test(t)) return false;
-    if (/(⠒⠒|⠌⠌|⠔⠔|⠢⠢|[⠢⠔⠡])[⠼⠦⠷⠜]/.test(t) || /⠷[^⠀]*⠌[^⠀]*⠾/.test(t) || /^⠰[⠜⠷⠦]/.test(t)) return true;
-    // ⠰ で始まる語で、英字のすぐ後に演算記号・累乗・添え字がある（一般の外字の語にはない形）
-    if (/^⠰⠠{0,2}[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]/.test(t)) {
-      const L = '[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]';
-      return new RegExp(L + '(⠒⠒|⠌⠌|[⠢⠔⠡⠘⠣⠩]|⠠[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴]|⠦[⠼⠔⠢⠁-⠵⠠])').test(t); // f(x)・C(−3, 4) も式
+    if (/(⠒⠒|⠌⠌|⠔⠔|⠢⠢|⠖⠖|⠲⠲|⠨⠒|⠐⠒|⠶⠶|[⠢⠔⠡])[⠼⠦⠷⠜⠈⠬⠹]/.test(t) || /⠷[^⠀]*⠌[^⠀]*⠾/.test(t) || /^⠰[⠜⠷⠦]/.test(t) || /^⠰[⠬⠹]⠠/.test(t)) return true;
+    // ⠰ で始まる語で、英字（ギリシャ文字）のすぐ後に演算記号・累乗・添え字がある（一般の外字の語にはない形）
+    if (/^⠰(?:⠠{0,2}[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁⠃⠛⠙⠑⠵⠱⠹⠊⠅⠇⠍⠝⠭⠕⠏⠗⠎⠞⠥⠋⠯⠽⠺])/.test(t)) {
+      const L = '[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵⠹⠱⠯]';
+      return new RegExp(L + '(⠒⠒|⠌⠌|⠖⠖|⠲⠲|⠨⠒|⠐⠒|[⠢⠔⠡⠘⠣⠩]|⠠[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴]|⠦[⠼⠔⠢⠁-⠵⠠])').test(t); // f(x)・C(−3, 4) も式
     }
     return false;
   }
@@ -3784,6 +3844,8 @@
 
   function needsBreak(t, prev, ctx) {
     if (!prev) return false;
+    // ＃7119・（#8000）：# のあとの数は続ける（点字データ：＃7119 282・# 7119 17）
+    if (/[#＃]$/.test(prev.surface_form || '') && /^[0-9０-９]/.test(t.surface_form || '')) return false;
     // およそ 3分の1：およそ のあとは区切る（数の接頭詞でも）
     if (prev.surface_form === 'およそ' && prev.pos === '接頭詞' && /^(三分|半分|[一二三四五六七八九十百千]分)/.test((t.surface_form || '') + (ctx.nextSurf || ''))) return true;
     if (prev.numPrefix) return false; // 数十・何十（スー10、ナン10）
@@ -4003,6 +4065,8 @@
         return Math.max(ctx.prevMora, ctx.segMora || 0) >= 3 && ctx.curMora >= 3; // 複合語の切れ続き（ザイエン キカン）
       }
       if (prev.isNumber && !prev._ate && (d1 === '接尾' || d1 === '助数詞' || /^[\u4e00-\u9fff]$/.test(surf) || UNITS.has(surf))) return false;
+      // 比の「3:2」は続ける（点字データ：（15） 2:1・4:3。あける形 0）
+      if (/^[:：]$/.test(ps) && /^[0-9０-９]/.test(surf) && ctx.pp && /^[0-9０-９][0-9０-９.,]*$/.test(ctx.pp.surface_form)) return false;
       return true;
     }
     if (p === '動詞') {
@@ -4339,7 +4403,13 @@
     // 振り仮名コーパスから（恐るる、組合わせ、念の入った、うしろ暗い、〜千万 センバン、一よう、というて イウテ）
     '恐るる': 'オソルル', '組合わせ': 'クミアワセ', '組合せ': 'クミアワセ', '念の入った': 'ネンノ イッタ', 'うしろ暗い': 'ウシログライ', '後ろ暗い': 'ウシログライ', '迷惑千万': 'メイワク センバン', '気の毒千万': 'キノドク センバン', '笑止千万': 'ショーシ センバン', '無礼千万': 'ブレイ センバン', '遺憾千万': 'イカン センバン', '心外千万': 'シンガイ センバン', '残念千万': 'ザンネン センバン', '不届き千万': 'フトドキ センバン', '卑怯千万': 'ヒキョー センバン', '失礼千万': 'シツレイ センバン', '一よう': 'イチヨー', 'いうて': 'イウテ', '斯様': 'カヨー',
     // 蹄の付く語（装蹄師 ソーテイシ、蹄跡 テイセキ）
-    '装蹄師': 'ソーテイシ', '装蹄': 'ソーテイ', '蹄跡': 'テイセキ', '蹄鉄': 'テイテツ' };
+    '装蹄師': 'ソーテイシ', '装蹄': 'ソーテイ', '蹄跡': 'テイセキ', '蹄鉄': 'テイテツ',
+    // 算数・数学のことば（点字データ：2ジョー 1466：16、3カク カンスー 75、2シンホー 48、10シンホー 65、セイ3カクケイ 19、2トーヘン 23、ヘイコー 4ヘンケイ 55：0、3カクチュー 14）
+    '三角関数': '3カク カンスー', '三角比': '3カクヒ', '二乗': '2ジョー', '二進法': '2シンホー', '十進法': '10シンホー', '十六進法': '16シンホー', '八進法': '8シンホー', '二進数': '2シンスー', '十進数': '10シンスー', '十六進数': '16シンスー', '三角錐': '3カクスイ', '四角錐': '4カクスイ', '三角柱': '3カクチュー', '四角柱': '4カクチュー', '六角柱': '6カクチュー', '正四面体': 'セイ4メンタイ', '正六面体': 'セイ6メンタイ', '正八面体': 'セイ8メンタイ', '正十二面体': 'セイ12メンタイ', '正二十面体': 'セイ20メンタイ', '四面体': '4メンタイ', '六面体': '6メンタイ', '八面体': '8メンタイ', '正三角形': 'セイ3カクケイ', '正四角形': 'セイ4カクケイ', '正五角形': 'セイ5カクケイ', '正六角形': 'セイ6カクケイ', '正八角形': 'セイ8カクケイ', '正十角形': 'セイ10カクケイ', '正十二角形': 'セイ12カクケイ', '二等辺三角形': '2トーヘン 3カクケイ', '直角二等辺三角形': 'チョッカク 2トーヘン 3カクケイ', '平行四辺形': 'ヘイコー 4ヘンケイ', '四辺形': '4ヘンケイ', '三平方': '3ヘイホー',
+    // 算数・数学のことば（点字データ：ドーカンスー 221・ゼンカシキ 110・サイダイ コーヤクスー 16・キョクケイシキ 12・テイメンセキ 10・ルイジョーコン 1・4ブンイ 1）
+    '導関数': 'ドーカンスー', '第2次導関数': 'ダイ2ジ ドーカンスー', '漸化式': 'ゼンカシキ', '最大公約数': 'サイダイ コーヤクスー', '極形式': 'キョクケイシキ', '底面積': 'テイメンセキ', '底面': 'テイメン', '累乗根': 'ルイジョーコン', '最頻値': 'サイヒンチ', '四分位数': '4ブンイスー', '四分位範囲': '4ブンイ ハンイ', '第1四分位数': 'ダイ1 4ブンイスー', '第2四分位数': 'ダイ2 4ブンイスー', '第3四分位数': 'ダイ3 4ブンイスー', '箱ひげ図': 'ハコヒゲズ', '第1四分位': 'ダイ1 4ブンイ', '第3四分位': 'ダイ3 4ブンイ',
+    // 単位（点字データ：マイクログラム 1・マイクロメートル 3、あけた形 0）
+    'マイクログラム': 'マイクログラム', 'マイクロメートル': 'マイクロメートル', 'マイクロリットル': 'マイクロリットル', 'マイクロシーベルト': 'マイクロシーベルト', 'マイクロ秒': 'マイクロビョー', 'ミリシーベルト': 'ミリシーベルト', 'ナノメートル': 'ナノメートル', 'マイクロファラド': 'マイクロファラド', 'マイクロアンペア': 'マイクロアンペア', 'マイクロボルト': 'マイクロボルト', 'マイクロワット': 'マイクロワット', 'マイクロモル': 'マイクロモル', 'マイクロパスカル': 'マイクロパスカル' };
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイトシ', 'マイネン'], '翌年': ['ヨクネン', 'ヨクトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
@@ -4423,6 +4493,14 @@
     {
       const n2 = tokens[i + 2], n2s = n2 ? n2.surface_form : '';
       const R = (k, alt, extra) => Object.assign({ surface: surf, kana: k, options: [k, alt || t.reading || surf] }, extra || {});
+      // 図形の名前の前の 辺・角（辺BC・角A）は ヘン・カク（数学の点字書：ヘン BC、カク A）
+      if ((surf === '辺' || surf === '角') && n1 && /^[A-ZＡ-Ｚ]/.test(n1.surface_form)) return R(surf === '辺' ? 'ヘン' : 'カク', t.reading);
+      // 中点：線分や辺のまん中の点（線分ABの中点・中点をMとする・中点連結定理）は チューテン（数学の点字書：センブン AC ノ チューテン など 53）。
+      // 句読点の「・」の名前は ナカテン（点字データ 206）
+      if (surf === '中点' && t.pos === '名詞') {
+        const pv = tokens.slice(Math.max(0, i - 3), i).map(x => x.surface_form).join(''), nx = tokens.slice(i + 1, i + 4).map(x => x.surface_form).join('');
+        if (/(?:[A-Za-zＡ-Ｚａ-ｚ]|辺|線分|弦|対角線|斜辺|底辺|両端|2点|二点|その)の?$/.test(pv) && /の$|その$/.test(pv) || /^(?:を|は|が|と)[ 　]*[A-Za-zＡ-Ｚ]/.test(nx) || /^連結/.test(nx)) return R('チューテン', 'ナカテン');
+      }
       // 文の頭の接続詞「でなければ」「でないと」：デ ナケレバ、デ ナイト（点訳の間違い一覧）。「学者でなければ」の で は前の語に続ける
       if (t.pos === '接続詞' && /^(でなければ|でないと|でなけりゃ|でなきゃ)$/.test(surf)) return R('デ ' + toKatakana(surf.slice(1)).replace(/ケレ/, 'ケレ'), toKatakana(surf));
       // 今日 コンニチ：今日において・今日に至る・今日なお・今日的・今日では・今日まで（〜までに は除く）・〜ている今日・今日の社会
@@ -5257,7 +5335,7 @@
       if (t.pos === '動詞' && /^(役に[立た]|気に[入い])/.test(surf) && /^(ヤクニ|キニ)(?! )/.test(r.kana || '')) r = Object.assign({}, r, { kana: r.kana.replace(/^(ヤクニ|キニ)/, '$1 ') });
       // 辞書にないひらがなの語（ひじょうな）の「ょう・ゅう」は長音（ヒジョーナ）
       if (t.word_type === 'UNKNOWN' && /^[ぁ-ゖー]+$/.test(surf) && r.kana && /[ョュ]ウ/.test(r.kana)) r = Object.assign({}, r, { kana: r.kana.replace(/([ョュ])ウ/g, '$1ー') });
-      if (AMBIG[surf] && r.kana) checks.push({ surface: surf, kana: r.kana, options: AMBIG[surf] });
+      if (AMBIG[surf] && r.kana && !ctxCheck) checks.push({ surface: surf, kana: r.kana, options: AMBIG[surf] }); // 前後で決めた読み（ctxCheck）があれば候補は1回だけ
       // 追加の辞書で読みが割れる語（地名・人名など）は、ほかの読みを校正の候補に出す
       else if (t.lexAlts && r.kana) checks.push({ surface: surf, kana: r.kana, options: [r.kana, ...t.lexAlts.map(lexPron)].filter((x, k, a) => a.indexOf(x) === k), note: '大きな辞書で読みが割れる語です' });
       else if (t.isNumber && !r.day && tokens[i + 1] && tokens[i + 1].surface_form === '日') checks.push({ surface: surf + '日', kana: r.kana + 'ニチ', options: [r.kana + 'ニチ', r.kana + 'カ'] });

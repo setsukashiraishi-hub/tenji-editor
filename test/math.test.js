@@ -46,7 +46,22 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(cells('5－2＝3'), '⠼⠑⠔⠼⠃⠒⠒⠼⠉', '全角の－＝');
   eq(cells('（3＋4）×2＝14'), '⠰⠦⠼⠉⠢⠼⠙⠴⠡⠼⠃⠒⠒⠼⠁⠙', '全角のカッコと＋');
   eq(cells('√25＝±5'), '⠰⠜⠼⠃⠑⠒⠒⠢⠔⠼⠑', '±（＋の下に－）');
-  eq(cells('0≦x≦15'), '⠼⠚⠔⠔⠒⠒⠭⠔⠔⠒⠒⠼⠁⠑', '≦');
+  eq(cells('0≦x≦15'), '⠼⠚⠖⠖⠭⠖⠖⠼⠁⠑', '≦ は ⠖⠖（点字数学記号解説・数学の点字書 0≦x≦π ⠼⠚⠖⠖⠭⠖⠖⠈⠏）');
+  eq(cells('a≧b'), '⠰⠁⠲⠲⠃', '≧ は ⠲⠲');
+  eq(cells('a≠0'), '⠰⠁⠨⠒⠼⠚', '≠ は ⠨⠒（数学の点字書：a≠0）');
+  eq(cells('√6≒2.45'), '⠰⠜⠼⠋⠐⠒⠼⠃⠂⠙⠑', '≒ は ⠐⠒（数学の点字書）');
+  eq(cells('y=sinx'), '⠰⠽⠒⠒⠎⠊⠝⠭', '関数の名前は英字を続ける（数学の点字書：y=sinx）');
+  eq(cells('S=πr²'), '⠰⠠⠎⠒⠒⠈⠏⠗⠣', 'ギリシャ小文字は ⠈（π ⠈⠏）');
+  eq(cells('13x−10y'), '⠼⠁⠉⠭⠔⠼⠁⠚⠽', '引き算だけの文字式も数式（数学検定の点字）');
+  eq(cells('3(5x−8)−5(2x−5)'), '⠼⠉⠦⠼⠑⠭⠔⠼⠓⠴⠔⠼⠑⠦⠼⠃⠭⠔⠼⠑⠴', 'カッコのある文字式');
+  eq(cells('4a²b³÷⅔ab²'), '⠼⠙⠰⠁⠣⠃⠩⠌⠌⠷⠼⠃⠌⠼⠉⠾⠁⠃⠣', '分数のあとの a には外字符を付けない（数学検定の点字）');
+  eq(cells('3:2の比'), '⠼⠉⠐⠂⠼⠃⠎⠀⠧', '比の : のあとはあけない');
+  eq(cells('△ABD≡△ACD'), '⠰⠬⠠⠠⠁⠃⠙⠶⠶⠬⠠⠠⠁⠉⠙', '三角形 ⠬・合同 ⠶⠶（数学検定の点字）');
+  eq(cells('∠CAB=30°'), '⠰⠹⠠⠠⠉⠁⠃⠒⠒⠼⠉⠚⠰⠙', '角 ⠹・式の中の 30° は 30d（数学検定の点字）');
+  eq(cells('△KDFと△ADHとは相似となる'), '⠰⠬⠠⠠⠅⠙⠋⠀⠞⠀⠰⠬⠠⠠⠁⠙⠓⠀⠞⠄⠀⠺⠒⠐⠳⠞⠀⠅⠙', '文の中の △KDF（代数ことはじめの点字）');
+  eq(cells('辺BCの中点'), '⠯⠴⠀⠰⠠⠠⠃⠉⠀⠎⠀⠈⠝⠒⠟⠴', '辺BC の 辺 は ヘン、線分の 中点 は チューテン');
+  eq(cells('△JR線'), '⠔⠔⠀⠰⠠⠠⠚⠗⠤⠻⠴', '行頭の △ のあとが3字の名前でなければ項目の印');
+  for (const k of ['3-2a', 'a-1棟', 'p-3', '1-2-3番地']) eq(/⟮/.test(E.sumijiToKana(k, x => tk.tokenize(x), {}).kana), false, '番号は数式にしない: ' + k);
   eq(cells('縦×横'), '⠕⠟⠀⠡⠫⠙⠀⠜⠪', '語と語のあいだの×は伏せ字にしない');
   eq(cells('A4の紙'), '⠰⠠⠁⠼⠙⠎⠀⠡⠷', 'A4 は続ける');
   // 化学式（手引 第8章第4節の例）
@@ -54,10 +69,10 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(cells('水はH2Oです'), '⠷⠐⠹⠄⠀⠰⠠⠓⠆⠕⠀⠐⠟⠹', '普通の数字で書いた化学式');
   eq(cells('2H₂ + O₂ → 2H₂O'), '⠼⠃⠠⠓⠆⠀⠢⠀⠕⠆⠀⠒⠕⠀⠼⠃⠠⠓⠆⠕', '化学反応式');
   eq(cells('H2SO4 + Ba(OH)2 → BaSO4 + 2H2O'), '⠰⠠⠓⠆⠎⠕⠲⠀⠢⠀⠃⠁⠣⠕⠓⠜⠆⠀⠒⠕⠀⠃⠁⠎⠕⠲⠀⠢⠀⠼⠃⠠⠓⠆⠕', '化学反応式（カッコは ⠣ ⠜）');
-  for (const k of ['x≦5', '√25=±5', 'H₂O', 'CO₂', 'Ca(OH)₂', '2H₂ + O₂ → 2H₂O']) {
+  for (const k of ['x≦5', 'a≠0', 'S=πr²', 'y=sinx', '△ABD≡△ACD', '∠CAB=30°', '√25=±5', 'H₂O', 'CO₂', 'Ca(OH)₂', '2H₂ + O₂ → 2H₂O']) {
     const c = cells(k); const back = E.brailleToKana(c);
     eq(E.kanaToBraille(back).cells, c, '読んで書き戻すと同じ: ' + k);
   }
-  assert.ok(E.sumijiToKana('x≦5', x => tk.tokenize(x), { fallback }).checks.length > 0, '≦ は校正の一覧に出す'); n++;
+  assert.ok(E.sumijiToKana('x≦5', x => tk.tokenize(x), { fallback }).checks.length === 0, '≦ は点字データで確かめたので校正の一覧に出さない'); n++;
   console.log(`math: all passed (${n})`);
 })().catch(e => { console.error(e); process.exit(1); });
