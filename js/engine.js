@@ -621,7 +621,12 @@
     // 表の「置き換え」（矢印 → →、変体仮名 → 仮名、まれな異体字 → ふつうの漢字 など）
     if (SYM.size) {
       let out = '';
-      for (const c of s) { const v = SYM.get(c); out += v && v[0] === 'm' ? v[1] : c; }
+      const A = Array.from(s);
+      for (let k = 0; k < A.length; k++) {
+        const c = A[k];
+        if (c === '⁄' && /[⁰¹²³⁴-⁹]/.test(A[k - 1] || '') && /[₀-₉]/.test(A[k + 1] || '')) { out += c; continue; } // 上付きと下付きの数字の分数 ¹¹⁄₁₃ はそのまま
+        const v = SYM.get(c); out += v && v[0] === 'm' ? v[1] : c;
+      }
       s = out;
     }
     return s.replace(/([ぁ-ゖァ-ヺ])々/g, '$1$1').replace(/〵/g, ''); // 仮名のあとの 々（あ々 → ああ）、残ったくの字点の下半分
@@ -1564,7 +1569,7 @@
   // ・分数は ⠷ 分子 ⠌ 分母 ⠾（帯分数は整数のすぐ後に続ける）、根号 √ は ⠜（中が2つ以上の要素ならカッコで囲む）
   // ・2乗 ⠣、3乗 ⠩、ほかの累乗は ⠘＋要素、右下の1桁の添え字は ⠠＋下がり数字、それ以外の添え字は ⠰＋要素
   const VULGAR = { '½': [1, 2], '⅓': [1, 3], '⅔': [2, 3], '¼': [1, 4], '¾': [3, 4], '⅕': [1, 5], '⅖': [2, 5], '⅗': [3, 5], '⅘': [4, 5],
-    '⅙': [1, 6], '⅚': [5, 6], '⅛': [1, 8], '⅜': [3, 8], '⅝': [5, 8], '⅞': [7, 8] };
+    '⅙': [1, 6], '⅚': [5, 6], '⅛': [1, 8], '⅜': [3, 8], '⅝': [5, 8], '⅞': [7, 8], '⅐': [1, 7], '⅑': [1, 9], '⅒': [1, 10] };
   const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
   const SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' };
   const LOW_DIGIT = { '1': '⠂', '2': '⠆', '3': '⠒', '4': '⠲', '5': '⠢', '6': '⠖', '7': '⠶', '8': '⠦', '9': '⠔', '0': '⠴' };
@@ -1623,10 +1628,18 @@
     .replace(SUBX_RE, m => { const x = Array.from(m).map(c => SUBX[c] || SUB[c]).join(''); return '_' + (Array.from(x).length > 1 ? '(' + x + ')' : x); });
   function mathBraille(raw) {
     if (String(raw).startsWith('\ue0f0')) return chemBraille(String(raw).slice(1));
+    // 上付きと下付きの数字の分数（¹¹⁄₁₃。帯分数 2¹¹⁄₁₃）は分数の文字と同じに書く（数学検定の点字：⠼⠃⠷⠼⠁⠁⠌⠼⠁⠉⠾）
+    raw = String(raw).replace(/([⁰¹²³⁴-⁹]+)⁄([₀-₉]+)/g, (m, a, b) => '\ue0f1' + Array.from(a).map(c => SUP[c]).join('') + ',' + Array.from(b).map(c => SUB[c]).join('') + '\ue0f2');
     raw = supSubToCaret(String(raw));
     const s = Array.from(String(raw).replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')').replace(/⁄/g, '/'));
     let i = 0, last = '';
+    const capVars = /(?<![A-Z△∠])[A-Z](?![A-Z])/.test(s.join('').replace(MATH_FUNC_RE, ''));
     const vul = c => '⠷' + numCells(VULGAR[c][0]) + '⠌' + numCells(VULGAR[c][1]) + '⠾';
+    const supFrac = () => { // \ue0f1 分子 , 分母 \ue0f2
+      i++; let a = ''; while (i < s.length && s[i] !== ',') a += s[i++]; i++;
+      let b = ''; while (i < s.length && s[i] !== '\ue0f2') b += s[i++]; i++;
+      return '⠷' + numCells(a) + '⠌' + numCells(b) + '⠾';
+    };
     function post(e) { // 累乗・添え字
       for (;;) {
         const c = s[i];
@@ -1653,9 +1666,20 @@
         let e = numCells(d);
         // 帯分数 3½。分数囲み ⠾ のあとの a〜j には外字符を付けない（⅔ab² → ⠷⠼⠃⠌⠼⠉⠾⠁⠃⠣。数学検定の点字）
         if (VULGAR[s[i]]) { e += vul(s[i++]); last = 'let'; return post(e); }
+        if (s[i] === '\ue0f1') { e += supFrac(); last = 'let'; return post(e); }
         last = 'num'; return post(e);
       }
       if (VULGAR[c]) { i++; last = 'let'; return post(vul(c)); }
+      if (c === '\ue0f1') { const e = supFrac(); last = 'let'; return post(e); }
+      // 大文字が2字以上続くとき（図形の点の名前 AB・BC など）は二重大文字符 ⠠⠠（数学検定の点字：BC=4 ⠰⠠⠠⠃⠉⠒⠒⠼⠙。⠠⠠ 440：1字ずつ ⠠ 2）。
+      // 1字の大文字の項がある式（V=RI、A²+AB=D²）は文字の積なので1字ずつ ⠠（文部科学省の手引：V=RI ⠰⠠⠧⠒⠒⠠⠗⠠⠊）
+      if (/[A-Z]/.test(c) && /[A-Z]/.test(s[i + 1] || '') && !capVars) {
+        let j = i; while (j < s.length && /[A-Z]/.test(s[j])) j++;
+        if (!/[a-z]/.test(s[j] || '')) {
+          const run = s.slice(i, j).join('').toLowerCase(); i = j; last = 'let';
+          return post(SIGN.CAP + SIGN.CAP + Array.from(run).map(x => LETTER[x]).join(''));
+        }
+      }
       if (/[A-Za-z]/.test(c)) {
         i++; const lc = c.toLowerCase();
         const e = (last === 'num' && 'abcdefghij'.includes(lc) ? SIGN.FOREIGN : '') + (c !== lc ? SIGN.CAP : '') + LETTER[lc];
@@ -1682,7 +1706,12 @@
         if (c === '/' && parts.length && parts[parts.length - 1].el !== undefined) { // 分数：直前の要素／直後の要素
           i++; last = '';
           const den = element() || '';
-          const unwrap = x => /^⠦/.test(x) && /⠴$/.test(x) && x.indexOf('⠴') === x.length - 1 ? x.slice(1, -1) : x; // (a+b)/2 の外側のカッコは分数囲みが代わる
+          const unwrap = x => { // (a+b)/2 の外側のカッコは分数囲みが代わる（中にカッコがあっても、外側の組が全体を囲むときだけ）
+            if (!/^⠦/.test(x) || !/⠴$/.test(x)) return x;
+            let d = 0; const A = Array.from(x);
+            for (let k = 0; k < A.length; k++) { if (A[k] === '⠦') d++; else if (A[k] === '⠴') { d--; if (d === 0 && k < A.length - 1) return x; } }
+            return A.slice(1, -1).join('');
+          };
           const num = parts.pop().el;
           parts.push({ el: post('⠷' + unwrap(num) + '⠌' + unwrap(den) + '⠾') }); last = 'let'; continue;
         }
@@ -1700,7 +1729,7 @@
   // 文の中の数式・単位（m² など）を探す。戻り値 [{ start, end, raw, unit }]
   const UNIT_POW_RE = /(?<![A-Za-z])(km|cm|mm|dm|m)([²³])/g;
   const COMPAT_UNIT = { '㎡': 'm²', '㎥': 'm³', '㎠': 'cm²', '㎤': 'cm³', '㎢': 'km²', '㎦': 'km³', '㎟': 'mm²', '㎣': 'mm³' };
-  const FORMULA_RUN_RE = /[0-9A-Za-z.+\-−–×÷=＝<>＜＞()（）\/⁄^_√²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅕-⅞ ＋－±∓≦≤≧≥≠≒≈≡∞α-ωΑ-Ω△∠°|∑∏∫]+/g;
+  const FORMULA_RUN_RE = /[0-9A-Za-z.+\-−–×÷=＝<>＜＞()（）\/⁄^_√²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅐-⅞ ＋－±∓≦≤≧≥≠≒≈≡∞α-ωΑ-Ω△∠°|∑∏∫]+/g;
   // 文字式：英字はどれも1字ずつの小文字で、係数のあとの文字（4x・3y・)x）か、文字と数の引き算（x−3）がある
   const isAlgebra = t => {
     const u = t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')');
@@ -1745,8 +1774,8 @@
       // 絶対値 |x|（数学の点字書：|x|<π ⠰⠳⠭⠳⠔⠔⠈⠏）。表の区切りの | は除く
       const absv = /\|[^|\s]*[A-Za-zα-ω][^|\s]*\|/.test(t) || /\|[^|\s]+\|[ 　]*[<>=≦≧≠＜＞＝]|[<>=≦≧≠＜＞＝][ 　]*\|[^|\s]+\|/.test(t);
       if (/\|/.test(t) && (!absv || (t.match(/\|/g) || []).length % 2)) continue;
-      const strong = /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅕-⅞÷]/.test(t) || /[∑∏∫][ 　]*[0-9A-Za-z(]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
-      const binary = /[0-9A-Za-z)²³½⅓⅔¼¾α-ωΑ-Ω∞°][+×=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡][-−－]?[0-9A-Za-z(√½⅓⅔¼¾α-ωΑ-Ω∞△∠]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
+      const strong = /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷]/.test(t) || /[∑∏∫][ 　]*[0-9A-Za-z(]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
+      const binary = /[0-9A-Za-z)²³½¼¾⅐-⅞α-ωΑ-Ω∞°][+×=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡][-−－]?[0-9A-Za-z(√½¼¾⅐-⅞α-ωΑ-Ω∞△∠]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
       const alg = !strong && isAlgebra(t);
       if (!strong && !binary && !alg) continue;
       // 引き算の記号だけでつながったもの（Q４－１－５・1－2－3 番地）は番号なので数式にしない
@@ -1754,7 +1783,7 @@
       if (!strong && !/[+×=＝<>＜＞÷＋±∓≦≤≧≥≠≒≈≡]/.test(t) && !alg) continue;
       if (/[A-Za-z]{3,}/.test(t.replace(MATH_FUNC_RE, '\u0391').replace(/[△∠][A-Z]+/g, '\u0391'))) continue; // 英単語の入った語句は数式にしない（関数の名前 sin・log、図形の名前 △ABC は除く）
       if (/^\+\d/.test(t)) continue; // 国際電話番号
-      if (!/[0-9A-Za-z½⅓⅔¼¾α-ωΑ-Ω]/.test(t)) continue;
+      if (!/[0-9A-Za-z½¼¾⅐-⅞α-ωΑ-Ω]/.test(t) && !/[⁰¹²³⁴-⁹]⁄[₀-₉]/.test(t)) continue;
       spans.push({ start, end, raw: t });
     }
     return spans.sort((a, b) => a.start - b.start);
@@ -2089,13 +2118,22 @@
           else if (w[i] === '⠂' && REV_DIGIT[w[i + 1]] !== undefined) { d += '.'; i++; }
           else break;
         }
+        // 帯分数 1⠷1⠌7⠾：分数の文字（⅐）がなければ上付きと下付きの数字で書く（1¹⁄₇。11/7 と続けて読まない）
+        if (w[i] === '⠷' && /^\d+$/.test(d)) {
+          const save = i; const f = element();
+          const m = /^(\d+)\/(\d+)$/.exec(f || '');
+          if (m) return d + Array.from(m[1]).map(x => '⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join('') + '⁄' + Array.from(m[2]).map(x => '₀₁₂₃₄₅₆₇₈₉'[x]).join('');
+          if (f && VULGAR[f]) return d + f;
+          i = save;
+        }
         return d;
       }
       if (c === '⠦') { i++; const t = seq('⠴'); if (w[i] === '⠴') i++; return '(' + t + ')'; }
       if (c === '⠷') { // 分数
         i++; const a = seq('⠌'); if (w[i] === '⠌') i++; const b = seq('⠾'); if (w[i] === '⠾') i++;
         if (VULGAR_OF[a + '/' + b]) return VULGAR_OF[a + '/' + b];
-        const g = x => /^[0-9A-Za-z.]+$/.test(x) ? x : '(' + x + ')';
+        // 分子・分母が1つの数・文字（2乗も）でなければカッコに入れる（⠷⠼⠃⠽⠌⠭⠾ は (2y)/x。2y/x と書くと 2×y/x になる）
+        const g = x => /^(?:\d+(?:\.\d+)?|[A-Za-zα-ωΑ-Ω])(?:[²³]|\^\d+)?$/.test(x) ? x : '(' + x + ')';
         return g(a) + '/' + g(b);
       }
       if (c === '⠜') { i++; return '√' + (element() || ''); }
@@ -2108,6 +2146,7 @@
         return sym + lab;
       }
       if (c === '⠰' && REV_LETTER[w[i + 1]]) { i++; return element(); } // 数字のあとの a〜j
+      if (c === '⠠' && w[i + 1] === '⠠' && REV_LETTER[w[i + 2]]) { i += 2; let lab = ''; while (REV_LETTER[w[i]]) lab += REV_LETTER[w[i++]].toUpperCase(); return lab; } // 点の名前 BC（⠠⠠⠃⠉）
       if (c === '⠠' && REV_LETTER[w[i + 1]]) { i += 2; return REV_LETTER[w[i - 1]].toUpperCase(); }
       if (REV_LETTER[c]) { i++; return REV_LETTER[c]; }
       return null;
@@ -2193,7 +2232,17 @@
   // 数式の語か（演算記号・分数・根号が、数や文字のあいだに使われている）
   function isMathWord(w) {
     const t = w.join('');
+    // 「−(−8)」「−3x」：⠔（マイナス）で始まる式（語の頭の ヲ のあとに数符・カッコ・外字符は来ない）
+    if (/^⠔[⠼⠦⠰⠷⠜]/.test(t) && !/⠴$/.test(t.replace(/^⠔⠦[^⠴]*⠴$/, '')) ) return true;
+    // 「(−3)×2」「(2+3)×4」：カッコで始まる式（外国語引用符ではない）
+    if (/^⠦(?:⠔[⠼⠰]|⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+[⠢⠔⠡⠌]|⠰[⠁-⠵][⠢⠔⠡⠌])/.test(t)) return true;
+    // 分数で始まる式（⠷ 分子 ⠌ 分母 ⠾。仮名の ミ のあとに数符・外字符は来ない）
+    if (/^⠷[⠼⠰⠔⠦⠜][^⠀]*⠌[^⠀]*⠾/.test(t)) return true;
     if (!/^[⠰⠼]/.test(t)) return false;
+    // 「傾き ⠰⠈⠁ の直線」：ギリシャ文字1字だけの語（外字符＋⠈・⠨＋字）も式として読む（数学の点字の本）
+    if (/^⠰[⠈⠨][⠁⠃⠛⠙⠑⠵⠱⠹⠊⠅⠇⠍⠝⠭⠕⠏⠗⠎⠞⠥⠋⠯⠽⠺]$/.test(t)) return true;
+    // 「2⠘100」：数のあとの ⠘＋数 は累乗（仮名に ⠘⠼ の形はない。数学の点字の本 2⠘100）
+    if (/^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠂⠄]+⠘(?:⠼|⠦⠔⠼)/.test(t)) return true;
     if (/(⠒⠒|⠌⠌|⠔⠔|⠢⠢|⠖⠖|⠲⠲|⠨⠒|⠐⠒|⠶⠶|[⠢⠔⠡])[⠼⠦⠷⠜⠈⠬⠹]/.test(t) || /⠷[^⠀]*⠌[^⠀]*⠾/.test(t) || /^⠰[⠜⠷⠦]/.test(t) || /^⠰[⠬⠹]⠠/.test(t) || /^⠰⠳[^⠳⠀]+⠳/.test(t)) return true;
     // ⠰ で始まる語で、英字（ギリシャ文字）のすぐ後に演算記号・累乗・添え字がある（一般の外字の語にはない形）
     if (/^⠰(?:⠠{0,2}[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁⠃⠛⠙⠑⠵⠱⠹⠊⠅⠇⠍⠝⠭⠕⠏⠗⠎⠞⠥⠋⠯⠽⠺])/.test(t)) {
@@ -2428,7 +2477,7 @@
         const r = chemFromBraille(s, i);
         if (r) { out += '⟮' + r[0] + '⟯'; i = r[1] - 1; continue; }
       }
-      if ((c === '⠰' || c === '⠼') && atStart(i)) { // 数式（1語まるごと）
+      if ((c === '⠰' || c === '⠼' || (c === '⠷' && /[⠼⠰⠔⠦⠜]/.test(n1 || '')) || (c === '⠔' && /[⠼⠦⠰⠷⠜]/.test(n1 || '')) || (c === '⠦' && /^⠦(?:⠔[⠼⠰]|⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+[⠢⠔⠡⠌]|⠰[⠁-⠵][⠢⠔⠡⠌])/.test(s.slice(i, i + 12).join('')))) && atStart(i)) { // 数式（1語まるごと。⠷ で始まる分数 ⠷⠼⠙⠰⠁⠌⠼⠉⠾ も）
         let j = i; while (j < s.length && s[j] !== '⠀') j++;
         // C(−3.4, 0)：カッコの中の「, 」のあとも式の続き
         for (;;) {
@@ -2443,6 +2492,12 @@
           const mt = mathFromBraille(w), stop = mathFromBraille.stop;
           if (!/〓/.test(mt) && stop > 0) { out += '⟮' + mt + '⟯'; i = i + stop - 1; continue; } // 式のあとの単位は外字の語として読む
           if (!/〓/.test(mt)) { out += '⟮' + mt + '⟯' + tail; i = j - 1; continue; }
+          // 「3+1=4（回）」：式のすぐあとの日本語のカッコ（⠶…⠶）は式に入れない
+          const k = w.indexOf('⠶');
+          if (k > 1 && w[k + 1] !== '⠶' && w[k - 1] !== '⠶' && w.lastIndexOf('⠶') > k && isMathWord(w.slice(0, k))) {
+            const mt2 = mathFromBraille(w.slice(0, k));
+            if (!/〓/.test(mt2) && mathFromBraille.stop < 0) { out += '⟮' + mt2 + '⟯'; i = i + k - 1; continue; }
+          }
         }
       }
       if (c === '⠠' && n1 === '⠦') { // アドレス囲み符号
