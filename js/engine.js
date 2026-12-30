@@ -391,6 +391,23 @@
     return { kana: kana.replace(/ +$/, ''), unresolved, checks };
   }
 
+  function joinWrapSpaces(text, tokenize) {
+    const re = /(?<=(?:^|[^ 　])[一-鿿々ァ-ヺーぁ-ゖ])[ 　](?=[一-鿿々ァ-ヺーぁ-ゖ][^ 　]|[一-鿿々ァ-ヺーぁ-ゖ]$)/g;
+    const cuts = [];
+    for (const m of text.matchAll(re)) {
+      const a = text.slice(Math.max(0, m.index - 6), m.index), b = text.slice(m.index + 1, m.index + 7);
+      if (/[ 　]/.test(a.slice(-2)) || /^[ 　]/.test(b)) continue;
+      let toks; try { toks = tokenize(a.replace(/^.*[ 　]/, '') + b.replace(/[ 　].*$/, '')); } catch (e) { continue; }
+      const al = a.replace(/^.*[ 　]/, '').length;
+      let pos = 0, span = false;
+      for (const x of toks) { const e0 = pos + x.surface_form.length; if (pos < al && e0 > al && (x.word_type === 'KNOWN' || /^[ァ-ヺー]{3,}$/.test(x.surface_form)) && x.surface_form.length >= 2) { span = true; break; } pos = e0; }
+      if (span) cuts.push(m.index);
+    }
+    if (!cuts.length) return text;
+    let out = '', last = 0;
+    for (const k of cuts) { out += text.slice(last, k); last = k + 1; }
+    return out + text.slice(last);
+  }
   function sumijiToKana(text, tokenize, opts, noLabel) {
     // PDF からコピーした文字の「部首」の字（⾒・⽂ など）や互換漢字は、ふつうの漢字にする（意⾒書 → 意見書）
     text = String(text || '').replace(/[\u2E80-\u2FDF\uF900-\uFAFF]/g, c => c.normalize('NFKC'));
@@ -401,6 +418,9 @@
     if (!noLabel) text = text.replace(/^([ 　]*[0-9０-９]{1,3})[ 　]+([．.])(?=[ 　]*[^0-9０-９ 　.．])/, '$1$2');
     // 「10 月8 日」「75 歳以上」：行頭の数と助数詞のあいだの半角空白も、項目の番号と見る前に詰める
     if (!noLabel) text = text.replace(/^([ 　]*第?[0-9０-９]+) (?=(?:か月|カ月|ヶ月|ケ月|か所|カ所|ヶ所|か国|カ国|月|日|歳|才|円|人|回|年|時|分|秒|％|%|件|組|名(?!古屋)|個|枚|本|台|階|号|丁目|番地|番|校|社|点|位|週|割|倍|度|章|条|項|頁|ページ|万|億|千|百|部|冊|匹|頭|羽|杯|軒|戸|期|学年|代|世紀|種類|食|袋|箱|錠|キロ|メートル|センチ|ミリ|グラム|リットル)(?![A-Za-z]))/, '$1');
+    // PDF の行の折り返しで語の中に入った1つの空白（通　知・ウェブサ　イト・くだ　さい）は、消すと前後の字が辞書の1語に入るときだけ詰める
+    // （1字ずつあけた見出し・2つ以上の空白・項目と中身のあいだ（日時　３月）は残す）
+    if (!noLabel && tokenize && /[一-鿿々ァ-ヺーぁ-ゖ][ 　][一-鿿々ァ-ヺーぁ-ゖ]/.test(text)) text = joinWrapSpaces(text, tokenize);
     const lb = noLabel ? null : lineLabel(text);
     if (lb) {
       const r = sumijiToKana(lb.rest, tokenize, opts, true);
