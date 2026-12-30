@@ -2934,6 +2934,19 @@
         const e = lexGet(surf);
         if (!e) continue;
         if (!single && e.pos === 'V') continue;
+        // 1字の見出し（識 サトル・吏 オサム・曹 トモガラ）は、名前の読みがふつうの語の字に付いてしまうので、
+        // 「お延」「お勢」のように お のあとか、さん・様 などが続くときの人名だけ使う（振り仮名コーパスで確かめた）
+        if (Array.from(surf).length < 2) {
+          const pv = tokens[i - 1], nx = tokens[j + 1];
+          if (e.pos !== 'P' || !((pv && /^(お|御)$/.test(pv.surface_form)) || (nx && /^(さん|様|さま|殿|どの|君|くん|ちゃん|氏)$/.test(nx.surface_form)))) continue;
+        }
+        if (!single && e.pos === 'P') {
+          const seg = tokens.slice(i, j + 1), nx = tokens[j + 1];
+          // 「御主人」「御縁」：御＋ふつうの語 は人名にしない
+          if (seg.length === 2 && seg[0].pos === '接頭詞' && (/^(御|ご)$/.test(seg[0].surface_form) || (seg[0].surface_form === 'お' && Array.from(seg[1].surface_form).length >= 2)) && seg[1].pos_detail_1 !== '固有名詞') continue;
+          // 「清朗なる」：形容動詞の語尾が続くときは人名にしない
+          if (nx && /^(なる|な|たる)$/.test(nx.surface_form) && seg.every(t => t.pos_detail_1 !== '固有名詞')) continue;
+        }
         hit = e; hitJ = j; break;
       }
       if (!hit) { out.push(tokens[i]); i++; continue; }
