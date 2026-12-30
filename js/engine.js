@@ -3606,6 +3606,18 @@
     tokens = dropRubyParens(splitMarks(tokens));
     const res = [];
     for (let i = 0; i < tokens.length; i++) {
+      // 辞書の発音の列に長音のない漢語（多重 タジュウ）：ュウ・ョウ は長音にする（タジュー）
+      if (tokens[i].pronunciation && tokens[i].pronunciation === tokens[i].reading && /[ュョ]ウ/.test(tokens[i].reading) && /^[一-鿿々]+$/.test(tokens[i].surface_form) && tokens[i].pos === '名詞') tokens[i] = { ...tokens[i], pronunciation: tokens[i].reading.replace(/([ュョ])ウ/g, '$1ー') };
+      // 「姥ケ崎」「鶴ケ丘」：漢字と漢字のあいだの ケ・ヶ（数のあとは除く）は ガ と読み、地名として1語にする
+      if (/^[ケヶ]$/.test(tokens[i].surface_form) && i > 0 && tokens[i + 1] && /^[一-鿿々]$/.test(tokens[i + 1].surface_form) && /[一-鿿々]$/.test(tokens[i - 1].surface_form) &&
+        !/[一二三四五六七八九十百千〇何数幾]$/.test(tokens[i - 1].surface_form) && tokens[i - 1].pos === '名詞' && tokens[i - 1].pos_detail_1 !== '数' && res.length && res[res.length - 1] === tokens[i - 1] &&
+        tokens[i + 1].reading && tokens[i + 1].reading !== '*' && tokens[i - 1].reading && tokens[i - 1].reading !== '*' && !/^(月|所|国|条|年|日|村|町)$/.test(tokens[i + 1].surface_form)) {
+        const pv = res.pop(), nx = tokens[i + 1];
+        const pr = x => (x.pronunciation && x.pronunciation !== '*' ? x.pronunciation : x.reading);
+        res.push({ ...pv, surface_form: pv.surface_form + tokens[i].surface_form + nx.surface_form, basic_form: pv.surface_form + tokens[i].surface_form + nx.surface_form, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '地域', pos_detail_3: '一般', word_type: 'KNOWN',
+          reading: pv.reading + 'ガ' + nx.reading, pronunciation: pr(pv) + 'ガ' + pr(nx) });
+        i++; continue;
+      }
       // 「保護者席」「傍聴者席」：接尾語（者）のあとの 席・欄・枠・票・簿・券 も接尾語として続ける（点字データ ホゴシャセキ。室・名 は辞書が接尾語にしている）
       if (tokens[i].pos === '名詞' && tokens[i].pos_detail_1 === '一般' && /^(席|欄|枠|票|簿|券)$/.test(tokens[i].surface_form) && i > 0 && tokens[i - 1].pos === '名詞' && tokens[i - 1].pos_detail_1 === '接尾' && /^[一-鿿]$/.test(tokens[i - 1].surface_form)) tokens[i] = { ...tokens[i], pos_detail_1: '接尾', pos_detail_2: '一般' };
       const t = tokens[i];
@@ -4615,7 +4627,7 @@
     // 鐚一文 ビタイチモン
     '鐚一文': 'ビタイチモン',
     // 広報なごや点字版から（2）：保佐人、東山（ヒガシヤマ。東山道 トーサンドー）、隣居、白鳥庭園 シロトリ、名フィル、志段味 シダミ、殺処分、毅然、複数人、四つ切、御霊屋 ゴレイヤ、豊山町、米作り、開庁日、若干人、納屋橋、須田亜香里
-    '保佐人': 'ホサニン', '東山': 'ヒガシヤマ', '東山道': 'トーサンドー', '隣居': 'リンキョ', '白鳥庭園': 'シロトリ テイエン', '名フィル': 'メイフィル', '志段味': 'シダミ', '殺処分': 'サツショブン', '毅然': 'キゼン', '複数人': 'フクスーニン', '四つ切': 'ヨツギリ', '八つ切': 'ヤツギリ', '御霊屋': 'ゴレイヤ', '豊山町': 'トヨヤマチョー', '米作り': 'コメヅクリ', '開庁日': 'カイチョービ', '若干人': 'ジャッカンニン', '大そうじ': 'オオソージ', '納屋橋': 'ナヤバシ', '須田亜香里': 'スダ アカリ',
+    '保佐人': 'ホサニン', '東山': 'ヒガシヤマ', '東山道': 'トーサンドー', '隣居': 'リンキョ', '白鳥庭園': 'シロトリ テイエン', '名フィル': 'メイフィル', '志段味': 'シダミ', '殺処分': 'サツショブン', '毅然': 'キゼン', '複数人': 'フクスーニン', '四つ切': 'ヨツギリ', '八つ切': 'ヤツギリ', '御霊屋': 'ゴレイヤ', '豊山町': 'トヨヤマチョー', '米作り': 'コメヅクリ', '開庁日': 'カイチョービ', '若干人': 'ジャッカンニン', '大そうじ': 'オオソージ', '富田支所': 'トミダ シショ', '東谷山': 'トーゴクサン', '栄生': 'サコー', '七ヶ宿': 'シチカシュク', '七ケ宿': 'シチカシュク', '納屋橋': 'ナヤバシ', '須田亜香里': 'スダ アカリ',
     // 東山魁夷（日本画家）
     '東山魁夷': 'ヒガシヤマ カイイ',
     // 広報なごや点字版から（3）：祝休日 シュクキュージツ（593：4）、同水準（19：2）、根上がり、アンバサダー、期末（平均期末 ヘイキン キマツ）
@@ -4771,6 +4783,21 @@
   }
   function contextReading(tokens, i) {
     const t = tokens[i], surf = t.surface_form, p1 = tokens[i - 1], p2 = tokens[i - 2], n1 = tokens[i + 1];
+    {
+      // 空の語・空白（・のあとに入れたもの）をとばした前後の語
+      const nb = (d, n) => { let k = i; for (let c = 0; c < n; c++) { k += d; while (tokens[k] && /^[\s　]*$/.test(tokens[k].surface_form)) k += d; } return tokens[k]; };
+      // 「（各火）」「（各水・金）」：かっこの中の 各（毎）＋曜日の1字と、それに・で続く曜日の1字（カク カ、カク スイ・キン）
+      if (/^[月火水木金土日]$/.test(surf) && t.pos === '名詞') {
+        let k = 1, ok = false;
+        while (nb(-1, k) && /^[・、]$/.test(nb(-1, k).surface_form) && nb(-1, k + 1) && /^[月火水木金土日]$/.test(nb(-1, k + 1).surface_form)) k += 2;
+        if (nb(-1, k) && /^(各|毎)$/.test(nb(-1, k).surface_form) && nb(-1, k + 1) && /^[（(]$/.test(nb(-1, k + 1).surface_form)) ok = true;
+        if (ok && nb(1, 1) && /^[）)・、]$/.test(nb(1, 1).surface_form)) return { surface: surf, kana: WEEKDAY[surf] };
+      }
+      // 「（各月・水・金）」：辞書が1語にする 各月 も、曜日が続くときは カク ゲツ
+      if (surf === '各月' && nb(-1, 1) && /^[（(]$/.test(nb(-1, 1).surface_form) && nb(1, 1) && /^[・、]$/.test(nb(1, 1).surface_form) && nb(1, 2) && /^[火水木金土日]$/.test(nb(1, 2).surface_form)) return { surface: surf, kana: 'カク ゲツ' };
+      // 「年少・年中・年長」：幼稚園の学年の 年中 はネンチュー（年中無休 はネンジュー）
+      if (surf === '年中' && ((nb(1, 1) && /^[・、]$/.test(nb(1, 1).surface_form) && nb(1, 2) && /^(年長|年少)/.test(nb(1, 2).surface_form)) || (nb(-1, 1) && /^[・、]$/.test(nb(-1, 1).surface_form) && nb(-1, 2) && /^(年長|年少)/.test(nb(-1, 2).surface_form)))) return { surface: '年中', kana: 'ネンチュー', options: ['ネンチュー', 'ネンジュー'] };
+    }
     // 「竹下：視覚障害者に…」「加藤大臣：おはようございます」：話し手の名前のあとの：はコロン（⠐⠂。日視連の点字 120 か所）。見出しのあとの：は小見出し符のまま
     if (surf === '：' && p1 && (p1.pos_detail_2 === '人名' || p1.nameWord || /(会長|副会長|大臣|理事長|理事|委員長|記者|局長|部長|教授|准教授|先生|議員|市長|知事|社長|室長|館長|所長|座長|議長|講師|アナウンサー|聞き手|話し手)$/.test(p1.surface_form)) &&
       (!p2 || p2.pos === '記号' || p2.pos_detail_2 === '人名' || p2.nameWord || (p2.pos === '名詞' && (!tokens[i - 3] || tokens[i - 3].pos === '記号'))) && n1 && n1.pos !== '記号') return { surface: '：', kana: ':', options: [':', '：'] };
