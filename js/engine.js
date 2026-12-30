@@ -1772,7 +1772,7 @@
       return parts.map(p => p.el !== undefined ? p.el : p.op).join('');
     }
     const body = expr();
-    return (body.startsWith(SIGN.NUM) || body.startsWith('⠶') ? '' : SIGN.FOREIGN) + body; // 数字で始まらない式は数式指示符から（ことばの式のカッコで始まるときは付けない）
+    return (body.startsWith(SIGN.NUM) || body.startsWith('⠶') || /^(?:⠒⠒|⠢⠢|⠔⠔|⠖⠖|⠲⠲|⠨⠒|⠐⠒|⠌⠌|⠡|⠢(?!⠢))/.test(body) && /^[=<>≦≧≠≒×÷+]/.test(String(raw)) ? '' : SIGN.FOREIGN) + body; // 数字で始まらない式は数式指示符から（ことばの式のカッコで始まるときは付けない）
   }
   // 文の中の数式・単位（m² など）を探す。戻り値 [{ start, end, raw, unit }]
   const UNIT_POW_RE = /(?<![A-Za-z])(km|cm|mm|dm|m)([²³])/g;
@@ -2224,7 +2224,7 @@
         if (w[i] === '⠂' && w[i + 1] === '⠀' && out) { out += ', '; i += 2; continue; } // 座標の区切り
         const op = OPS.find(([b]) => w.slice(i, i + b.length).join('') === b);
         if (op && out) { out += op[1]; i += op[0].length; continue; }
-        if (op && !out && op[1] === '-') { out += '-'; i++; continue; }
+        if (op && !out && (op[1] === '-' || op[1] === '+' || op[1] === '±')) { out += op[1]; i += op[0].length; continue; } // 符号（-3・(+1)・±）
         const e = element();
         if (e === null) { out += '〓'; i++; continue; }
         out += post(e);
@@ -2295,6 +2295,8 @@
     if (!/^[⠰⠼]/.test(t)) return false;
     // 「傾き ⠰⠈⠁ の直線」：ギリシャ文字1字だけの語（外字符＋⠈・⠨＋字）も式として読む（数学の点字の本）
     if (/^⠰[⠈⠨][⠁⠃⠛⠙⠑⠵⠱⠹⠊⠅⠇⠍⠝⠭⠕⠏⠗⠎⠞⠥⠋⠯⠽⠺]$/.test(t)) return true;
+    // 「2a²+ab」：数のあとの外字符＋a〜j の文字に、累乗・演算記号が続く
+    if (/^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠰[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚](?:[⠁-⠵]*)(?:[⠣⠩]|⠘⠼|[⠢⠔⠡](?:⠼|[⠁-⠵])|⠒⠒|⠌⠌)/.test(t)) return true;
     // 「2⠘100」：数のあとの ⠘＋数 は累乗（仮名に ⠘⠼ の形はない。数学の点字の本 2⠘100）
     if (/^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠂⠄]+⠘(?:⠼|⠦⠔⠼)/.test(t)) return true;
     if (/(⠒⠒|⠌⠌|⠔⠔|⠢⠢|⠖⠖|⠲⠲|⠨⠒|⠐⠒|⠶⠶|[⠢⠔⠡])[⠼⠦⠷⠜⠈⠬⠹]/.test(t) || /⠷[^⠀]*⠌[^⠀]*⠾/.test(t) || /^⠰[⠜⠷⠦]/.test(t) || /^⠰[⠬⠹]⠠/.test(t) || /^⠰⠳[^⠳⠀]+⠳/.test(t)) return true;
@@ -2531,6 +2533,17 @@
         const r = chemFromBraille(s, i);
         if (r) { out += '⟮' + r[0] + '⟯'; i = r[1] - 1; continue; }
       }
+      // 前の行の式の続き（行末 ⠠ のあと、記号で始まる行）：⠒⠒⠼⠁⠋⠭… を ⟮=16x…⟯ と読む
+      if (st.mathCont && atStart(i) && /^(?:⠒⠒|⠢⠢|⠔⠔|⠖⠖|⠲⠲|⠨⠒|⠐⠒|⠢|⠔|⠡|⠌⠌)[⠼⠰⠦⠷⠜⠶⠔⠁-⠵]/.test(s.slice(i, i + 4).join(''))) {
+        let j = i; while (j < s.length && s[j] !== '⠀') j++;
+        let w = s.slice(i, j), tail = '';
+        if (w.length > 2 && w[w.length - 1] === '⠠' && w[w.length - 2] !== '⠠') { tail = '⠠'; w = w.slice(0, -1); }
+        const mt = mathFromBraille(['⠼', '⠚', ...w]);
+        if (!/〓/.test(mt) && mt.startsWith('0') && mathFromBraille.stop < 0) {
+          out += '⟮' + mt.slice(1) + '⟯' + tail; st.mathCont = !!tail && j >= s.length; i = j - 1; continue;
+        }
+      }
+      if (i === 0) st.mathCont = false;
       if ((c === '⠰' || c === '⠼' || (c === '⠶' && /^⠶[^⠶⠀]{1,24}⠶(?:⠒⠒|⠢|⠔|⠡|⠌⠌)(?:⠼|⠶)/.test(s.slice(i, i + 30).join(''))) || (c === '⠷' && /[⠼⠰⠔⠦⠜]/.test(n1 || '')) || (c === '⠔' && /[⠼⠦⠰⠷⠜]/.test(n1 || '')) || (c === '⠦' && /^⠦(?:⠔[⠼⠰]|⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+[⠢⠔⠡⠌]|⠰[⠁-⠵][⠢⠔⠡⠌])/.test(s.slice(i, i + 12).join('')))) && (atStart(i) || (c === '⠰' && /^⠰(?:⠦[⠔⠼]|⠷[⠼⠰]|⠜[⠼⠰])/.test(s.slice(i, i + 3).join(''))))) { // 「座標が⠰⠦⠔⠼⠃…」：語の途中でも ⠰（読点ならあとはあく）＋カッコ・分数・根号は式 // 数式（1語まるごと。⠷ で始まる分数 ⠷⠼⠙⠰⠁⠌⠼⠉⠾ も）
         let j = i; while (j < s.length && s[j] !== '⠀') j++;
         // C(−3.4, 0)：カッコの中の「, 」のあとも式の続き
@@ -2545,7 +2558,7 @@
         if (isMathWord(w)) {
           const mt = mathFromBraille(w), stop = mathFromBraille.stop;
           if (!/〓/.test(mt) && stop > 0) { out += '⟮' + mt + '⟯'; i = i + stop - 1; continue; } // 式のあとの単位は外字の語として読む
-          if (!/〓/.test(mt)) { out += '⟮' + mt + '⟯' + tail; i = j - 1; continue; }
+          if (!/〓/.test(mt)) { out += '⟮' + mt + '⟯' + tail; if (tail === '⠠' && j >= s.length) st.mathCont = true; i = j - 1; continue; } // 行末の ⠠：式が次の行に続く
           // 「3+1=4（回）」：式のすぐあとの日本語のカッコ（⠶…⠶）は式に入れない
           const k = w.indexOf('⠶');
           if (k > 1 && w[k + 1] !== '⠶' && w[k - 1] !== '⠶' && w.lastIndexOf('⠶') > k && isMathWord(w.slice(0, k))) {
