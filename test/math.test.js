@@ -91,5 +91,14 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(rd('⠰⠠⠠⠃⠉⠒⠒⠼⠙⠔⠦⠔⠼⠓⠴'), '⟮BC=4-(-8)⟯', '点の名前とマイナスのカッコ');
   eq(rd('⠷⠼⠙⠰⠁⠡⠁⠌⠼⠉⠾'), '⟮(4a×a)/3⟯', '分数で始まる式');
   for (const c of ['⠰⠔⠷⠼⠃⠑⠭⠌⠼⠉⠽⠾', '⠰⠷⠦⠁⠢⠃⠴⠌⠼⠃⠾⠒⠒⠭', '⠰⠷⠝⠦⠝⠔⠼⠁⠴⠌⠼⠃⠾', '⠼⠁⠷⠼⠁⠌⠼⠛⠾']) eq(E.kanaToBraille(rd(c)).cells, c, '読んで書き戻すと同じ: ' + c);
+  // 1行（32マス）に入らない長い式は、関係記号・演算記号の前で切って行末に ⠠、続きの行は記号から（数学検定の点字：535：3）
+  {
+    const w = E.wrapCells(cells('(4x−3y)−3(2x−3y)=16x−12y−6x+9y=10x−3y'), 32);
+    eq(w[0], '⠰⠦⠼⠙⠭⠔⠼⠉⠽⠴⠔⠼⠉⠦⠼⠃⠭⠔⠼⠉⠽⠴⠠', '長い式の1行目は＝の前で切って ⠠');
+    eq(w[1], '⠒⠒⠼⠁⠋⠭⠔⠼⠁⠃⠽⠔⠼⠋⠭⠢⠼⠊⠽⠒⠒⠼⠁⠚⠭⠔⠼⠉⠽', '続きの行は ＝ から');
+    const w2 = E.wrapCells(cells('2/3(2x+y)−3/6(x−2y)=(4x+2y−3x+6y)/6=(x+8y)/6'), 32);
+    assert.ok(w2.every(l => Array.from(l).length <= 32) && w2.slice(0, -1).every(l => l.endsWith('⠠')) && w2.slice(1).every(l => l.startsWith('⠒⠒')), 'カッコ・分数の中では切らない'); n++;
+    eq(E.wrapCells(cells('したがって、x=3 のとき y=5 です。'), 32).length, 1, '短い式はそのまま');
+  }
   console.log(`math: all passed (${n})`);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -730,7 +730,11 @@
     //  受＋日付（「必要受11/20（月）まで」）、問＋課・センターなどの名前（「まで問新事業支援センター☎」）、無料＋日付（「教室無料7/13（土）」）
     s = s.replace(/([^\s　享甘感拝授伝引借傍収接])受(?=[0-9０-９]{1,2}[\/／月（(]|随時|来年|今年|毎月|当日)/g, '$1 受付：')
       .replace(/([^\s　学質疑訪顧諮尋慰設難愚反下検審喚拷詰弔試発不借自尋])問(?![題答屋診責合いうわえお0-9０-９])(?=[一-鿿ァ-ヺ][^。]{0,25}(?:課|係|室|センター|館|所|会|局|部|署|協会|組合|法人|病院|学校|☎|電話))/g, '$1 問合せ：')
-      .replace(/無料(?=[0-9０-９]{1,2}[\/／月])/g, '（無料） ').replace(/([ 　])無料$/gm, '$1（無料）');
+      .replace(/無料(?=[0-9０-９]{1,2}[\/／月])/g, '（無料） ').replace(/([ 　])無料$/gm, '$1（無料）')
+      // 「問合☎953-0051」「問い合わせ　☎」：電話番号の前の 問合せ は見出し（広報なごや点字版 トイアワセ： デンワ）
+      .replace(/(^|[^お御ご])(問合せ?|問い合わせ|問合わせ)[ 　]*(?=[☎☏℡℻]|TEL|FAX|電話[0-9０-９：:])/g, '$1$2：')
+      // 催しの名前のすぐあとの 無料（行の終わり・：の前）もアイコン（広報なごや点字版 キョーシツ（ムリョー） 75・コーザ（ムリョー） 43。入場無料・参加無料 は ムリョー のまま）
+      .replace(/(教室|講座|セミナー|募集|講演会|相談会|説明会|ツアー|見学会|シンポジウム|研修|観察会|相談|フォーラム|イベント|プログラム|催し|講習会|上映会|コンサート|ワークショップ|体験会|交流会|発表会|鑑賞会|展示会|大会|まつり|祭り|フェスタ|フェア|の森|公園|教育|講習|検査会|クラブ|サロン|カフェ)無料(?=$|[：:…]|[ 　]*$)/gm, '$1（無料）');
     // 〆切・〆切り は 締切（シメキリ。〆 を シメ に置きかえる前に）
     // 「さんあ～る」「メ～テレ」：かなの語の中の ～ は のばす音（サンアール、メーテレ。広報なごや点字版）。ア～オ のような1字どうしは範囲のまま
     // 短い名前（3字まで～4字まで）で、～ の前後が同じ文字の種類のときだけ（モロッコ～ケニア のような範囲、なんだな～と のような語尾、聞かせて～ブラインド は除く）
@@ -5910,6 +5914,25 @@
   }
 
   // 分かち書きの単位で行を折り返す（語の途中で切らない）
+  // 1行に入らない長い数式：関係記号（＝・＜・＞・≦・≧ など）か演算記号（＋・−・×・÷）の前で切り、行末に ⠠ を付ける。
+  // 続きの行は記号から書く（サクセスの数学検定の点字：行末の ⠠ のあと次の行が記号で始まる 535：記号のあとで切る 3）。
+  // w は1語のマスの配列。切る位置（その前までを行に入れる）を返す。切れないときは -1
+  const MATH_REL = ['⠒⠒', '⠢⠢', '⠔⠔', '⠖⠖', '⠲⠲', '⠨⠒', '⠐⠒', '⠶⠶'], MATH_OPS = ['⠢', '⠔', '⠡', '⠌⠌'];
+  function isMathCells(w) { const t = w.join(''); return /^(?:⠰|⠼|⠷[⠼⠰]|⠔[⠼⠰⠦]|⠦[⠼⠰⠔]|⠒⠒|⠢|⠔)/.test(t) && /(?:⠒⠒|⠢⠢|⠔⠔|⠖⠖|⠲⠲|[⠢⠔⠡]|⠌⠌)(?:⠼|⠰|⠦|⠷|⠜|⠔|[⠁-⠵])/.test(t); }
+  function mathCut(w, cols) {
+    const max = Math.min(w.length - 1, cols - 1); // 行末の ⠠ の分を残す
+    let depth = 0; const ok = new Array(w.length).fill(false);
+    // カッコ（⠦…⠴）・分数（⠷…⠾）・根号の中では切らない
+    for (let k = 0; k < w.length; k++) { if (w[k] === '⠦' || w[k] === '⠷') depth++; else if ((w[k] === '⠴' || w[k] === '⠾') && depth) depth--; ok[k] = depth === 0; }
+    const at = (k, op) => w.slice(k, k + op.length).join('') === op;
+    for (const ops of [MATH_REL, MATH_OPS]) {
+      for (let k = max; k >= 4; k--) {
+        if (!ok[k] || !ok[k - 1]) continue;
+        if (ops.some(op => at(k, op)) && !(w[k - 1] === '⠒' && w[k] === '⠒') && w[k - 1] !== '⠼' && w[k - 1] !== '⠰' && w[k - 1] !== '⠠' && w[k - 1] !== '⠘') return k;
+      }
+    }
+    return -1;
+  }
   function wrapCells(cells, cols) {
     const arr = Array.from(cells);
     if (arr.length <= cols) return [cells];
@@ -5933,8 +5956,13 @@
         continue;
       }
       if (len(line) + len(part) <= cols) { line += part; continue; }
-      if (line) { out.push(line.replace(/⠀+$/, '')); line = ''; }
       let w = Array.from(part);
+      // 1行に入らない長い数式は、行の残りに記号の前までが入れば、その行から書き始める（数学検定の点字）
+      if (line && w.length > cols && isMathCells(w)) {
+        const k = mathCut(w, cols - len(line));
+        if (k >= 6) { out.push(line + w.slice(0, k).join('') + '⠠'); line = ''; w = w.slice(k); }
+      }
+      if (line) { out.push(line.replace(/⠀+$/, '')); line = ''; }
       if (part.includes('⠠⠦')) { // 長いアドレス：/ や . のあとで折り返し、続きの行は ⠈ から書く
         while (w.length > cols) {
           let cut = cols;
@@ -5943,6 +5971,10 @@
           out.push(w.slice(0, cut).join('')); w = ['⠈', ...w.slice(cut)];
         }
         line = w.join(''); continue;
+      }
+      if (isMathCells(w)) { // 長い数式は記号の前で切る
+        let k;
+        while (w.length > cols && (k = mathCut(w, cols)) > 0) { out.push(w.slice(0, k).join('') + '⠠'); w = w.slice(k); }
       }
       while (w.length > cols) { out.push(w.slice(0, cols).join('')); w = w.slice(cols); }
       line = w.join('');
