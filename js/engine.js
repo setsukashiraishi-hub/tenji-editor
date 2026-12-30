@@ -3014,8 +3014,19 @@
       const spaced = R.indexOf(' ') >= 0, sameLen = PR.length === R.length;
       const rd = t => (t.reading && t.reading !== '*' ? t.reading : null);
       const head = [], tail = [];
-      while (!spaced && a < b && rd(tokens[a]) && R.startsWith(rd(tokens[a])) && R.length > rd(tokens[a]).length) { head.push(tokens[a]); PR = PR.slice(rd(tokens[a]).length); R = R.slice(rd(tokens[a]).length); a++; }
-      while (!spaced && b > a && rd(tokens[b]) && R.endsWith(rd(tokens[b])) && R.length > rd(tokens[b]).length) { tail.unshift(tokens[b]); PR = PR.slice(0, PR.length - rd(tokens[b]).length); R = R.slice(0, R.length - rd(tokens[b]).length); b--; }
+      // （ひらがなだけの語は切らない：水よう｜かん ミズヨーカン）
+      const trimOk = t => rd(t) && !/^[ぁ-ゖー]+$/.test(t.surface_form);
+      while (!spaced && a < b && trimOk(tokens[a]) && R.startsWith(rd(tokens[a])) && R.length > rd(tokens[a]).length) { head.push(tokens[a]); PR = PR.slice(rd(tokens[a]).length); R = R.slice(rd(tokens[a]).length); a++; }
+      while (!spaced && b > a && trimOk(tokens[b]) && R.endsWith(rd(tokens[b])) && R.length > rd(tokens[b]).length) { tail.unshift(tokens[b]); PR = PR.slice(0, PR.length - rd(tokens[b]).length); R = R.slice(0, R.length - rd(tokens[b]).length); b--; }
+      // 固有名詞で、前を切ると残りが接尾語や「ヶ」だけになる（御園｜橋 ミソ｜ノバシ、姫｜ヶ池）ときは、前を切らずに1語にする（ミソノバシ、ヒメガイケ）
+      if (head.length && hit.pos !== 'N' && (tokens.slice(a, b + 1).every(t => t.pos_detail_1 === '接尾') || /^[ヶケヵノの之]$/.test(tokens[a].surface_form))) {
+        a = i; head.length = 0; R = hit.reading; PR = hit.pron || hit.reading;
+        for (const t of tail) { PR = PR.slice(0, PR.length - rd(t).length); R = R.slice(0, R.length - rd(t).length); }
+      }
+      // 切ると1字だけが残る（易｜疲労 イ｜ヒロー）ときは、切らずに1語にする（イヒローセイ）
+      if ((head.length || tail.length) && !/^ノ/.test(R) && Array.from(tokens.slice(a, b + 1).map(t => t.surface_form).join('')).length === 1) {
+        a = i; b = hitJ; head.length = 0; tail.length = 0; R = hit.reading; PR = hit.pron || hit.reading;
+      }
       const whole = a === i && b === hitJ;
       const mid = tokens.slice(a, b + 1);
       const midSurf = mid.map(t => t.surface_form).join('');
@@ -4604,7 +4615,7 @@
     // 鐚一文 ビタイチモン
     '鐚一文': 'ビタイチモン',
     // 広報なごや点字版から（2）：保佐人、東山（ヒガシヤマ。東山道 トーサンドー）、隣居、白鳥庭園 シロトリ、名フィル、志段味 シダミ、殺処分、毅然、複数人、四つ切、御霊屋 ゴレイヤ、豊山町、米作り、開庁日、若干人、納屋橋、須田亜香里
-    '保佐人': 'ホサニン', '東山': 'ヒガシヤマ', '東山道': 'トーサンドー', '隣居': 'リンキョ', '白鳥庭園': 'シロトリ テイエン', '名フィル': 'メイフィル', '志段味': 'シダミ', '殺処分': 'サツショブン', '毅然': 'キゼン', '複数人': 'フクスーニン', '四つ切': 'ヨツギリ', '八つ切': 'ヤツギリ', '御霊屋': 'ゴレイヤ', '豊山町': 'トヨヤマチョー', '米作り': 'コメヅクリ', '開庁日': 'カイチョービ', '若干人': 'ジャッカンニン', '納屋橋': 'ナヤバシ', '須田亜香里': 'スダ アカリ',
+    '保佐人': 'ホサニン', '東山': 'ヒガシヤマ', '東山道': 'トーサンドー', '隣居': 'リンキョ', '白鳥庭園': 'シロトリ テイエン', '名フィル': 'メイフィル', '志段味': 'シダミ', '殺処分': 'サツショブン', '毅然': 'キゼン', '複数人': 'フクスーニン', '四つ切': 'ヨツギリ', '八つ切': 'ヤツギリ', '御霊屋': 'ゴレイヤ', '豊山町': 'トヨヤマチョー', '米作り': 'コメヅクリ', '開庁日': 'カイチョービ', '若干人': 'ジャッカンニン', '大そうじ': 'オオソージ', '納屋橋': 'ナヤバシ', '須田亜香里': 'スダ アカリ',
     // 東山魁夷（日本画家）
     '東山魁夷': 'ヒガシヤマ カイイ',
     // 広報なごや点字版から（3）：祝休日 シュクキュージツ（593：4）、同水準（19：2）、根上がり、アンバサダー、期末（平均期末 ヘイキン キマツ）
