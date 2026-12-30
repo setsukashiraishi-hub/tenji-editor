@@ -2988,7 +2988,8 @@
         if (!single && (!tokens.slice(i, j + 1).every(t => lexNounOk(t) || lexNumKan(t) || (stemIn && (lexStemOk(t) || (t.pos === '名詞' && t.pos_detail_1 === '非自立')))) || tokens[i].pos_detail_1 === '接尾' || tokens[j].pos === '接頭詞' || (stemIn && lexStemOk(tokens[j])))) continue;
         const e = lexGet(surf);
         if (!e) continue;
-        if (numIn && !(e.pos === 'P' && tokens[i].pos_detail_2 === '人名' && !lexNumKan(tokens[i]))) continue;
+        // （漢数字で始まる人名は、姓と名のあいだに空白のある読みで、漢数字でない字を含む見出しだけ：十六夜咲夜 イザヨイ サクヤ）
+        if (numIn && !(e.pos === 'P' && ((tokens[i].pos_detail_2 === '人名' && !lexNumKan(tokens[i])) || (/ /.test(e.reading) && /[^一二三四五六七八九十百千万〇]/.test(surf))))) continue;
         if (!single && e.pos === 'V') continue;
         // 1字の見出し（識 サトル・吏 オサム・曹 トモガラ）は、名前の読みがふつうの語の字に付いてしまうので、
         // 「お延」「お勢」のように お のあとか、さん・様 などが続くときの人名だけ使う（振り仮名コーパスで確かめた）
