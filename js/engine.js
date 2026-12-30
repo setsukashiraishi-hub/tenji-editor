@@ -910,7 +910,8 @@
       // かっこのない曜日「9/13日」「10/18 土」「11/13 木16:00」は（）に入れる（PDF でかっこが抜けたもの）
       .replace(/([0-9]月[0-9]{1,2}日)[ 　]?([月火水木金土日])(?=$|[ 　、。・･～〜）)]|午前|午後|[0-9０-９])/g, '$1（$2）')
       // 日付のあとの「～30」「・11（日）」の日だけの数も日（受付は9/2～30 → 9ガツ フツカ～30ニチ）
-      .replace(new RegExp('(?<=[0-9]月[0-9]{1,2}日(?:' + WDP + ')?[ 　]?[～〜・･、][ 　]?)([0-9０-９]{1,2})(?![0-9０-９月日時分:：.．,，])(?=$|[ 　、。・･～〜）)]|' + WDP + ')', 'g'), (m, d) => +toHalfDigits(d) >= 1 && +toHalfDigits(d) <= 31 ? d + '日' : m)
+      // （3つ以上並んだ日「９／11・18・25、」も、続けて日を付ける。かっこの中の 各＋曜日「（各金）」の前も）
+      .replace(new RegExp('(?<=[0-9]月[0-9]{1,2}日(?:' + WDP + ')?(?:[ 　]?[・･、][ 　]?[0-9０-９]{1,2}(?:日)?)*[ 　]?[～〜・･、][ 　]?)([0-9０-９]{1,2})(?![0-9０-９月日時分:：.．,，])(?=$|[ 　、。・･～〜）)]|' + WDP + '|[ 　]?[（(](?:各|毎週|いずれも|すべて)[月火水木金土日])', 'g'), (m, d) => +toHalfDigits(d) >= 1 && +toHalfDigits(d) <= 31 ? d + '日' : m)
       .replace(/([0-9０-９日～〜][ 　]?)?[（(][ 　]?([月火水木金土日祝休祭](?:[ 　]?[・･、～〜][ 　]?[月火水木金土日祝休祭])*)[ 　]?[）)]/g, (m, pre, body, off, str) => {
         // 日付のあと・曜日の並び・「（月）～（金）」の形のときだけ曜日と見る（飲み物（水）は読みのまま）
         if (!pre && !/[・･、～〜]/.test(body) && !/^[祝休]$/.test(body) && !new RegExp('^[ 　]?[～〜][ 　]?' + WDP).test(str.slice(off + m.length))) return m;
@@ -4826,7 +4827,9 @@
       if (/^[月火水木金土日]$/.test(surf) && t.pos === '名詞') {
         let k = 1, ok = false;
         while (nb(-1, k) && /^[・、]$/.test(nb(-1, k).surface_form) && nb(-1, k + 1) && /^[月火水木金土日]$/.test(nb(-1, k + 1).surface_form)) k += 2;
-        if (nb(-1, k) && /^(各|毎)$/.test(nb(-1, k).surface_form) && nb(-1, k + 1) && /^[（(]$/.test(nb(-1, k + 1).surface_form)) ok = true;
+        const EACH = /^(各|毎|毎週|いずれも|すべて|全て)$/, OPEN = /^[（(]$/;
+        if (nb(-1, k) && EACH.test(nb(-1, k).surface_form) && nb(-1, k + 1) && OPEN.test(nb(-1, k + 1).surface_form)) ok = true;
+        else if (nb(-1, k) && nb(-1, k + 1) && EACH.test(nb(-1, k + 1).surface_form + nb(-1, k).surface_form) && nb(-1, k + 2) && OPEN.test(nb(-1, k + 2).surface_form)) ok = true;
         if (ok && nb(1, 1) && /^[）)・、]$/.test(nb(1, 1).surface_form)) return { surface: surf, kana: WEEKDAY[surf] };
       }
       // 「（各月・水・金）」：辞書が1語にする 各月 も、曜日が続くときは カク ゲツ
