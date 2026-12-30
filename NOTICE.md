@@ -110,6 +110,9 @@
   読み上げ用の5千文の発音は、東京大学 猿渡・高道研究室「jsut-label」（https://github.com/sarulab-speech/jsut-label 、JSUT basic5000 の発音ラベル。
   CC BY-SA 4.0 ほか：文は Wikipedia・Tanaka Corpus・JSUT）と比べて確かめました（何世紀 ナンセイキ、相反する アイハンスル、性に合わない ショーニ、
   3角形 カクケイ、より〜の方が ホー、ぜいぜい・がしがし を1語に など。ラベルそのものはリポジトリに入れていません）。
+  新しいことば・まれな語の読みは、ITAコーパス（https://github.com/mmorise/ita-corpus 、パブリックドメイン、424文）と
+  ROHAN4600（https://github.com/mmorise/rohan4600 、CC0、4,600文）のルビつき台本と比べて確かめました
+  （名代 ミョーダイ、気付けない キヅケナイ、潜りこむ モグリコム、所為 セイ、悪戯 イタズラ、鶴の一声 ヒトコエ、涙を堪える コラエル など）。
 - 英語の点字（UEB）は、liblouis の試験データ（`tests/braille-specs/en-ueb-*.yaml`。グレード2の語 約10万6千・文 約1,500・記号 約600。
   ファイルの頭の注記のとおり自由に使えるもの）と比べて確かめました。試験データはリポジトリに入れていません。
   英語の記号・ギリシャ文字の点字（`js/engine.js` の `EN_SYM`・`EN_SPECIAL`）は、UEB の決まりのうち、この試験データで確かめたものです。
