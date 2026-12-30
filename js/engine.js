@@ -3925,7 +3925,10 @@
           const ro = C && C.surface_form === '郎';
           const F = ro ? tokens[i + 3] : C;
           if (!F || /^(は|が|の|を|に|と|も|へ|や|か|さん|君|くん|様|さま|殿|どの|どん|ちゃん|兄|あにい|、|。|」|』|！|？|…|―|，|．)$/.test(F.surface_form)) {
-            const r = NAME_FIRST.get(A.surface_form) + NAME_NUM[B.surface_form] + (ro ? 'ロウ' : '');
+            const RO = { 一: 'イチロウ', 二: 'ジロウ', 三: 'サブロウ', 四: 'シロウ', 五: 'ゴロウ', 六: 'ロクロウ', 七: 'シチロウ', 八: 'ハチロウ', 九: 'クロウ', 十: 'ジュウロウ' };
+            const fr = NAME_FIRST.get(A.surface_form);
+            // 〜三郎・〜八郎 は サブロー・ハチロー（ン のあとは ザブロー・パチロー：甚三郎 ジンザブロー）
+            const r = fr + (ro ? (/ン$/.test(fr) ? RO[B.surface_form].replace(/^サ/, 'ザ').replace(/^ハ/, 'パ') : RO[B.surface_form]) : NAME_NUM[B.surface_form]);
             res.push({ ...A, surface_form: A.surface_form + B.surface_form + (ro ? '郎' : ''), basic_form: A.surface_form + B.surface_form + (ro ? '郎' : ''), pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', reading: r, pronunciation: r.replace(/([オコゴソゾトドノホボポモヨロョウクグスズツヌフブプムユルュ])ウ/g, '$1ー'), word_type: 'KNOWN' });
             i += ro ? 2 : 1; continue;
           }
