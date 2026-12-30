@@ -1,5 +1,5 @@
 {
- "version": "2026-12-31.3",
+ "version": "2026-12-31.4",
  "note": "点訳エディタの辞書・言語パック。ダウンロードするとブラウザ（IndexedDB）に保存されます。",
  "packs": [
   {
@@ -7,16 +7,16 @@
    "kind": "lexicon",
    "title": "日本語：一般の語・複合語の読み",
    "desc": "専門用語・複合語など、エディタに入っている辞書（IPA辞書）では読みを誤りやすい語。大きな辞書どうしで読みを照らし合わせ、公式の点字データに出てくる読みで確かめました。本のタイトルの読み（国立国会図書館の書誌データコーパス）から専門用語も足しています（導波路 ドーハロ、粘度 ネンド）。",
-   "version": "2026-12-31.3",
-   "entries": 136039,
+   "version": "2026-12-31.4",
+   "entries": 135849,
    "license": "UniDic（国立国語研究所、BSD）・SudachiDict（Apache-2.0）・mecab-ipadic-NEologd（Apache-2.0）・日本郵便 郵便番号データ・国立国会図書館 NDLラボ「振り仮名注釈コーパス（書誌データコーパス）」（CC BY 4.0）",
    "files": [
     {
      "name": "ja-words.tsv.gz",
      "path": "ja/ja-words.tsv.gz",
-     "size": 1470636,
+     "size": 1466629,
      "type": "application/gzip",
-     "sha256": "b01489dab63623a1ec7f0044c1d77b2dc4b9246ae8370db00e475bd1ada0c2a4"
+     "sha256": "f83627e4d8e3c1da5072e389ee0dfb5f1ce0fe556d9c91a4a077dc6dbed9cc78"
     }
    ]
   },
