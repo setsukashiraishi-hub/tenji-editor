@@ -1,0 +1,3 @@
+Wikidata（https://www.wikidata.org/）の構造化データは CC0 1.0（パブリック・ドメイン）で提供されています。
+https://creativecommons.org/publicdomain/zero/1.0/deed.ja
+ja-people・ja-places・ja-names の一部の語は、Wikidata のかな表記（P1814）と日本語の見出しから作りました（2026年12月に取得）。

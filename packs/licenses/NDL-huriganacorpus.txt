@@ -1,0 +1,13 @@
+国立国会図書館 NDLラボ「振り仮名注釈コーパス」
+
+1. 書誌データコーパス（https://github.com/ndl-lab/huriganacorpus-ndlbib）
+   © 国立国会図書館。クリエイティブ・コモンズ 表示 4.0 国際（CC BY 4.0）
+   https://creativecommons.org/licenses/by/4.0/deed.ja
+   ja-words.tsv.gz の一部の語は、このコーパスの本のタイトルの読みから、5回以上・9割以上が同じ読みになる語を選び、
+   点字の書き方（づ・ぢ、長音）に直して使っています（変更あり）。
+
+2. 青空文庫コーパス（https://github.com/ndl-lab/huriganacorpus-aozora）
+   No Copyright（著作権の制限なし）。ja-literary.tsv.gz はこのコーパスの学習用の部分から作りました。
+
+出典：佐藤文一・吉永直樹・喜連川優「書誌データ・青空文庫・点字データを用いた振り仮名注釈付き日本語コーパスの構築」
+情報処理学会 第15回アクセシビリティ研究会 研究報告（2021年3月）
