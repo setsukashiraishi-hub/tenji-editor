@@ -1,0 +1,11 @@
+JMdict・JMnedict（Electronic Dictionaries Research Group）
+
+ja-jmdict.tsv.gz は、JMdict（https://www.edrdg.org/jmdict/j_jmdict.html）と JMnedict（https://www.edrdg.org/enamdict/enamdict_doc.html）の
+漢字の見出しと読みのうち、点訳エディタとほかのパックの読みと違う語を選び、点字の書き方（長音など）に直したものです（変更あり）。
+
+This publication has included material from the JMdict (EDICT, etc.) dictionary files in accordance with the licence
+provisions of the Electronic Dictionaries Research Group. See https://www.edrdg.org/
+
+ライセンス：Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0）
+https://creativecommons.org/licenses/by-sa/4.0/deed.ja
+このファイル（ja-jmdict.tsv.gz）も CC BY-SA 4.0 で提供します。

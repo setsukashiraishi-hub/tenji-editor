@@ -1,5 +1,5 @@
 {
- "version": "2026-12-31",
+ "version": "2026-12-31.2",
  "note": "点訳エディタの辞書・言語パック。ダウンロードするとブラウザ（IndexedDB）に保存されます。",
  "packs": [
   {
@@ -71,6 +71,42 @@
      "size": 2198494,
      "type": "application/gzip",
      "sha256": "6009db00a3347e6bc6278887b53c0b9b11ae10cd4e07f43a6926363009ce5993"
+    }
+   ]
+  },
+  {
+   "id": "ja-jmdict",
+   "kind": "lexicon",
+   "title": "日本語：JMdict・JMnedict の読み",
+   "desc": "電子辞書研究グループ（EDRDG）の JMdict（今の言葉 約20万語）と JMnedict（地名・人名など）のうち、エディタとほかのパックの読みと違う語（筋萎縮性側索硬化症・心室中隔・軸椎 ジクツイ のような専門用語、無灯火、地名・駅・橋など）。今の文書に出てくる語は、点字データの読みと合うものだけを入れています。このパックは CC BY-SA 4.0 です。",
+   "version": "2026-12-31.2",
+   "entries": 45129,
+   "license": "JMdict・JMnedict（EDRDG、CC BY-SA 4.0）",
+   "files": [
+    {
+     "name": "ja-jmdict.tsv.gz",
+     "path": "ja/ja-jmdict.tsv.gz",
+     "size": 550072,
+     "type": "application/gzip",
+     "sha256": "f7e000612ab58a3d159d5d432bc975079ef204e59eb9403c1f684c27eba1d4ac"
+    }
+   ]
+  },
+  {
+   "id": "ja-wikipedia",
+   "kind": "lexicon",
+   "title": "日本語：Wikipedia の見出しの読み",
+   "desc": "Wikipedia 日本語版の記事の頭に書かれた読み（「東京都（とうきょうと）は…」）のうち、エディタとほかのパックの読みと違う語（人名・地名・作品・専門用語など：円回内筋 エンカイナイキン、新海池 ニイノミイケ）。今の文書に出てくる語は、点字データの読みと合うものだけを入れています。このパックは CC BY-SA 4.0 です。",
+   "version": "2026-12-31.2",
+   "entries": 43550,
+   "license": "Wikipedia 日本語版（CC BY-SA 4.0）",
+   "files": [
+    {
+     "name": "ja-wikipedia.tsv.gz",
+     "path": "ja/ja-wikipedia.tsv.gz",
+     "size": 724285,
+     "type": "application/gzip",
+     "sha256": "fc8bce7ad128bc177d9ff839b2801394e47e2006b0069c67ab4deb22b06be275"
     }
    ]
   },

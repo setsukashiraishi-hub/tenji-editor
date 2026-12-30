@@ -1,0 +1,10 @@
+Wikipedia 日本語版（https://ja.wikipedia.org/）
+
+ja-wikipedia.tsv.gz は、Wikipedia 日本語版のデータベース・ダンプ（jawiki-latest-pages-articles、2026年12月に取得）の
+記事の頭に書かれた見出しの読み（「'''東京都'''（とうきょうと）は…」）を取り出し、点訳エディタとほかのパックの読みと違う語を選んで、
+点字の書き方（長音など）に直したものです（変更あり）。記事の本文そのものは入っていません。
+
+ライセンス：Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0）
+https://creativecommons.org/licenses/by-sa/4.0/deed.ja
+著作者：Wikipedia の執筆者（各記事の履歴を見てください）
+このファイル（ja-wikipedia.tsv.gz）も CC BY-SA 4.0 で提供します。
