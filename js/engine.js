@@ -1046,6 +1046,8 @@
       if (c === '〇' && prevMark !== '\ue063') { prevMark = c; out += 'マル'; continue; } // 数でない 〇 は ○ と同じ
       // ☎・〒 の前の語とはマスをあける（スポーツ センター デンワ 723…。点字データ：数字のあと 73：0、閉じカッコのあと 15：1。ソーダンジョ ユー にする）
       if ((c === '☎' || c === '☏' || c === '〒') && /[^\s　（(「『【〔［〈《]$/.test(out)) out += ' ';
+      // 数の前の ＃（＃7119・#8000 の電話相談）は記号のまま（点字データ ＃7119 282：シャープ 6）
+      if ((c === '＃' || c === '#') && /^[0-9０-９]/.test(cs[i + 1] || '')) { prevMark = c; out += c; continue; }
       if (READ[c] !== undefined && (!PUNCT[c] || (c === '○' || c === '△' || c === '□') && prevMark !== '\ue063')) { prevMark = c; out += READ[c]; continue; }
       prevMark = c;
       if (c === '\ue063') continue;
