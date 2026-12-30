@@ -768,7 +768,7 @@
     s = s.replace(/([^ 　])　+(?=[^ 　])/g, '$1' + WIDE_GAP);
     // 丸数字 → （1）
     // 点字の点の番号（③の点、④⑥の点、①②③の点）は数字だけを中点でつないで書く（日本点字委員会の点字：3ノ テン、4・6ノ テン）
-    s = s.replace(/([\u2460-\u2465]+)(?=の点|点)/g, run => [...run].map(c => circledNumber(c.codePointAt(0))).join('・'));
+    s = s.replace(/([\u2460-\u2465]+)(?=の点(?![字訳数検図線滴]))/g, run => [...run].map(c => circledNumber(c.codePointAt(0))).join('・'));
     s = s.replace(/[\u2460-\u2473\u24ea\u3251-\u325f\u32b1-\u32bf\u2776-\u2793\u24eb-\u24ff\u3248-\u324f]/g, c => '（' + circledNumber(c.codePointAt(0)) + '）');
     s = s.replace(/℃|℉/g, m => READ[m]); // NFKC で °C にならないよう先に読む
     s = s.replace(COMPAT_RE, c => { const v = SYM.get(c); return v && v[0] !== 'm' ? c : c.normalize('NFKC'); });
@@ -3716,8 +3716,9 @@
     if (ATTACH.has(surf) || ATTACH.has(ps)) return false;
     if (SPACED.has(surf) || SPACED.has(ps)) return true;
     // 「2・3人」「7・8月」「4・6の点」：1〜2けたの数を中点でつないで、あとに助数詞や「の点」が続くときは区切らない（点字データ 2・3ニン、7・8ガツ。日本点字委員会 4・6ノ テン）
-    if (ps === '・' && t.isNumber && ctx.pp && ctx.pp.isNumber && /^[0-9０-９]{1,2}$/.test(ctx.pp.surface_form) && /^[0-9０-９]{1,2}$/.test(surf) &&
-      (/^(人|日|月|年|回|本|枚|個|度|時|分|歳|才|号|条|項|か月|ヶ月|カ月|週|件|名|台|冊|軒|頭|匹|羽|杯|割|倍|センチ|メートル|キロ|ページ|点)/.test(ctx.nextSurf) || (ctx.nextSurf === 'の' && ctx.next2Surf === '点'))) return false;
+    // 「2・3人」「4・5日」（2〜3人というおおよその数）は続ける。「5・6年生」「3・4月」（並べた数）は区切る（点字データ 2・3ニン 6：0、5・ 6ネン 27：2）
+    if (ps === '・' && t.isNumber && ctx.pp && ctx.pp.isNumber && /^[0-9]$/.test(ctx.pp.surface_form) && /^[0-9]$/.test(surf) &&
+      ((+surf === +ctx.pp.surface_form + 1 && /^(人|回|本|枚|個|度|歳|才|件|名|台|冊|軒|頭|匹|羽|杯|割|倍|センチ|メートル|キロ|ページ|行|語|言|歩|口|粒|滴)/.test(ctx.nextSurf)) || (ctx.nextSurf === 'の' && ctx.next2Surf === '点'))) return false;
     if (PUNCTS.has(ps) && ps !== '…' && ps !== '‥') return true;
     if (CLOSE_BRACKETS.has(ps)) return !(p === '助詞' || p === '助動詞' || (p === '名詞' && d1 === '接尾')); // （ヘイセイ 30）ネン
     if (ATTACH.has(surf) || ATTACH.has(ps)) return false;
