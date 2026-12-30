@@ -442,7 +442,19 @@
       if (!segs[k].text) continue;
       // 式の中の χ（ギリシャ文字のカイ）は、文字の x を取り違えたもののことが多い（日本点字委員会の点字：χ＝１ → ⠰⠭⠒⠒⠼⠁）。χ² や χ2乗 はカイのまま
       const t = normalizeInput(segs[k].text).replace(/[㎡㎥㎠㎤㎢㎦㎟㎣]/g, c => COMPAT_UNIT[c])
-        .replace(/(?<=^|[0-9０-９=＝+＋\-−－(（,，、 　])χ(?=[ 　]*[=＝+＋\-−－<>＜＞≦≧≠,，)）])/g, 'x'), sp = findMath(t);
+        .replace(/(?<=^|[0-9０-９=＝+＋\-−－(（,，、 　])χ(?=[ 　]*[=＝+＋\-−－<>＜＞≦≧≠,，)）])/g, 'x');
+      // ことばの式「（底辺）×（高さ）÷2」「（面積）=15×12=180」：式の中の日本語はカッコに入れた仮名で、記号と続けて書く
+      // （サクセスの数学検定の点字：⠶⠿⠴⠻⠣⠶⠒⠒⠼⠁⠑⠡⠼⠁⠃⠒⠒⠼⠁⠓⠚）
+      const WT = '[（(][一-鿿々ぁ-ゖァ-ヺー]{1,12}[）)]', WN = '[0-9０-９]+(?:[.．][0-9０-９]+)?';
+      const wfRe = new RegExp('(?:' + WT + '|' + WN + ')(?:[ 　]*[×÷＋－+−=＝][ 　]*(?:' + WT + '|' + WN + '))+', 'g');
+      const wf = [];
+      for (const m of t.matchAll(wfRe)) {
+        if (!new RegExp(WT).test(m[0]) || !/[×÷＋＝=+]|[0-9０-９）)][ 　]*[－−]/.test(m[0])) continue;
+        if (typeof tokenize !== 'function') continue;
+        const raw = m[0].replace(/[ 　]/g, '').replace(new RegExp(WT, 'g'), w => '（' + toKatakana(symbolsToKana(w.slice(1, -1), tokenize, opts).kana.replace(/[ 　]/g, '')) + '）');
+        wf.push({ start: m.index, end: m.index + m[0].length, raw });
+      }
+      const sp = [...wf, ...findMath(t).filter(x => !wf.some(w => w.start < x.end && x.start < w.end))].sort((a, b) => a.start - b.start);
       if (!sp.length) continue;
       const parts = []; let p0 = 0;
       for (const x of sp) {
@@ -1658,6 +1670,8 @@
     if (String(raw).startsWith('\ue0f0')) return chemBraille(String(raw).slice(1));
     // 上付きと下付きの数字の分数（¹¹⁄₁₃。帯分数 2¹¹⁄₁₃）は分数の文字と同じに書く（数学検定の点字：⠼⠃⠷⠼⠁⠁⠌⠼⠁⠉⠾）
     raw = String(raw).replace(/([⁰¹²³⁴-⁹]+)⁄([₀-₉]+)/g, (m, a, b) => '\ue0f1' + Array.from(a).map(c => SUP[c]).join('') + ',' + Array.from(b).map(c => SUB[c]).join('') + '\ue0f2');
+    // ことばの式のカッコの中の仮名（（テイヘン）・（1ペン））と、全角カッコの単位（8（km）・（cm²））は第1カッコ ⠶…⠶（数学検定の点字 ⠼⠓⠶⠰⠅⠍⠶）
+    raw = String(raw).replace(/（([^（）⟮⟯]*[ァ-ヺ][^（）⟮⟯]*|⟮[^⟯]*⟯|km|cm|mm|m|kg|mg|g|L|mL|dL|ha|km²|cm²|m²|cm³|m³)）/g, (m, x) => '\ue0f3' + x.replace(/[⟮⟯]/g, '') + '\ue0f4');
     raw = supSubToCaret(String(raw));
     const s = Array.from(String(raw).replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')').replace(/⁄/g, '/'));
     let i = 0, last = '';
@@ -1699,6 +1713,12 @@
       }
       if (VULGAR[c]) { i++; last = 'let'; return post(vul(c)); }
       if (c === '\ue0f1') { const e = supFrac(); last = 'let'; return post(e); }
+      if (c === '\ue0f3') { // ことばの式の日本語・単位（第1カッコ ⠶…⠶ の中に仮名・単位）
+        i++; let k = ''; while (i < s.length && s[i] !== '\ue0f4') k += s[i++]; i++;
+        last = '';
+        const inner = /[ァ-ヺ]/.test(k) ? kanaToBraille(k).cells : /^[A-Za-z]+[²³]?$/.test(k) ? SIGN.FOREIGN + Array.from(k).map(x => x === '²' ? '⠣' : x === '³' ? '⠩' : (x !== x.toLowerCase() ? SIGN.CAP : '') + LETTER[x.toLowerCase()]).join('') : kanaToBraille(k).cells;
+        return '⠶' + inner + '⠶';
+      }
       // 大文字が2字以上続くとき（図形の点の名前 AB・BC など）は二重大文字符 ⠠⠠（数学検定の点字：BC=4 ⠰⠠⠠⠃⠉⠒⠒⠼⠙。⠠⠠ 440：1字ずつ ⠠ 2）。
       // 1字の大文字の項がある式（V=RI、A²+AB=D²）は文字の積なので1字ずつ ⠠（文部科学省の手引：V=RI ⠰⠠⠧⠒⠒⠠⠗⠠⠊）
       if (/[A-Z]/.test(c) && /[A-Z]/.test(s[i + 1] || '') && !capVars) {
@@ -1752,7 +1772,7 @@
       return parts.map(p => p.el !== undefined ? p.el : p.op).join('');
     }
     const body = expr();
-    return (body.startsWith(SIGN.NUM) ? '' : SIGN.FOREIGN) + body; // 数字で始まらない式は数式指示符から
+    return (body.startsWith(SIGN.NUM) || body.startsWith('⠶') ? '' : SIGN.FOREIGN) + body; // 数字で始まらない式は数式指示符から（ことばの式のカッコで始まるときは付けない）
   }
   // 文の中の数式・単位（m² など）を探す。戻り値 [{ start, end, raw, unit }]
   const UNIT_POW_RE = /(?<![A-Za-z])(km|cm|mm|dm|m)([²³])/g;
@@ -2157,6 +2177,10 @@
         return d;
       }
       if (c === '⠦') { i++; const t = seq('⠴'); if (w[i] === '⠴') i++; return '(' + t + ')'; }
+      if (c === '⠶' && w.indexOf('⠶', i + 1) > i + 1) { // ことばの式の日本語（⠶ 仮名 ⠶）
+        const j = w.indexOf('⠶', i + 1); const inner = w.slice(i + 1, j).join(''); i = j + 1;
+        const k = brailleToKana(inner); return '（' + (typeof k === 'string' ? k : k.kana).replace(/[⟮⟯]/g, '') + '）';
+      }
       if (c === '⠷') { // 分数
         i++; const a = seq('⠌'); if (w[i] === '⠌') i++; const b = seq('⠾'); if (w[i] === '⠾') i++;
         if (VULGAR_OF[a + '/' + b]) return VULGAR_OF[a + '/' + b];
@@ -2264,6 +2288,8 @@
     if (/^⠔[⠼⠦⠰⠷⠜]/.test(t) && !/⠴$/.test(t.replace(/^⠔⠦[^⠴]*⠴$/, '')) ) return true;
     // 「(−3)×2」「(2+3)×4」：カッコで始まる式（外国語引用符ではない）
     if (/^⠦(?:⠔[⠼⠰]|⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+[⠢⠔⠡⠌]|⠰[⠁-⠵][⠢⠔⠡⠌])/.test(t)) return true;
+    // ことばの式（⠶ 仮名 ⠶ ＝ 数 …）
+    if (/^⠶[^⠶⠀]{1,24}⠶(?:⠒⠒|⠢|⠔|⠡|⠌⠌)(?:⠼|⠶)/.test(t)) return true;
     // 分数で始まる式（⠷ 分子 ⠌ 分母 ⠾。仮名の ミ のあとに数符・外字符は来ない）
     if (/^⠷[⠼⠰⠔⠦⠜][^⠀]*⠌[^⠀]*⠾/.test(t)) return true;
     if (!/^[⠰⠼]/.test(t)) return false;
@@ -2505,7 +2531,7 @@
         const r = chemFromBraille(s, i);
         if (r) { out += '⟮' + r[0] + '⟯'; i = r[1] - 1; continue; }
       }
-      if ((c === '⠰' || c === '⠼' || (c === '⠷' && /[⠼⠰⠔⠦⠜]/.test(n1 || '')) || (c === '⠔' && /[⠼⠦⠰⠷⠜]/.test(n1 || '')) || (c === '⠦' && /^⠦(?:⠔[⠼⠰]|⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+[⠢⠔⠡⠌]|⠰[⠁-⠵][⠢⠔⠡⠌])/.test(s.slice(i, i + 12).join('')))) && (atStart(i) || (c === '⠰' && /^⠰(?:⠦[⠔⠼]|⠷[⠼⠰]|⠜[⠼⠰])/.test(s.slice(i, i + 3).join(''))))) { // 「座標が⠰⠦⠔⠼⠃…」：語の途中でも ⠰（読点ならあとはあく）＋カッコ・分数・根号は式 // 数式（1語まるごと。⠷ で始まる分数 ⠷⠼⠙⠰⠁⠌⠼⠉⠾ も）
+      if ((c === '⠰' || c === '⠼' || (c === '⠶' && /^⠶[^⠶⠀]{1,24}⠶(?:⠒⠒|⠢|⠔|⠡|⠌⠌)(?:⠼|⠶)/.test(s.slice(i, i + 30).join(''))) || (c === '⠷' && /[⠼⠰⠔⠦⠜]/.test(n1 || '')) || (c === '⠔' && /[⠼⠦⠰⠷⠜]/.test(n1 || '')) || (c === '⠦' && /^⠦(?:⠔[⠼⠰]|⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+[⠢⠔⠡⠌]|⠰[⠁-⠵][⠢⠔⠡⠌])/.test(s.slice(i, i + 12).join('')))) && (atStart(i) || (c === '⠰' && /^⠰(?:⠦[⠔⠼]|⠷[⠼⠰]|⠜[⠼⠰])/.test(s.slice(i, i + 3).join(''))))) { // 「座標が⠰⠦⠔⠼⠃…」：語の途中でも ⠰（読点ならあとはあく）＋カッコ・分数・根号は式 // 数式（1語まるごと。⠷ で始まる分数 ⠷⠼⠙⠰⠁⠌⠼⠉⠾ も）
         let j = i; while (j < s.length && s[j] !== '⠀') j++;
         // C(−3.4, 0)：カッコの中の「, 」のあとも式の続き
         for (;;) {
