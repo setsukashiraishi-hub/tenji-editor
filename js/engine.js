@@ -335,9 +335,29 @@
   }
 
   // prepareSumiji のあとの文を仮名にする。記号・絵文字の説明（\ue0d0…\ue0d1）は点訳者挿入符 ⦅ ⦆ にして、校正箇所の一覧に出す
+  // 文の終わりの語を、辞書の解析器が1字ずつの人名に分けたとき（厳正 → 厳｜正 イム タダシ、勇壮 → イサム タケシ。
+  // 見出し・表の欄・2マスあけの前）は、終わりに「。」を付けて解析し直し、その部分が人名でない1語になればそれを使う
+  function tokenizeEnd(tokenize, s) {
+    const r0 = tokenize(s);
+    let k = r0.length;
+    while (k > 0 && r0[k - 1].surface_form.length === 1 && r0[k - 1].pos_detail_1 === '固有名詞' && r0[k - 1].pos_detail_2 === '人名' && /[一-鿿々]/.test(r0[k - 1].surface_form)) k--;
+    if (r0.length - k < 2) return r0;
+    let off = 0;
+    for (let i = 0; i < k; i++) off += r0[i].surface_form.length;
+    const r1 = tokenize(s + '。');
+    const last = r1[r1.length - 1];
+    if (!last || last.surface_form !== '。') return r0;
+    let q = 0, i = 0;
+    for (; i < r1.length - 1 && q < off; i++) q += r1[i].surface_form.length;
+    const t = r1[i];
+    if (q !== off || i !== r1.length - 2 || !t || t.surface_form.length !== s.length - off || t.pos_detail_1 === '固有名詞') return r0;
+    r1.pop();
+    return r1;
+  }
+
   function symbolsToKana(p, tokenize, opts) {
     const o = Object.assign({}, opts, { tokenize });
-    if (p.indexOf(SYM_OPEN) < 0) return tokensToKana(tokenize(p), o);
+    if (p.indexOf(SYM_OPEN) < 0) return tokensToKana(tokenizeEnd(tokenize, p), o);
     const pieces = [];
     let rest = p, m;
     while ((m = SYM_PART_RE.exec(rest))) {
@@ -356,7 +376,7 @@
     for (const pc of pieces) {
       if (pc.text !== undefined) {
         if (!pc.text.trim()) { if (kana && !/ $/.test(kana)) kana += ' '; continue; }
-        const r = tokensToKana(tokenize(pc.text), o);
+        const r = tokensToKana(tokenizeEnd(tokenize, pc.text), o);
         if (kana && r.kana && !/ $/.test(kana) && !/^[。、，．？！?!」』）)〕］】”〉》]/.test(r.kana) && !/[「『（(〔［【“〈《]$/.test(kana)) kana += ' ';
         kana += r.kana;
         unresolved.push(...r.unresolved); checks.push(...r.checks);
@@ -725,7 +745,7 @@
       if (c === '答') return /^(?![えられ申弁案礼辞覆])[一-鿿ァ-ヺぁ-ゖ「（]/.test(rest) && (sp || off === 0) && /[。]$|[るたいだ]$/.test(rest.split(/\n/)[0]) ? sp + '答 ' : m;
       const ok = {
         '時': /^(?:[0-9０-９]|令和|毎週|毎月|毎日|平日|[月火水木金土日]曜)/,
-        '所': /^(?![属長在得要管有定持感見蔵轄為作以員帯信産領望業謂にがでをはもへとのやか])(?:[一-鿿ァ-ヺぁ-ゖ][^。]{0,20}(?:市|町|区|村|県|センター|館|ホール|会館|公民館|学校|室|病院|公園|駅|広場|役所|庁舎|会場|施設|寺|神社|教会|ビル|部屋|ルーム|コーナー|集会所|プラザ|グラウンド|グランド|体育館|図書館)|[一-鿿ァ-ヺ][^。]{0,12}[0-9０-９]+[-－‐])/,
+        '所': /^(?![属長在得要管有定持感見蔵轄為作以員帯信産領望業謂沢司化番用内論説収にがでをはもへとのやか])(?:[一-鿿ァ-ヺぁ-ゖ][^。]{0,20}(?:市|町|区|村|県|センター|館|ホール|会館|公民館|学校|室|病院|公園|駅|広場|役所|庁舎|会場|施設|寺|神社|教会|ビル|部屋|ルーム|コーナー|集会所|プラザ|グラウンド|グランド|体育館|図書館)|[一-鿿ァ-ヺ][^。]{0,12}[0-9０-９]+[-－‐])/,
         '対': /^(?![象策応話面照立抗戦決価外等処局岸向談比])(?:[一-鿿ァ-ヺ0-9０-９][^。]{0,20}(?:人|方|者|歳|才|生|児|世帯|在住|在勤|在学|家庭|親子|会員|女性|男性|以上|以下|まで))/,
         '定': /^[0-9０-９]/,
         '受': /^(?:[0-9０-９]{1,2}[\/／月（(]|随時|来年|今年|毎月|当日)/,
@@ -2896,7 +2916,11 @@
   const LEX_KANJI = /[一-鿿々〆ヶ㐀-䶿豈-鶴]/;
   // 発音のない部分の読み：オ段・ウ段のあとの「ウ」を長音にする（コウ → コー、チュウ → チュー）
   const lexPron = R => R.replace(/([オコゴソゾトドノホボポモヨロヲョォウクグスズツヅヌフブプムユルュゥヴ])ウ/g, '$1ー');
+  // パックの発音の列の長音は、読みの「ウ」のところだけ使う（UniDic の発音 ケーエー・オーウチ は、点字では ケイエイ・オオウチ）
+  const lexPronFrom = (R, P) => { let o = ''; for (let k = 0; k < R.length; k++) o += R[k] === 'ウ' && P[k] === 'ー' ? 'ー' : R[k]; return o; };
   const lexNounOk = t => (t.pos === '名詞' && !['非自立', '代名詞', '数'].includes(t.pos_detail_1) && !t.isNumber) || t.pos === '接頭詞' || t.word_type === 'UNKNOWN';
+  const lexStemOk = t => /^[一-鿿々]+$/.test(t.surface_form) && ((t.pos === '動詞' && t.conjugated_form === '体言接続特殊２') || (t.pos === '形容詞' && t.conjugated_form === 'ガル接続'));
+  const lexNumKan = t => t.pos === '名詞' && t.pos_detail_1 === '数' && !t.isNumber && /^[一二三四五六七八九十百千万〇]+$/.test(t.surface_form);
   const LEX_POS = { P: ['固有名詞', '人名'], L: ['固有名詞', '地域'], O: ['固有名詞', '組織'], G: ['固有名詞', '一般'], N: ['一般', '*'] };
   // 今の辞書の区切りに沿って、追加の辞書の語に合うところを探し、読みを直す。
   // 区切りの前後で読みが合う語はそのまま残し（日本｜赤十字社 の分かち書きを保つ）、読みの違う部分だけを1語にまとめる
@@ -2930,9 +2954,14 @@
           }
           continue;
         }
-        if (!single && (!tokens.slice(i, j + 1).every(lexNounOk) || tokens[i].pos_detail_1 === '接尾' || tokens[j].pos === '接頭詞')) continue;
+        // 漢数字の語（安倍晋三・安達二十三・田中経一）は、姓で始まる人名の見出しのときだけ含める（二十八 ツチヤ・第四 ダイシ のような見出しを数に付けない）
+        const numIn = !single && tokens.slice(i, j + 1).some(t => !lexNounOk(t) && lexNumKan(t));
+        // 辞書が知らない漢語を、動詞・形容詞の語幹に分けたもの（粘｜度 ネバ タビ、不｜織｜布 フ オ ヌノ、探｜傷）は、漢字だけの見出しなら合わせる
+        const stemIn = !single && /^[一-鿿々]+$/.test(surf) && tokens.slice(i, j + 1).some(lexStemOk);
+        if (!single && (!tokens.slice(i, j + 1).every(t => lexNounOk(t) || lexNumKan(t) || (stemIn && (lexStemOk(t) || (t.pos === '名詞' && t.pos_detail_1 === '非自立')))) || tokens[i].pos_detail_1 === '接尾' || tokens[j].pos === '接頭詞' || (stemIn && lexStemOk(tokens[j])))) continue;
         const e = lexGet(surf);
         if (!e) continue;
+        if (numIn && !(e.pos === 'P' && tokens[i].pos_detail_2 === '人名' && !lexNumKan(tokens[i]))) continue;
         if (!single && e.pos === 'V') continue;
         // 1字の見出し（識 サトル・吏 オサム・曹 トモガラ）は、名前の読みがふつうの語の字に付いてしまうので、
         // 「お延」「お勢」のように お のあとか、さん・様 などが続くときの人名だけ使う（振り仮名コーパスで確かめた）
@@ -2951,12 +2980,14 @@
       }
       if (!hit) { out.push(tokens[i]); i++; continue; }
       if (hit === 'done') { i = hitJ + 1; continue; }
-      // 前と後ろで読みが合う語は残す
-      let a = i, b = hitJ, R = hit.reading;
+      // 前と後ろで読みが合う語は残す。姓と名のあいだに空白のある人名の読み（Wikidata：井上厚史 イノウエ アツシ）は、切らずに1語にする
+      // 発音の列が空のときは読みと同じ（パックの決まり）。読みと同じ長さなら、前後を切るときに発音も同じだけ切る
+      let a = i, b = hitJ, R = hit.reading, PR = hit.pron || hit.reading;
+      const spaced = R.indexOf(' ') >= 0, sameLen = PR.length === R.length;
       const rd = t => (t.reading && t.reading !== '*' ? t.reading : null);
       const head = [], tail = [];
-      while (a < b && rd(tokens[a]) && R.startsWith(rd(tokens[a])) && R.length > rd(tokens[a]).length) { head.push(tokens[a]); R = R.slice(rd(tokens[a]).length); a++; }
-      while (b > a && rd(tokens[b]) && R.endsWith(rd(tokens[b])) && R.length > rd(tokens[b]).length) { tail.unshift(tokens[b]); R = R.slice(0, R.length - rd(tokens[b]).length); b--; }
+      while (!spaced && a < b && rd(tokens[a]) && R.startsWith(rd(tokens[a])) && R.length > rd(tokens[a]).length) { head.push(tokens[a]); PR = PR.slice(rd(tokens[a]).length); R = R.slice(rd(tokens[a]).length); a++; }
+      while (!spaced && b > a && rd(tokens[b]) && R.endsWith(rd(tokens[b])) && R.length > rd(tokens[b]).length) { tail.unshift(tokens[b]); PR = PR.slice(0, PR.length - rd(tokens[b]).length); R = R.slice(0, R.length - rd(tokens[b]).length); b--; }
       const whole = a === i && b === hitJ;
       const mid = tokens.slice(a, b + 1);
       const midSurf = mid.map(t => t.surface_form).join('');
@@ -2967,7 +2998,7 @@
       if (head.length && /^ノ[^ウー]./.test(R) && !/[の之乃ノ]/.test(midSurf) && !/^ノ/.test(rd(mid[0]) || '') && !/^[野能濃農脳納延登望残喉飲乗伸述宣罵則法暖遁]/.test(midSurf)) {
         const h = head[head.length - 1], hr = rd(h);
         head[head.length - 1] = { ...h, reading: hr + 'ノ', pronunciation: (h.pronunciation && h.pronunciation !== '*' ? h.pronunciation : hr) + 'ノ', lex: true };
-        R = R.slice(1); noBreak = true;
+        R = R.slice(1); PR = PR.slice(1); noBreak = true;
       }
       const p = LEX_POS[hit.pos] || null;
       // 一部だけを直すとき（普通名詞）は、今の辞書の品詞（接尾語など）のままにして、分かち書きを変えない（任命権者）
@@ -2975,16 +3006,19 @@
       const merged = {
         ...mid[0],
         surface_form: midSurf, basic_form: midSurf,
-        reading: R, pronunciation: whole ? (hit.pron || lexPron(R)) : lexPron(R),
+        reading: R, pronunciation: sameLen ? lexPronFrom(R, PR) : whole ? (hit.pron || lexPron(R)) : lexPron(R),
         pos: p && !keepPos ? '名詞' : mid[0].pos, pos_detail_1: p && !keepPos ? p[0] : mid[0].pos_detail_1, pos_detail_2: p && !keepPos ? p[1] : mid[0].pos_detail_2,
         word_type: 'KNOWN', lex: true, lexAlts: whole && hit.alts.length ? hit.alts : null, lexBreak: noBreak
       };
       if (!p && hit.pos === 'V' && mid.length === 1) Object.assign(merged, { pos: mid[0].pos });
       // 人名で、字にない「の」が読みの中にある（源頼朝 ミナモトノヨリトモ）ときは、「の」のあとで区切る
-      const pm = whole && hit.pos === 'P' && !/[の之乃ノ]/.test(midSurf) ? /^(.{2,}?ノ)(.{2,})$/.exec(merged.pronunciation) : null;
+      const pm = whole && !spaced && hit.pos === 'P' && !/[の之乃ノ]/.test(midSurf) ? /^(.{2,}?ノ)(.{2,})$/.exec(merged.pronunciation) : null;
       if (pm && moraCount(pm[1]) >= 3 && moraCount(pm[2]) >= 2) Object.assign(merged, { reading: pm[1] + ' ' + pm[2], pronunciation: pm[1] + ' ' + pm[2] });
       out.push(...head, merged, ...tail);
       i = hitJ + 1;
+      // 漢数字で終わる人名のあとの 元（安倍晋三元首相）：辞書が数＋元（ゲン）にしたものは 元（モト）
+      const nx = tokens[i];
+      if (hit.pos === 'P' && nx && nx.surface_form === '元' && nx.pos_detail_2 === '助数詞') tokens[i] = { ...nx, pos: '接頭詞', pos_detail_1: '名詞接続', pos_detail_2: '*', reading: 'モト', pronunciation: 'モト' };
     }
     return out;
   }

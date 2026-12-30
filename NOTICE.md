@@ -14,6 +14,9 @@
 | パック | もとにしたもの | ライセンス |
 |---|---|---|
 | 日本語の読みの辞書（一般の語・人名・地名・会社や作品など） | [UniDic](https://clrd.ninjal.ac.jp/unidic/)（国立国語研究所）cwj 202512、[SudachiDict](https://github.com/WorksApplications/SudachiDict) 20261015、[mecab-ipadic-NEologd](https://github.com/neologd/mecab-ipadic-neologd)、[日本郵便 郵便番号データ](https://www.post.japanpost.jp/zipcode/download.html) | UniDic：BSD（GPL・LGPL との選択）、SudachiDict：Apache License 2.0（UniDic・NEologd を含む）、NEologd：Apache License 2.0（はてなキーワード・郵便番号データ・日本全国駅名一覧・人名データを含む）、郵便番号データ：日本郵便は著作権を主張していません |
+| 日本語の読みの辞書に足した語（人名・地名・寺社・駅・学校・作品など） | [Wikidata](https://www.wikidata.org/) のかな表記（[P1814](https://www.wikidata.org/wiki/Property:P1814)）と日本語の見出し（2026年12月に取得） | CC0 1.0（パブリック・ドメイン） |
+| 日本語の読みの辞書に足した語（専門用語・複合語） | 国立国会図書館 NDLラボ「[振り仮名注釈コーパス（書誌データコーパス）](https://github.com/ndl-lab/huriganacorpus-ndlbib)」（本のタイトル約1,650万件の読み）から、5回以上・9割以上が同じ読みになる語を選び、点字の書き方（づ・ぢ、長音）に直したもの | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)（© 国立国会図書館。語を選び、読みの書き方を変えて使っています） |
+| 日本語：小説・古い文章の読み | 国立国会図書館 NDLラボ「[振り仮名注釈コーパス（青空文庫コーパス）](https://github.com/ndl-lab/huriganacorpus-aozora)」の学習用の部分から、2作品以上で9割以上が同じ読みになる語 | No Copyright（著作権の制限なし） |
 | 外国語の点字 | [liblouis](https://github.com/liblouis/liblouis) 3.39.0（コミット 011cfb3）を Emscripten で WebAssembly にしたものと、liblouis の点字の表 | GNU Lesser General Public License 2.1 以降。ビルドに使ったソースは `packs/src/liblouis-3.39.0-src.tar.gz`、作り方は `tools/build-liblouis.sh` |
 
 `js/kanji-yomi.js`（1字の漢字の読み、約1,840字）は、上の UniDic・SudachiDict・NEologd の1字の見出しから、エディタの辞書が1字だけでは読めない漢字の読みを選んだものです（UniDic：BSD、SudachiDict・NEologd：Apache License 2.0）。
@@ -36,6 +39,7 @@
 
 日本語の辞書は、エディタに入っている辞書（IPA辞書）と読みが違う語・ない語だけを集め、大きな辞書どうしの読みを照らし合わせたうえで、
 公式の点字データ（約164万行）に出てくる読みで確かめて作りました（点字データそのものはパックにも入れていません）。
+発音の列の長音（ー）は、[Unihan](https://www.unicode.org/charts/unihan.html) の音読み・訓読み（kJapaneseOn・kJapaneseKun）と振り仮名注釈コーパスの字ごとの読みで見出しを字の読みに分け、1字の読みの中の「ウ」だけを長音にしています（大内 オオウチ、高知 コーチ）。
 
 # 読みの直しの表（エディタに入っているもの）
 
