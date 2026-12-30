@@ -4927,6 +4927,8 @@
       if (/^(狩り|狩)$/.test(surf) && p1 && p1.pos === '名詞' && p1.pos_detail_1 !== '数' && /[一-鿿々ぁ-ゖァ-ヺ]$/.test(p1.surface_form)) return { surface: surf, kana: 'ガリ', options: ['ガリ', 'カリ'], attach: true };
       // 「下校後から」「帰宅後に」：サ変の名詞のすぐあとの 後 はゴ（アト にしない）
       if (surf === '後' && t.pos === '名詞' && p1 && p1.pos === '名詞' && p1.pos_detail_1 === 'サ変接続' && /^[一-鿿]{2}$/.test(p1.surface_form) && n1 && /^(から|に|は|も|の|、)$/.test(n1.surface_form)) return { surface: surf, kana: 'ゴ', options: ['ゴ', 'アト'], attach: true };
+      // 「謎めいた」「春めく」「冗談めかして」：名詞のあとの めく・めかす は続ける（ナゾメイタ 30：0、ジョーダンメカシ 40：0）
+      if (/^(めく|めかす)$/.test(t.basic_form) && t.pos === '動詞' && p1 && p1.pos === '名詞' && /^め[いかきくけこっさしすせそ]/.test(surf)) return { surface: surf, kana: t.reading || toKatakana(surf), attach: true };
       // 「全国初の」「史上初の」：初めてを言う 初 は区切る（ゼンコク ハツノ、シジョー ハツ。点字データ 3：0・8：1）
       if (surf === '初' && t.pos_detail_1 === '接尾' && p1 && /^(全国|史上|日本|世界|県内|国内|市内|区内|町内|東海|中部|地域|業界|県|市|区|当社|わが国|我が国|アジア|国|東日本|西日本|関西|関東|九州)$/.test(p1.surface_form) && n1 && /^(の|と|で|に|を)$/.test(n1.surface_form)) return { surface: '初', kana: 'ハツ', options: ['ハツ', 'ショ'], brk: true };
       // 「年少・年中・年長」：幼稚園の学年の 年中 はネンチュー（年中無休 はネンジュー）
