@@ -3130,9 +3130,19 @@
         const numIn = !single && tokens.slice(i, j + 1).some(t => !lexNounOk(t) && lexNumKan(t));
         // 辞書が知らない漢語を、動詞・形容詞の語幹に分けたもの（粘｜度 ネバ タビ、不｜織｜布 フ オ ヌノ、探｜傷）は、漢字だけの見出しなら合わせる
         const stemIn = !single && /^[一-鿿々]+$/.test(surf) && tokens.slice(i, j + 1).some(lexStemOk);
-        if (!single && (!tokens.slice(i, j + 1).every(t => lexNounOk(t) || lexNumKan(t) || (stemIn && (lexStemOk(t) || (t.pos === '名詞' && t.pos_detail_1 === '非自立')))) || tokens[i].pos_detail_1 === '接尾' || tokens[j].pos === '接頭詞' || (stemIn && lexStemOk(tokens[j])))) continue;
-        const e = lexGet(surf);
+        const strictOk = !(!single && (!tokens.slice(i, j + 1).every(t => lexNounOk(t) || lexNumKan(t) || (stemIn && (lexStemOk(t) || (t.pos === '名詞' && t.pos_detail_1 === '非自立')))) || tokens[i].pos_detail_1 === '接尾' || tokens[j].pos === '接頭詞' || (stemIn && lexStemOk(tokens[j]))));
+        let e = lexGet(surf);
         if (!e) continue;
+        // 種類 x（SudachiDict の、今の辞書が2語以上に分ける語：あと払い・すげ笠・こけら葺き）は、名詞でない語（払い・葺き）を含んでもよい。
+        // ただし、最後の語が動詞・形容詞で、あとに ます・た・て などが続く（あと払いました）ときや、句読点・記号をはさむときは使わない
+        if (!strictOk) {
+          if (e.kind !== 'x') { let ex = null; for (const L of LEXES.values()) { const e2 = lexGet1(L, surf); if (e2 && e2.kind === 'x') { ex = e2; break; } } if (ex) e = ex; }
+          const nx = tokens[j + 1], last = tokens[j];
+          const xOk = e.kind === 'x' && !single && tokens.slice(i, j + 1).every(t => t.pos !== '記号' && !/\s/.test(t.surface_form)) && tokens[i].pos !== '助詞' && tokens[i].pos !== '助動詞' &&
+            !(/^(動詞|形容詞|助動詞)$/.test(last.pos) && nx && (/^(助動詞|動詞)$/.test(nx.pos) || (nx.pos === '助詞' && /^(て|で|ば|たり|ながら|つつ|ちゃ|じゃ)$/.test(nx.surface_form)))) &&
+            !(last.pos === '動詞' && !/^連用/.test(last.conjugated_form || ''));
+          if (!xOk) continue;
+        }
         // （漢数字で始まる人名は、姓と名のあいだに空白のある読みで、漢数字でない字を含む見出しだけ：十六夜咲夜 イザヨイ サクヤ）
         if (numIn && !(e.pos === 'P' && ((tokens[i].pos_detail_2 === '人名' && !lexNumKan(tokens[i])) || (/ /.test(e.reading) && /[^一二三四五六七八九十百千万〇]/.test(surf))))) continue;
         if (!single && e.pos === 'V') continue;
@@ -3436,6 +3446,8 @@
         (/^(形容詞|副詞|連体詞|助詞|助動詞)$/.test(p.pos) || (p.pos === '動詞' && !/^連用/.test(p.conjugated_form || '')) || /^(副詞可能|代名詞)$/.test(p.pos_detail_1) || (p.pos_detail_1 === '接尾' && /^(時間|分|日間|年間|週間|か月|ヶ月|カ月|秒)$/.test(p.surface_form)) ||
          /^(あまり|余り|全然|まだ|もう|よく|すぐ|もっと|ほとんど|たまに|時々|ときどき|万一|万が一|むしろ|やはり|やっぱり|ずっと|ただ|特に|とくに|結局|本当は|実は)$/.test(p.surface_form) || (p.surface_form === '一' && tokens[i - 2] && tokens[i - 2].surface_form === '万')) &&
         !(p.pos === '助詞' && p.surface_form === 'の' && /^(人|者|子)$/.test(t.surface_form) && tokens[i - 2] && tokens[i - 2].pos_detail_2 === '地域') &&
+        !(/^[かヵヶカケ箇]$/.test(p.surface_form) && /^(所|国|月|条)$/.test(t.surface_form)) && // 「か所」「か国」：数が抜けた助数詞（ハローワーク　か所で実施）
+
         (n.pos === '助詞' || n.pos === '助動詞' || n.pos === '記号' || /^(です|でし|だ|だっ|で)$/.test(n.surface_form))) {
         const k = SOLO_KUN[t.surface_form]; tokens[i] = { ...t, pos_detail_1: '一般', reading: k, pronunciation: k, timeSep: true }; continue;
       }
