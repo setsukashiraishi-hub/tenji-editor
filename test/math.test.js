@@ -250,6 +250,8 @@ const { getTokenizer, engine: E } = require('./harness');
     ['∬_D f dxdy', '⠰⠮⠮⠰⠠⠙⠋⠙⠭⠙⠽', '二重積分は ⠮ を重ねる。dxdy は英単語でない'],
     ['arg z = π/4', '⠰⠁⠗⠛⠵⠒⠒⠷⠈⠏⠌⠼⠙⠾', 'arg は関数の名前'],
     ['ℤ/nℤ', '⠰⠷⠸⠠⠵⠌⠝⠸⠠⠵⠾', '剰余類の nℤ を分母の外に出さない'],
+    ['△ABC において、cos B', '⠰⠉⠕⠎⠠⠃', '三角形の角の cos B も式'],
+    ['sin A = 3/5', '⠰⠎⠊⠝⠠⠁⠒⠒⠷⠼⠉⠌⠼⠑⠾', 'sin A'],
   ]) { const c = cells(src); assert.ok(c.endsWith(want), why + ': ' + c); n++; }
   for (const c of ['⠰⠛⠂⠋⠦⠭⠴⠒⠒⠛⠦⠋⠦⠭⠴⠴', '⠰⠈⠽⠂⠈⠋', '⠰⠙⠑⠞⠦⠘⠞⠠⠁⠴⠒⠒⠼⠚', '⠰⠳⠳⠁⠢⠃⠳⠳⠖⠖⠳⠳⠁⠳⠳⠢⠳⠳⠃⠳⠳', '⠰⠠⠑⠠⠷⠠⠭⠾⠄']) { const k = E.brailleToKana(c); assert.ok(/^⟮[^⟯]+⟯$/.test(k.replace(/\ue0f0/g, '')), '数式として読み戻す: ' + c + ' → ' + k); n++; }
   console.log(`math: all passed (${n})`);

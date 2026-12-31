@@ -2569,7 +2569,8 @@
       const trans = /[A-Z]ᵀ|ᵗ[A-Z]/.test(t); // 転置行列 Aᵀ・ᵗA
       const comp = /[A-Za-zα-ωΑ-Ω)][ 　]*∘[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t); // 写像の合成 g∘f・ψ∘φ
       const norm = /‖[^‖\s]*[A-Za-zα-ω][^‖]*‖/.test(t) && (t.match(/‖/g) || []).length % 2 === 0; // ノルム ‖v‖
-      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || trans || comp || norm || /∂[A-Za-zα-ω]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-z]|[A-Z]{2,3})\u0304|\)\u0304|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
+      const trigA = /(?:^|[^A-Za-z])(?:sin|cos|tan)[ 　]?(?:[A-Z]|∠[A-Z]{1,3})(?![A-Za-z])/.test(t); // 三角形の角の cos B・sin A
+      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || trans || comp || norm || trigA || /∂[A-Za-zα-ω]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-z]|[A-Z]{2,3})\u0304|\)\u0304|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
       const binary = /[0-9A-Za-z)\]}²³½¼¾⅐-⅞α-ωΑ-Ω∞°\u20d7][+×·⋅∘=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡][-−－±∓]?[0-9A-Za-z(\[{√½¼¾⅐-⅞α-ωΑ-Ω∞△∠|]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
       const alg = !strong && isAlgebra(t);
       if (!strong && !binary && !alg) continue;
@@ -3014,7 +3015,7 @@
       ['⠨⠖', '∉'], ['⠖⠂', '⊂'], ['⠖', '∈'], ['⠬', '∪'], ['⠩', '∩'], ['⠀⠒⠕⠀', '→'], ['⠀⠍⠕⠙⠀', ' mod ']]; // 集合の記号・矢印（『集合への30講』『微分積分30講』）
     const atEnd = end => end !== undefined && end.split('|').some(e => w.slice(i, i + e.length).join('') === e); // 「|」で区切った終わりのどれか（半開区間）
     // 関数の名前のあとに文字が続くとき（sinx・cosxcosx）は空白をはさむ（sinh と読まない。分数のまとまりも切れる）
-    const fnSpace = t => t.replace(/(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)(?=[a-zα-ω])/g, '$1 ').replace(/(?<=[a-zα-ω])(?<!arc|ar)(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|exp)(?= )/g, ' $1');
+    const fnSpace = t => t.replace(/(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)(?=[a-zα-ωA-Z])/g, '$1 ').replace(/(?<=[a-zα-ω])(?<!arc|ar)(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|exp)(?= )/g, ' $1');
     function seq(end) {
       let out = '', prevOp = true, lastFrac = false;
       while (i < w.length && !atEnd(end)) {
@@ -3109,7 +3110,7 @@
     // 写像の合成 g∘f ⠰⠛⠂⠋・ψ∘φ ⠰⠈⠽⠂⠈⠋（『集合への30講』）：1字の文字 ⠂ 1字の文字
     if (/^⠰(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿])⠂(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿])(?:$|⠦|⠒⠒|⠨⠒|⠂(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿]))/.test(t)) return true; // 大文字の A,B は英語の「,」のことがあるので入れない
     // 「sin x」「log x」「arctan x」「ln x」：関数の名前＋変数1字（x・y・z・θ）だけの語（英語の語 cost・logs・sine にならない字だけ）
-    if (/^⠰(?:⠁⠗⠉)?(?:⠎⠊⠝|⠉⠕⠎|⠞⠁⠝)⠓?(?:⠭|⠽|⠵|⠈⠹|⠈⠁|⠈⠃)$|^⠰(?:⠇⠕⠛|⠇⠝|⠑⠭⠏)(?:⠭|⠽|⠵|⠈⠹)$/.test(t)) return true;
+    if (/^⠰(?:⠁⠗⠉)?(?:⠎⠊⠝|⠉⠕⠎|⠞⠁⠝)⠓?(?:⠭|⠽|⠵|⠈⠹|⠈⠁|⠈⠃|⠠[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵])$|^⠰(?:⠇⠕⠛|⠇⠝|⠑⠭⠏)(?:⠭|⠽|⠵|⠈⠹)$/.test(t)) return true; // 三角形の角の cos B も
     // 「傾き ⠰⠈⠁ の直線」：ギリシャ文字1字だけの語（外字符＋⠈・⠨＋字）も式として読む（数学の点字の本）
     if (/^⠰[⠈⠨][⠁⠃⠛⠙⠑⠵⠱⠹⠊⠅⠇⠍⠝⠭⠕⠏⠗⠎⠞⠥⠋⠯⠽⠺]$/.test(t)) return true;
     // 「2a²+ab」：数のあとの外字符＋a〜j の文字に、累乗・演算記号が続く
@@ -6681,6 +6682,8 @@
       // 「ウェブサイトか問でご確認ください」：記事の印の 問 は トイアワセ（広報なごやの点字 17 か所）
       if (surf === '問' && n1 && /^(で|に|へ|の)$/.test(n1.surface_form) && p1 && /^(か|や|・|、)$/.test(p1.surface_form)) return R('トイアワセ', 'トイ');
       // 足跡を残す・足跡をたどる（業績）は ソクセキ（点字データ 7 か所）。雪の上の足跡は アシアト
+      // 「ヘレン・ケラーの足跡を伝える」：人の名前の のあとの 足跡 も ソクセキ（名古屋市会だよりの点字）
+      if (surf === '足跡' && p1 && p1.surface_form === 'の' && p2 && (p2.pos_detail_2 === '人名' || p2.nameWord || (/^[ァ-ヺー]{2,}$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === '・')) && n1 && /^(を|が|は|に|と|も)$/.test(n1.surface_form)) return R('ソクセキ', 'アシアト');
       if (surf === '足跡' && n1 && /^(を|が)$/.test(n1.surface_form) && n2 && /^(残|遺|たど|辿|振り返|ふりかえ)/.test(n2s) && /(界|分野|歴史|史上|業績|多くの|大きな|偉大な|輝かしい|数々の|先人|功績|生涯|人生|発展)/.test(tokens.slice(Math.max(0, i - 6), i).map(x => x.surface_form).join('')) && !/(雪|砂|泥|地面|床|浜|廊下|畳|庭|動物|獣|鹿|熊|犬|猫|鳥|靴|井戸)/.test(tokens.slice(Math.max(0, i - 15), i).map(x => x.surface_form).join(''))) return R('ソクセキ', 'アシアト');
       // 「瀬戸線が通っており」：線路・道が 通る は トオル（点字データ）
       if (/^通っ$/.test(surf) && t.pos === '動詞' && p1 && p1.surface_form === 'が' && p2 && /(線|道|道路|鉄道|バス|電車|列車|街道|国道|川|トンネル|管|パイプ)$/.test(p2.surface_form)) return R('トオッ', 'カヨッ');
