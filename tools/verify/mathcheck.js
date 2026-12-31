@@ -17,7 +17,7 @@ const GRK = { '⠁': 'α', '⠃': 'β', '⠛': 'γ', '⠙': 'δ', '⠑': 'ε', '
 const OPS = [['⠔⠔⠒⠒', '≦'], ['⠢⠢⠒⠒', '≧'], ['⠀⠒⠕⠀', '→'], ['⠀⠍⠕⠙⠀', 'mod'], ['⠍⠕⠙⠀', 'mod'], ['⠂⠂⠂', '…'], ['⠖⠖', '≦'], ['⠲⠲', '≧'], ['⠨⠒', '≠'], ['⠐⠒', '≒'], ['⠐⠂', ':'],
   ['⠶⠶', '≡'], ['⠒⠒', '='], ['⠌⠌', '÷'], ['⠔⠔', '<'], ['⠢⠢', '>'], ['⠢⠔', '±'], ['⠔⠢', '∓'], ['⠨⠖', '∉'], ['⠨⠄', '∀'], ['⠨⠢', '∃'], ['⠨⠚', '∇'], ['⠖⠂', '⊂'], ['⠖⠒', '⊆'], ['⠂⠀', ','], ['⠸⠀', '|'],
   // 筑波技術短期大学テクノレポート No.4 の対照表：∥ ⠰⠆・⊥ ⠴⠄・⊃ ⠐⠲・⊇ ⠒⠲・≃ ⠐⠤⠒・≅ ⠐⠤⠒⠒（∼ に線を足す組み立て）
-  ['⠐⠤⠒⠒', '≅'], ['⠐⠤⠒', '≃'], ['⠰⠆', '∥'], ['⠴⠄', '⊥'], ['⠐⠲', '⊃'], ['⠒⠲', '⊇'],
+  ['⠐⠤⠒⠒', '≅'], ['⠐⠤⠒', '≃'], ['⠰⠆', '∥'], ['⠴⠄', '⊥'], ['⠐⠲', '⊃'], ['⠒⠲', '⊇'], ['⠠⠄', '∽'], // 相似 ∽ ⠠⠄（No.8 の表 78、数学検定）
   ['⠢', '+'], ['⠔', '-'], ['⠡', '×'], ['⠖', '∈'], ['⠬', '∪'],
   ['⠄', '·'], ['⠂', '∘']]; // かけ算・内積の点（『微分積分30講』(x²·x)′ ⠦⠭⠘⠼⠃⠄⠭⠴⠤）・写像の合成 g∘f ⠛⠂⠋（『集合への30講』）
 function decode(cells) {
@@ -93,6 +93,7 @@ function decode(cells) {
       if (c === '⠈' && w[i + 1] === '⠉') { r = r.concat(['\u0304']); i += 2; endNum = false; continue; }
       if (c === '⠈' && w[i + 1] === '⠒') { r = r.concat(['\u0303']); i += 2; endNum = false; continue; }
       if (c === '⠈' && w[i + 1] === '⠓') { r = r.concat(['\u0302']); i += 2; endNum = false; continue; }
+      if (c === '⠈' && w[i + 1] === '⠄' && w[i + 2] === '⠈' && w[i + 3] === '⠄') { r = r.concat(['\u0308']); i += 4; endNum = false; continue; }
       if (c === '⠈' && w[i + 1] === '⠄') { r = r.concat(['\u0307']); i += 2; endNum = false; continue; }
       return r;
     }
@@ -101,7 +102,9 @@ function decode(cells) {
   function seq(end) {
     const r = []; let lastNum = false;
     while (i < w.length && !(end && end.split('|').some(e => w.slice(i, i + e.length).join('') === e))) {
-      const op = OPS.find(([b]) => w.slice(i, i + b.length).join('') === b);
+      let op = OPS.find(([b]) => w.slice(i, i + b.length).join('') === b);
+      // ⠬ は ∪ と 三角形 △ の両方：演算記号のあと・式の頭で大文字が続くときは △（△ABC∽△DEF ⠬⠠⠠⠁⠃⠉⠠⠄⠬⠠⠠⠙⠑⠋。数学検定の点字）
+      if (op && op[0] === '⠬' && w[i + 1] === '⠠' && (!r.length || OPS.some(([, v]) => v === r[r.length - 1]))) op = null;
       // 「(mod 3)」：カッコのすぐあとの mod は、前をあけずにあとを1マスあける
       if (op && op[0] === '⠍⠕⠙⠀' && w[i - 1] !== '⠦') { /* 文字の m・o・d として読む */ } else
       if (op && (r.length || /^[+\-±]$/.test(op[1]) || op[1] === '…' || (op[0] === '⠍⠕⠙⠀' && w[i - 1] === '⠦'))) { r.push(op[1]); i += op[0].length; lastNum = false; endNum = false; continue; }
@@ -134,7 +137,7 @@ function printTokens(text) {
     .replace(/(?<![A-Za-z0-9])([₀-₉ₙₖᵣₘ]+)([CPH])([₀-₉ₙₖᵣₘ]+)/g, (m, a, k, b) => k + '(' + Array.from(a).map(c => SUBC[c]).join('') + ',' + Array.from(b).map(c => SUBC[c]).join('') + ')')
     .replace(/(?<![A-Za-z0-9.])([0-9]+|[nmk])([CP])([0-9]+|[rk])(?![A-Za-z0-9])/g, '$2($1,$3)');
   // 上の横線の付いた字（Ā）は字＋横線、文字の前に書いた矢印（→a）と文字の上の矢印（a⃗）はベクトル：字＋矢印
-  t = t.replace(/[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏᾱŶŷ]/g, c => c.normalize('NFD')).replace(/\u0305/g, '\u0304').replace(/(^|[ 　|(（,，=＝+＋\-−])→([A-Za-z]{1,2})(?![A-Za-z0-9(₀-₉])/g, '$1$2⃗');
+  t = t.replace(/[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ]/g, c => c.normalize('NFD')).replace(/\u0305/g, '\u0304').replace(/(^|[ 　|(（,，=＝+＋\-−])→([A-Za-z]{1,2})(?![A-Za-z0-9(₀-₉])/g, '$1$2⃗');
   t = t.replace(/⋅/g, '·').replace(/∬/g, '∫∫').replace(/∭/g, '∫∫∫').replace(/\.\.\./g, '…').replace(/⋯/g, '…').replace(/≤/g, '≦').replace(/≥/g, '≧').replace(/∑/g, 'Σ');
   const r = [];
   const A = Array.from(t);
