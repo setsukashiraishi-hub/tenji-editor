@@ -568,8 +568,79 @@
     s = s.replace(/(?:[0-9A-Za-z^_{}()+\-=<>.,| ]*\\(?:[dt]?frac|sqrt|binom|alpha|beta|gamma|delta|theta|lambda|mu|pi|sigma|omega|times|div|pm|le|leq|ge|geq|neq|infty|int|sum|cdots|ldots|in|subset|cup|cap)\b[0-9A-Za-z^_{}()+\-=<>.,|\\ ]*)+/g, m => /\\/.test(m) ? texToLinear(m) : m);
     return s;
   }
+  // ルビ（base《rb》）を辞書の読みと比べる。同じなら ''（ルビを外す）、前後の語が辞書の読みと同じなら、違う部分だけの ｜語《読み》 の形、
+  // 使わないときは null（memo：文書のほかの所に使うかどうかを決めるとき。辞書の1語のふつうの語は使わない）
+  function rubyNarrow(base, rb0, tokenize, memo) {
+    let toks = null; try { toks = tokenize(base); } catch (e) { toks = null; }
+    if (!toks || !toks.length || toks.map(t => t.surface_form).join('') !== base) return null;
+    const R = rb0.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)), rd = toks.map(t => t.reading && t.reading !== '*' ? t.reading : '');
+    // このアプリの読み（前後の決まりで読んだもの。二人 → フタリ）と、長音をそろえて比べる
+    const lv = x => x.replace(/([オコゴソゾトドノホボポモヨロョォ])ウ/g, '$1ー').replace(/([クグスズツヌフブプムユルュゥ])ウ/g, '$1ー').replace(/([エケゲセゼテデネヘベペメレ])イ/g, '$1イ');
+    let eng = ''; try { eng = tokensToKana(toks.map(t => ({ ...t })), { tokenize }).kana.replace(/[\s　]/g, ''); } catch (e) { eng = ''; }
+    if (eng && lv(eng) === lv(R)) return memo ? null : '';
+    if (rd.join('') === R && !memo) return null; // 辞書の語の読みと同じでも、このアプリの読みが違う（二人《ににん》 → フタリ）ときはルビのまま
+    if (rd.join('') === R) return null;
+    if (memo && toks.length === 1 && toks[0].word_type === 'KNOWN' && toks[0].pos_detail_1 !== '固有名詞') return null;
+    let k = 0, pre = ''; while (k < toks.length - 1 && rd[k] && R.startsWith(pre + rd[k])) { pre += rd[k]; k++; }
+    let m = toks.length, suf = ''; while (m - 1 > k && rd[m - 1] && R.slice(pre.length).endsWith(rd[m - 1] + suf) && R.length - pre.length - (rd[m - 1] + suf).length >= 1) { suf = rd[m - 1] + suf; m--; }
+    const mid = toks.slice(k, m).map(t => t.surface_form).join(''), midR = R.slice(pre.length, R.length - suf.length);
+    if (!mid || !midR) return null;
+    // ひらがなのルビはひらがなで返す（長音の扱いを今のルビの処理にまかせる）
+    const midOut = /^[ぁ-ゖー・]+$/.test(rb0) ? midR.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)) : midR;
+    return toks.slice(0, k).map(t => t.surface_form).join('') + '｜' + mid + '《' + midOut + '》' + toks.slice(m).map(t => t.surface_form).join('');
+  }
+  function rubyPrepass(text, tokenize) {
+    const kat = x => x.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+    return text.replace(/([|｜]?)([一-鿿々〆ヶ]{1,12})《([ぁ-ゖァ-ヺー・]{1,24})》/g, (m, bar, base, rb, off, all) => {
+      const after = all.slice(off + m.length);
+      // 送り仮名（落《お》として・思《おも》う・微笑《ほほえ》む）：親字と送り仮名を辞書で引いた1語の読みが、ルビで始まりルビより長いときはルビを外す
+      const hira = /^[ぁ-ゖ]+/.exec(after);
+      if (hira && /^[ぁ-ゖー]+$/.test(rb)) {
+        let t0 = null; try { t0 = tokenize(base + hira[0])[0]; } catch (e) { t0 = null; }
+        const r0 = t0 && t0.reading && t0.reading !== '*' ? t0.reading : '';
+        if (t0 && t0.surface_form.length > base.length && t0.surface_form.startsWith(base) && r0.startsWith(kat(rb)) && r0.length > rb.length) return base;
+      }
+      // 語の一部だけのルビ（一｜決《けつ》しました・一｜脚《きゃく》）：前の漢字と合わせた語の読みがルビで終わるなら、ルビを外して語として読む（イッケツ）
+      const prevK = /[一-鿿々〆ヶ]{1,3}$/.exec(all.slice(0, off));
+      if (bar && prevK && /^[ぁ-ゖー]+$/.test(rb)) {
+        let tt = null; try { tt = tokenize(prevK[0] + base); } catch (e) { tt = null; }
+        const last = tt && tt[tt.length - 1], rl = last && last.reading && last.reading !== '*' ? last.reading : '';
+        if (last && last.surface_form.length > base.length && last.surface_form.endsWith(base) && rl.endsWith(kat(rb))) return base;
+        // 数＋助数詞（一｜脚《きゃく》）：このアプリの読み（1キャク）がルビで終わるなら外す
+        let eng = ''; try { eng = tokensToKana(tt.map(t => ({ ...t })), { tokenize }).kana.replace(/[\s　]/g, ''); } catch (e) { eng = ''; }
+        if (eng && eng.endsWith(kat(rb))) return base;
+      }
+      // 漢数字で始まる語のルビ（一騎《いっき》・三人《さんにん》）が数の読みで始まるときは、ルビを外して数字の書き方にまかせる（点字は 1キ ウチ）
+      if (/^[一二三四五六七八九十百千]/.test(base) && /^(いち|いっ|に|さん|さ|し|よん|よっ|よ|ご|ろく|ろっ|しち|なな|はち|はっ|きゅう|く|じゅう|じゅっ|じっ|ひゃく|ひゃっ|せん|ぜん)/.test(rb) && !/^(ひと|ふた|みっ|よっつ|いつ|むっ|なな|やっ|ここの|とお)/.test(rb)) {
+        let tt = null; try { tt = tokenize(base); } catch (e) { tt = null; }
+        let eng = ''; try { eng = tt ? tokensToKana(tt.map(t => ({ ...t })), { tokenize }).kana.replace(/[\s　]/g, '') : ''; } catch (e) { eng = ''; }
+        if (/^[0-9]/.test(eng)) return base; // このアプリも数字で書く（1キ・3ニン）。二人 → フタリ のように数字にしない語はルビのまま
+      }
+      if (/^[ぁ-ゖー・]+$/.test(rb) || /^[ァ-ヺー・]+$/.test(rb)) {
+        const nr = base.length >= 2 ? rubyNarrow(base, rb, tokenize, false) : null;
+        if (nr === '') return base;
+        if (nr) return nr;
+      }
+      return '｜' + base + '《' + rb + '》';
+    });
+  }
   function sumijiToKana(text, tokenize, opts, noLabel) {
     KYU_DOC = !!(opts && opts.kyu); // 旧仮名の文書（app が文書ごとに決める）
+    // 文書のルビ（app が文書ごとに集める）。辞書の1語のふつうの語（二人《ににん》・関係《かかりあい》・出来《しゅったい》）は、その所だけのルビのことが多いので使わない。
+    // 名前など（光辰《みつとき》：辞書が 光＋辰 に分ける語、人名・地名の語）だけ、ルビのない所にも使う。辞書の読みと同じ前後の部分（保本登 の 登）はそのまま
+    if ((opts && opts.rubyMap || null) !== RUBY_MAP) {
+      RUBY_MAP = opts && opts.rubyMap || null; RUBY_KEYS = [];
+      if (RUBY_MAP && typeof tokenize === 'function') {
+        for (const [base, rb0] of RUBY_MAP) {
+          const nr = rubyNarrow(base, rb0, tokenize, true);
+          if (nr) RUBY_KEYS.push([base, new RegExp('(?<![|｜])' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![一-鿿々〆ヶ]*《)', 'g'), nr]);
+        }
+        RUBY_KEYS.sort((a, b) => b[0].length - a[0].length);
+      }
+    }
+    // この行のルビ（明智小五郎《あけちこごろう》・青山墓地《あおやまぼち》）：このアプリの読みと同じなら、ルビを外して辞書の語の切れ目で書く（アケチ コゴロー）。
+    // 送り仮名が続く1字のルビ（落《お》として）は、ルビを外して送り仮名ごと読む。残すルビは ｜親字《読み》 の形にして、外した親字をあとのルビの親字に含めない
+    if (typeof tokenize === 'function' && /《/.test(text)) text = rubyPrepass(String(text), tokenize);
     if (!noLabel) text = texMath(String(text || ''));
     // PDF からコピーした文字の「部首」の字（⾒・⽂ など）や互換漢字は、ふつうの漢字にする（意⾒書 → 意見書）
     text = String(text || '').replace(/[\u2E80-\u2FDF\uF900-\uFAFF]/g, c => c.normalize('NFKC'));
@@ -944,8 +1015,20 @@
     '(?<![ぁ-ゖ])けふ(?=[はもの])|てふてふ|(?<![ぁ-ゖ])きのふ|たとへば|しやうがな|ちやうど|ありがたう|おめでたう|しづか(?=[にな]|さ)|わづか|(?<![ぁ-ゖ一-鿿々])いづれ|いづこ|ゆゑ|おまへ(?!ん)|かへつて|あはれ|すなはち|(?<![ぁ-ゖ])いは(?:ゆる|ば|く)|おほきな|おほきい|とほく|とほり|いきほひ|にほひ|かんがへ|こたへ|をとこ(?=[のがはをにもでや、。]|たち|ども|らし|まさり)|をんな|をかし(?=く|き|け|さ|い(?!で))|はづかし|すまひ|おもひ|あひだ|ちがひ(?!と[つり])|わらひ|ねがひ|うたがひ|をしへ|おほく|こほり',
   ].join('|'));
   let KYU_DOC = false; // 文書全体が旧仮名のとき（sumijiToKana の opts.kyu）：旧仮名の印のない行も直す
+  let RUBY_MAP = null, RUBY_KEYS = []; // 文書のほかの所のルビ（sumijiToKana の opts.rubyMap）
   // 文書の旧仮名の印の数（app が文書ごとに数えて、多ければ opts.kyu を付ける）
   function kyuDocScore(text) { let n = 0; for (const line of String(text || '').split('\n')) if (KYU_TEST.test(line)) n++; return n; }
+  // 文書の中のルビ（青空文庫・ネット小説の 光辰《みつとき》・｜保本登《やすもとのぼる》）を集める。2字以上の漢字の語で、読みが1つに決まるものだけ。
+  // 小説では、人の名前などのルビは初めの1・2回だけ付けて、あとは付けないことが多いので、同じ文書のルビのない所もこの読みで読む（collectRubyMap → sumijiToKana の rubyMap）
+  function collectRubyMap(text) {
+    const m = new Map(), bad = new Set();
+    const add = (base, rb) => { if (!/^[一-鿿々〆ヶ]{2,12}$/.test(base) || !/^[ぁ-ゖァ-ヺー・]{2,24}$/.test(rb)) return; if (bad.has(base)) return; const r0 = m.get(base); if (r0 !== undefined && r0 !== rb) { m.delete(base); bad.add(base); return; } m.set(base, rb); };
+    const T = String(text || '');
+    for (const x of T.matchAll(/[|｜]([^|｜《》\n]{1,30})《([ぁ-ゖァ-ヺー・]{1,24})》/g)) add(x[1], x[2]);
+    for (const x of T.matchAll(/(?<![|｜一-鿿々〆ヶ])([一-鿿々〆ヶ]{2,12})《([ぁ-ゖァ-ヺー・]{1,24})》/g)) add(x[1], x[2]);
+    // 送り仮名が続く語（思《おも》う）は語の一部なので集めない（あとが ひらがな で、助詞でない）
+    return m;
+  }
   function modernizeKana(s, full) {
     const hv = c => KYU_HV[c];
     s = s.replace(/ゐ/g, 'い').replace(/ゑ/g, 'え');
@@ -1024,6 +1107,10 @@
   }
 
   function prepareSumiji(line) {
+    // 同じ文書のほかの所でルビの付いた語（光辰《みつとき》）は、ルビのない所もその読み（opts.rubyMap。長い語から。｜で親字をはっきりさせる）
+    if (RUBY_KEYS.length && /[一-鿿々]/.test(line)) {
+      for (const [base, re, rep] of RUBY_KEYS) { if (line.indexOf(base) < 0) continue; re.lastIndex = 0; line = line.replace(re, () => rep); }
+    }
     // 青空文庫・ネット小説のルビの書き方（|魔法《マジック》、漢字《かんじ》）：ルビの読みで書く（点訳はルビの読みを使う）。
     // | のあとから《 までが親字。| がなければ《 の前に続く漢字が親字。ルビがかなだけのときだけ
     if (/《[ぁ-ゖァ-ヺー・]{1,24}》/.test(line)) {
@@ -8162,7 +8249,7 @@
     layoutPages, fitBlocks, tableKana, wrapCells, cellsToAscii, asciiToCells, cellBits, bitsCell,
     toKatakana, toHiragana, normalizeInput, numberToKana, moraCount, prepareSumiji, sumijiToKana, headingLines, ipaToBraille, READ, _joinWrapSpaces: joinWrapSpaces,
     englishBraille, englishFromBraille, englishFromBraille2, setEnglishMode, G2F, loadSpacing, applySpacing, loadReadFix, loadLexicon, lexGet, lexIds, applyLexicon, setForeign, foreignLine, DOC_MARK,
-    kyuDocScore, kyuMatch: t => { const m = KYU_TEST.exec(t); return m ? m[0] : null; },
+    kyuDocScore, collectRubyMap, kyuMatch: t => { const m = KYU_TEST.exec(t); return m ? m[0] : null; },
     configVersion: () => CONFIG_VER + (kuText() ? ':u' : ''), // まれな漢字の読みの表（あとから読み込む）があるかも含める
     loadSymbols, setSymbolMode, setMathStyle, normalizeChars, PUNCT, symbolInfo: c => SYM.get(c) || null
   };
