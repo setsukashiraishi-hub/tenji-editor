@@ -4900,7 +4900,7 @@
     if (isLatinWord(surf) && (surf.length >= 2 || (/^[A-Za-z]$/.test(surf) && !(/^[ァ-ヺー]+$/.test(ps) && moraCount(ps) <= 2))) && prev.pos === '名詞' && !prev.isNumber && /[ぁ-ゖァ-ヺー一-鿿々]$/.test(ps) && prev.pos_detail_1 !== '接頭' && ps !== '第') return true; // オバQ・ミニS は続ける
     // 英字のあとの敬称（A クン、M サマ）・自立する名詞（K センセイ、CD ジショ、PDF ケイシキ）は区切る。1拍の 氏 や接尾語（A氏、Aガタ、Rオン）はつなぎ符で続ける
     if (isLatinWord(ps) && p === '名詞' && /[一-鿿]/.test(surf) && moraCount(t.reading && t.reading !== '*' ? t.reading : surf) >= 2 &&
-      ((d1 === '接尾' && t.pos_detail_2 === '人名') || (/^(一般|サ変接続|形容動詞語幹)$/.test(d1) && (/^[一-鿿々]{2,}/.test(surf) || moraCount(t.reading && t.reading !== '*' ? t.reading : surf) >= 3)))) return true;
+      ((d1 === '接尾' && t.pos_detail_2 === '人名') || (/^(一般|サ変接続|形容動詞語幹|固有名詞)$/.test(d1) && (/^[一-鿿々]{2,}/.test(surf) || moraCount(t.reading && t.reading !== '*' ? t.reading : surf) >= 3)))) return true;
     // 名詞＋ない（問題ない、間違いない、申し訳ない）は区切る（モンダイ ナイ 15：0、マチガイ ナイ 8：0。仕方ない シカタナイ は続ける）
     if (prev.pos_detail_1 === 'ナイ形容詞語幹' && /^な(い|く|かっ|けれ|さ)/.test(surf) && !/^(仕方|しかた|とんでも|しょう|しよう|他愛|たわい|味気|あじけ|素っ気|そっけ|勿体|もったい|頼り|たより|何気|なにげ|さりげ|大人気|おとなげ|心許|こころもと|面目|めんぼく|滅相|めっそう|拠所|よんどころ|やるせ|せわし|ぎこち|おぼつか|あっけ|えげつ|かたじけ|はした|つまら|切|せつ)$/.test(ps)) return true;
     // 名詞のあとの「ほか」は区切る（カイチョー ホカ。日本点字委員会 351：1、公式の点字データも センター ホカ）
@@ -4934,6 +4934,11 @@
     if (/ヒトマス$/.test(prev._kana || ps) && /^(あけ|空け|明け)/.test(surf)) return true;
     // 英字のあとの3拍以上の片仮名の語は区切る（L サイズ、E メール。日本点字委員会『日本の点字』）。2拍以下はつなぎ符で続ける
     if (isLatinWord(ps) && p === '名詞' && !['接尾', '数'].includes(d1) && /^[ァ-ヺー]+$/.test(surf) && moraCount(surf) >= 3) return true;
+    // 「G7サミット」「G20大阪」：英字＋数の語（G7・B2）のあとの語も区切る（ひろしま県民だよりの点字：G7 サミット、G7 ヒロシマ）
+    if (prev.pos_detail_1 === '数' && /^[0-9]+$/.test(ps) && ctx.pp && /^[A-Z][A-Za-z]*$/.test(ctx.pp.surface_form) && p === '名詞' && !['接尾', '数'].includes(d1) &&
+      ((/^[ァ-ヺー]+$/.test(surf) && moraCount(surf) >= 2) || (/^[一-鿿々]{2,}/.test(surf)))) return true;
+    // 「A.フランス」「Q.何を」：項目の英字＋ピリオドのあとは区切る（続けると ⠭⠑ を英字と読む。点字では A. のあとをあける）
+    if (ps === '.' && ctx.pp && /^[A-Za-z]$/.test(ctx.pp.surface_form) && /^[ァ-ヺー一-鿿々ぁ-ゖ]/.test(surf)) return true;
     // 「違いない」の ない、「〜てもよい」の よい は区切る（チガイ ナイ、シテモ ヨイ。日本点字委員会）
     if (ps === '違い' && t.basic_form === 'ない') return true;
     if (/^(よい|良い|いい)$/.test(surf) && ps === 'も' && prev.pos === '助詞') return true;
