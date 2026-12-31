@@ -5028,7 +5028,11 @@
       let j = i;
       while (j < tokens.length && isH(tokens[j])) j++;
       // 名詞のすぐあとの1字の助詞（おばあさん｜は｜かわへ…）は、かけらを分け直す並びに入れない（は＋かわ を はか＋わ にしない）
-      if (j - i > 1 && tokens[i].pos === '助詞' && /^[はがをにでともへ]$/.test(tokens[i].surface_form) && tokens[i - 1] && tokens[i - 1].pos === '名詞') { out.push(tokens[i]); i++; continue; }
+      // （助詞のあとが、昔話によく出る2字の名詞＋助詞の字のときだけ：としょかん・ももちゃん の と・も は助詞でない）
+      if (j - i > 1 && tokens[i].pos === '助詞' && /^[はがを]$/.test(tokens[i].surface_form) && tokens[i - 1] && tokens[i - 1].pos === '名詞') {
+        const rest = tokens.slice(i + 1, j).map(t => t.surface_form).join('');
+        if (KANA2_NOUN.has(rest.slice(0, 2)) && /^[へでにをがのとはもや]/.test(rest.slice(2, 3))) { out.push(tokens[i]); i++; continue; }
+      }
       const run = tokens.slice(i, j), pv = tokens[i - 1], after = tokens[j];
       i = j;
       let origJunk = junkOf(run, pv, after);
