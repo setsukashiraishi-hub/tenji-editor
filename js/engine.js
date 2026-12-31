@@ -5197,6 +5197,8 @@
     // 後〜（後醍醐・後白河）と、ほかの語や地名と同じ字でない名前（応神天皇陵 → 応神｜天皇陵）は名前だけでも同じ
     if ((/^後/.test(m[1]) || !/^(仁徳|文武|花山|冷泉|村上|白河|堀河|鳥羽|近衛|一条|二条|三条|四条|六条|高倉|亀山|伏見|花園|東山|中御門|桜町|桃園|明治|大正|昭和|平城|嵯峨|宇多|朱雀|光明|開化|安寧|安康|清和|醍醐|円融|反正|皇極|天武|元正)$/.test(m[1])) && !Object.prototype.hasOwnProperty.call(WORD_READ, m[1])) WORD_READ[m[1]] = m[2];
   }
+  // 字の形のちがう字を含む見出し（入曽・両國・湯檜曽）は、入力の字の形（曾・国）でも引けるようにする
+  for (const k of Object.keys(WORD_READ)) if (JP_VAR_TEST.test(k)) { const k2 = normalizeChars(k); if (k2 !== k && !Object.prototype.hasOwnProperty.call(WORD_READ, k2)) WORD_READ[k2] = WORD_READ[k]; }
   // 動詞の活用した形（苛つい・紐付け）：まとめた語も動詞のまま（あとの名詞と続けない）
   const VERB_FORMS = new Set(), NUM_GUARD = new Set();
   // 今の文章の語の読み（js/word-modern.js：Mozc と SudachiDict の辞書で読みが同じなのに、エディタの読みが違った語）。
@@ -5206,6 +5208,8 @@
     if (!d) return;
     for (const l of d.split('\n')) {
       const f = l.split('\t'); if (f.length < 2 || !f[0]) continue;
+      // 字の形のちがう字（曽 → 曾、條 → 条）は、入力の字と同じ形にそろえてから引く（木曽岬町・下條村）
+      if (JP_VAR_TEST.test(f[0])) f[0] = normalizeChars(f[0]);
       if (Object.prototype.hasOwnProperty.call(WORD_READ, f[0])) continue;
       WORD_READ[f[0]] = f[1];
       if (f[2] === 'v') VERB_FORMS.add(f[0]);
