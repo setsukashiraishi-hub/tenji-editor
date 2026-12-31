@@ -1664,7 +1664,7 @@
     s = s.replace(CUR_RE, (m, u, n, b) => n + (b || '') + curRead(u));
     // 角度・時間の分と秒（35°30′15″ → 35ド 30フン 15ビョー）、Ω（100Ω → 100オーム）、µ の付いた単位（10µm → 10マイクロメートル）
     s = s.replace(/([0-9０-９])[′']{2}|([0-9０-９])″/g, (m, a, b) => (a || b) + 'ビョー').replace(/([0-9０-９])′/g, '$1フン')
-      .replace(/([0-9０-９])[ 　]?([kMmG])[ΩΩ]/g, (m, d, p) => d + { k: 'キロ', M: 'メガ', m: 'ミリ', G: 'ギガ' }[p] + 'オーム').replace(/([0-9０-９])[ 　]?[ΩΩ]/g, '$1オーム').replace(/([0-9０-９])[ 　]?Å/g, '$1オングストローム')
+      .replace(/([0-9０-９])[ 　]?([kMmG])[ΩΩ]/g, (m, d, p) => d + { k: 'キロ', M: 'メガ', m: 'ミリ', G: 'ギガ' }[p] + 'オーム').replace(/([0-9０-９])[ 　]?[ΩΩ]/g, '$1オーム').replace(/([0-9０-９])[ 　]?Å/g, '$1オングストローム').replace(/(^|[ 　])Å(?=[ 　、。,.）)]|$)/g, '$1オングストローム')
       .replace(/[µμ](?=(?:m|g|l|L|s|Sv|F|A|V|W|mol|Pa)(?![A-Za-z]))(m|g|l|L|s|Sv|F|A|V|W|mol|Pa)/g, (m, u) => 'マイクロ' + ({ m: 'メートル', g: 'グラム', l: 'リットル', L: 'リットル', s: 'ビョー', Sv: 'シーベルト', F: 'ファラド', A: 'アンペア', V: 'ボルト', W: 'ワット', mol: 'モル', Pa: 'パスカル' })[u]);
     // 数式：数字にはさまれた演算記号は記号のまま、ほかは読む
     const D = '[0-9０-９）)]', N = '(?=[ 　]?[0-9０-９(（])';
@@ -2822,6 +2822,8 @@
         const cnt = (u, ch) => HO(u).split(ch).length - 1;
         if (/^[\[{]/.test(t) && (cnt(t, t[0]) > cnt(t, t[0] === '[' ? ']' : '}') || /^\[[0-9]+\](?=[ 　]*[A-Za-z0-9(])/.test(t))) { const k0 = /^\[[0-9]+\]/.test(t) && cnt(t, '[') <= cnt(t, ']') ? t.indexOf(']') + 1 : 1; const t2 = t.slice(k0).trimStart(); lead += t.length - t2.length; t = t2; continue; }
         if (/[\]}]$/.test(t) && cnt(t, t[t.length - 1]) > cnt(t, t[t.length - 1] === ']' ? '[' : '{')) { t = t.slice(0, -1).trimEnd(); continue; }
+        // 「4倍（9×4=36）…と」：全角のカッコのあとの … は文の …（カッコの中だけを式に）
+        if (/^（.*）[…⋯]+$/.test(t)) { t = t.replace(/[…⋯]+$/, ''); continue; }
         // 全体を囲む全角のカッコ「答え（x=2）」は日本語のカッコ（（x＋1）（x−2） のように中で閉じるものは式のカッコ）
         if (/^（/.test(t) && /）$/.test(t) && t.length > 2 && depth(t.slice(1, -1))[1] >= 0 && depth(t.slice(1, -1))[0] === 0) { t = t.slice(1, -1).trim(); lead = m[0].length - m[0].trimStart().length + 1; continue; }
         break;
@@ -3818,7 +3820,7 @@
         if (isMathWord(w)) {
           const mt = mathFromBraille(w), stop = mathFromBraille.stop;
           if (!/〓/.test(mt) && stop > 0) { out += '⟮' + mt + '⟯'; i = i + stop - 1; continue; } // 式のあとの単位は外字の語として読む
-          if (!/〓/.test(mt)) { out += '⟮' + mt + '⟯' + tail; if (tail === '⠠' && j >= s.length) st.mathCont = true; i = j - 1; continue; } // 行末の ⠠：式が次の行に続く
+          if (!/〓/.test(mt)) { out += '⟮' + mt + '⟯' + tail; if (tail.startsWith('）') && kakko) kakko = false; if (tail === '⠠' && j >= s.length) st.mathCont = true; i = j - 1; continue; } // 行末の ⠠：式が次の行に続く（式のあとのカッコの閉じは、開いていた第1カッコを閉じる）
           // 「3+1=4（回）」：式のすぐあとの日本語のカッコ（⠶…⠶）は式に入れない
           const k = w.indexOf('⠶');
           if (k > 1 && w[k + 1] !== '⠶' && w[k - 1] !== '⠶' && w.lastIndexOf('⠶') > k && isMathWord(w.slice(0, k))) {

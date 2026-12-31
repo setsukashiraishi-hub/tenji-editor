@@ -396,6 +396,10 @@ const { getTokenizer, engine: E } = require('./harness');
   // 大文字の略語と数の大小の比べ（CPS≧10・BMI ≧ 25）は式。「NHK=日本放送協会」の = は式にしない
   assert.ok(cells('腺癌で CPS≧10 であれば').includes('⠀⠰⠠⠠⠉⠏⠎⠲⠲⠼⠁⠚⠀'), 'CPS≧10'); n++;
   assert.ok(!/⠒⠒/.test(cells('NHK=日本放送協会')), 'NHK=日本放送協会'); n++;
+  // 「2倍（9×2=18）、3倍（9×3=27）、4倍（9×4=36）…」：式のあとのカッコの閉じで第1カッコが閉じる（読み戻しの対）、カッコのあとの … は文
+  { const c = cells('9の2倍（9×2=18）、3倍（9×3=27）、4倍（9×4=36）…と増やしている。'); const k = E.brailleToKana(c), kk = typeof k === 'string' ? k : k.kana;
+    assert.ok(/3バイ（⟮9×3=27⟯）、 4バイ（⟮9×4=36⟯） …/.test(kk), 'カッコの中の式の読み戻し: ' + kk); n++; eq(E.kanaToBraille(kk).cells, c, 'カッコの中の式の往復'); }
+  assert.ok(cells('格子定数は a = 6.36 Å である。').includes('⠀⠊⠴⠐⠩⠹⠞⠚⠒⠽⠀'), '式のあとの Å はオングストローム'); n++;
   // 循環小数 0.999… = 1（… のあとの等号も式）
   assert.ok(cells('0.999… = 1 は正しい。').startsWith('⠼⠚⠂⠊⠊⠊⠂⠂⠂⠒⠒⠼⠁⠀'), '0.999… = 1'); n++;
   // 母音のない文字の積（xyx・xyz）と abc は英単語でなく式（擬逆行列 xyx = x）
