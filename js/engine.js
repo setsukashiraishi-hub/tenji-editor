@@ -6628,8 +6628,8 @@
       // 「一割二分の配当」：割のあとの 分 は ブ（イチワリ ニブノ。それから の点字）
       if (surf === '分の' && p1 && p1.isNumber && p2 && /^(割|両|金|銀)$/.test(p2.surface_form)) return R('ブノ', 'ブンノ'); // 金二分の（江戸のお金の 分 も ブ）
       if (surf === '分の' && p1 && p1.isNumber && !(n1 && (n1.isNumber || n1.pos_detail_1 === '数' || /^[一二三四五六七八九十百千万0-9０-９何数幾]/.test(n1.surface_form)))) { const pn = (p1._kana || p1.surface_form); const d = /[0-9]$/.test(pn) ? +pn.slice(-1) : 0; return R(COUNTER_SOUND['分'](d, false) + 'ノ', 'ブンノ'); }
-      // 「約三十分の後彼は」「一時間の後、」：数＋分・時間・年 の の あとの 後 は ノチ（点字の文学 プンノ ノチ 5：アト 0、ジカンノ ノチ 2）
-      if (surf === '後' && t.pos === '名詞' && p1 && ((p1.surface_form === '分の' && p2 && p2.isNumber) || (p1.surface_form === 'の' && p2 && /^(分|時間|年|か月|カ月|ヶ月|箇月|週間)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].isNumber)) && !(n1 && /^(半|期|継|輩|者|任|遺|援|悔|方|日|片|始末|味|押し|回し)/.test(n1.surface_form))) return R('ノチ', 'ゴ', { brk: true });
+      // 「約三十分の後彼は」「一時間の後、」：数＋分・時間 の の あとの 後 は ノチ（点字の文学 プンノ ノチ 5：アト 0、ジカンノ ノチ 2。「三年の後兄は」は アト）
+      if (surf === '後' && t.pos === '名詞' && p1 && ((p1.surface_form === '分の' && p2 && p2.isNumber) || (p1.surface_form === 'の' && p2 && /^(分|時間)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].isNumber)) && !(n1 && /^(半|期|継|輩|者|任|遺|援|悔|方|日|片|始末|味|押し|回し)/.test(n1.surface_form))) return R('ノチ', 'ゴ', { brk: true });
       // 後：後になって・後にした・後を絶たない アト、ずっと後・しばらく後 アト、後の世・後の参考 ノチ
       if (surf === '後' && t.pos === '名詞' && !(p1 && (p1.isNumber || p1.pos_detail_1 === '数' || p1.pos_detail_2 === '助数詞'))) {
         if (p1 && /^(ずっと|しばらく|少し|すぐ|ちょっと|もう少し|間もなく|まもなく|しばし)$/.test(p1.surface_form)) return R('アト', 'ゴ', { brk: true });
