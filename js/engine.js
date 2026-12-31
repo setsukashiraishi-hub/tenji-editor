@@ -2406,7 +2406,7 @@
     'ν': '⠝', 'ξ': '⠭', 'ο': '⠕', 'π': '⠏', 'ρ': '⠗', 'σ': '⠎', 'ς': '⠎', 'τ': '⠞', 'υ': '⠥', 'φ': '⠋', 'ϕ': '⠋', 'χ': '⠯', 'ψ': '⠽', 'ω': '⠺' };
   const greekCells = c => { const lc = c.toLowerCase(); return GREEK_LETTER[lc] ? (c === lc ? '⠈' : '⠨') + GREEK_LETTER[lc] : null; };
   // 関数の名前（sin・log）は英字を続けて書き、あとの文字にも続ける（y=sinx ⠰⠽⠒⠒⠎⠊⠝⠭。数学の点字書）
-  const MATH_FUNC_RE = /arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|log|ln|exp|lim|max|min|mod|det|dim|deg|gcd|lcm|sup|inf|arg|rank|ker|grad|div|rot|sgn/g;
+  const MATH_FUNC_RE = /arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|log|ln|exp|lim|max|min|mod|det|dim|deg|gcd|lcm|sup|inf|arg|rank|ker|grad|div|rot|sgn|span|diag/g;
   // ---------- 化学式：化学式の指示符 ⠰⠠ から書き、元素記号に大文字符を付けず、右下の数は下がり数字、カッコは ⠣ ⠜（点字学習指導の手引 理科） ----------
   const ELEMENTS = new Set('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pt Au Hg Pb Bi Rn Ra U Pu'.split(' '));
   const CHEM_RE = /(?<![A-Za-z0-9\-₀-₉ₙₖᵣₘ])([0-9]*)((?:\(?(?:[A-Z][a-z]?[0-9₀-₉]*)+\)?[0-9₀-₉]*)+(?:[¹²³⁴-⁹]?[⁺⁻]+)?)(?![A-Za-z0-9])/g;
@@ -2902,7 +2902,7 @@
       // 引き算の記号だけでつながったもの（Q４－１－５・1－2－3 番地）は番号なので数式にしない
       // ただし文字式（13x−10y・3(5x−8)−5(2x−5)・x−3）は数式（数学検定の点字：⠼⠁⠉⠭⠔⠼⠁⠚⠽）
       if (!strong && !/[+×=＝<>＜＞÷＋±∓≦≤≧≥≠≒≈≡∥⊥⊃⊇⊆≃≅∽]/.test(t) && !alg) continue;
-      if (/[A-Za-z]{3,}/.test(t.replace(MATH_FUNC_RE, '\u0391').replace(/[△∠][A-Z]+/g, '\u0391').replace(/(?<![A-Za-z])[nmk][CP][rk](?![A-Za-z])/g, '\u0391').replace(/(?<![A-Za-z])(?:d[a-z]){2,3}(?![A-Za-z])/g, '\u0391').replace(/(?<![A-Za-z])(?:[b-df-hj-np-tv-z]{3,6}|abcd?)(?![A-Za-z])/g, '\u0391'))) continue; // 英単語の入った語句は数式にしない（母音のない文字の積 xyx・xyz・pqr と abc も除く）（重積分の dxdy・dxdydz は除く）（関数の名前 sin・log、図形の名前 △ABC は除く）
+      if (/[A-Za-z]{3,}/.test(t.replace(MATH_FUNC_RE, '\u0391').replace(/[△∠][A-Z]+/g, '\u0391').replace(/(?<![A-Za-z])[nmk][CP][rk](?![A-Za-z])/g, '\u0391').replace(/(?<![A-Za-z])(?:d[a-z]){2,3}(?![A-Za-z])/g, '\u0391').replace(/(?<![A-Za-z])(?:[b-df-hj-np-tv-z]{3,6}|abcd?|[a-z](?:ij|ik|jk|kl|mn))(?![A-Za-z])/g, '\u0391'))) continue; // 英単語の入った語句は数式にしない（母音のない文字の積 xyx・xyz・pqr と abc も除く）（重積分の dxdy・dxdydz は除く）（関数の名前 sin・log、図形の名前 △ABC は除く）
       if (/^\+\d/.test(t)) continue; // 国際電話番号
       // 「水2L×6本×4箱」「米2kg×2袋」：かけ算の数のすぐあとに日本語の助数詞が続けば、式でなく ことば（カケル）でそろえる（広報の点字：2.5m カケル 1m イナイ）
       if (!strong && /×/.test(t) && /[0-9]$/.test(t) && /[0-9][ 　]?(?:k?[gL]|m?L|ml|cc)[ 　]*×/.test(t) && /^[本箱袋個枚人回台組缶杯皿食ケパセ]/.test(text.slice(end, end + 1))) continue;
@@ -3921,7 +3921,7 @@
             j++;
             while (REV_DIGIT[s[j]] !== undefined) { word += REV_DIGIT[s[j]]; j++; }
             if (s[j] === '⠤' && s[j + 1] === '⠼') { word += '-'; j++; continue; } // fig-02-06
-            if (s[j] === '⠤' && s[j + 1] === '⠰' && REV_LETTER[s[j + 2]]) { word += '-'; j += 2; continue; } // 01-p044
+            if (s[j] === '⠤' && s[j + 1] === '⠰' && (REV_LETTER[s[j + 2]] || (s[j + 2] === '⠠' && REV_LETTER[s[j + 3]]))) { word += '-'; j += 2; continue; } // 01-p044・KD369-A-M
             if (s[j] === '⠤') { if (s[j + 1] === '⠆' || s[j + 1] === '⠤' || blank(j + 1) || s[j + 1] === '⠲') break; j++; break; } // ⠤⠆ は 』
             if (s[j] === '⠰' && (REV_LETTER[s[j + 1]] || s[j + 1] === '⠠')) { j++; continue; } // 数字のあとも英字（a〜j）。⠰⠀ は読点
             break; // 数字のあとは仮名（H17ネン）

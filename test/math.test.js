@@ -400,6 +400,9 @@ const { getTokenizer, engine: E } = require('./harness');
     const k = E.brailleToKana(c); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, c, '往復 ' + src);
   }
   assert.ok(!/⠠⠦/.test(cells('x = 1; y = 2 とする')), 'x = 1; は式（プログラムの文にしない）'); n++;
+  // 線形代数の span・成分 aij、型番 KD369-A-M の読み戻し
+  eq(cells('V = span(S)'), '⠰⠠⠧⠒⠒⠎⠏⠁⠝⠦⠠⠎⠴', 'span(S)'); eq(cells('A = (aij)'), '⠰⠠⠁⠒⠒⠦⠁⠊⠚⠴', '(aij)');
+  { const c = cells('KD369-A-M'); const k = E.brailleToKana(c); assert.ok((typeof k === 'string' ? k : k.kana).includes('KD369-A-M'), 'KD369-A-M の読み戻し'); n++; }
   // 大文字の略語と数の大小の比べ（CPS≧10・BMI ≧ 25）は式。「NHK=日本放送協会」の = は式にしない
   assert.ok(cells('腺癌で CPS≧10 であれば').includes('⠀⠰⠠⠠⠉⠏⠎⠲⠲⠼⠁⠚⠀'), 'CPS≧10'); n++;
   assert.ok(!/⠒⠒/.test(cells('NHK=日本放送協会')), 'NHK=日本放送協会'); n++;
