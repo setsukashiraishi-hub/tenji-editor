@@ -70,6 +70,10 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(cells('H₂O'), '⠰⠠⠓⠆⠕', '化学式');
   eq(cells('水はH2Oです'), '⠷⠐⠹⠄⠀⠰⠠⠓⠆⠕⠀⠐⠟⠹', '普通の数字で書いた化学式');
   eq(cells('2H₂ + O₂ → 2H₂O'), '⠼⠃⠠⠓⠆⠀⠢⠀⠕⠆⠀⠒⠕⠀⠼⠃⠠⠓⠆⠕', '化学反応式');
+  // 数のない化学式（NaCl・HCl・NaOH）も、2字の元素記号を含むものは化学式の点字（手引：一般の文章中の化学式も化学式の点字。大文字符は最初の元素記号だけ）
+  eq(cells('NaCl水溶液'), '⠰⠠⠝⠁⠉⠇⠀⠹⠃⠜⠒⠋⠣', '数のない化学式');
+  eq(cells('HClを加える'), '⠰⠠⠓⠉⠇⠀⠔⠀⠩⠄⠋⠙', '数のない化学式 HCl');
+  eq(cells('YouTubeで見る').startsWith('⠦⠠⠽⠕⠥⠠⠞⠥⠃⠑⠴'), true, '元素記号に分けられない英語は化学式にしない');
   eq(cells('H2SO4 + Ba(OH)2 → BaSO4 + 2H2O'), '⠰⠠⠓⠆⠎⠕⠲⠀⠢⠀⠃⠁⠣⠕⠓⠜⠆⠀⠒⠕⠀⠃⠁⠎⠕⠲⠀⠢⠀⠼⠃⠠⠓⠆⠕', '化学反応式（カッコは ⠣ ⠜）');
   for (const k of ['x≦5', 'a≠0', 'S=πr²', 'y=sinx', '△ABD≡△ACD', '∠CAB=30°', '√25=±5', 'H₂O', 'CO₂', 'Ca(OH)₂', '2H₂ + O₂ → 2H₂O']) {
     const c = cells(k); const back = E.brailleToKana(c);
