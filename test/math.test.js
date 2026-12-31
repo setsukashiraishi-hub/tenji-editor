@@ -410,6 +410,11 @@ const { getTokenizer, engine: E } = require('./harness');
   { const c = cells('9の2倍（9×2=18）、3倍（9×3=27）、4倍（9×4=36）…と増やしている。'); const k = E.brailleToKana(c), kk = typeof k === 'string' ? k : k.kana;
     assert.ok(/3バイ（⟮9×3=27⟯）、 4バイ（⟮9×4=36⟯） …/.test(kk), 'カッコの中の式の読み戻し: ' + kk); n++; eq(E.kanaToBraille(kk).cells, c, 'カッコの中の式の往復'); }
   assert.ok(cells('格子定数は a = 6.36 Å である。').includes('⠀⠊⠴⠐⠩⠹⠞⠚⠒⠽⠀'), '式のあとの Å はオングストローム'); n++;
+  // 空欄記号 ⠸⠭⠭⠇（点字教科書編集資料 算数：□＋3＝5 ⠰⠸⠭⠭⠇⠢⠼⠉⠒⠒⠼⠑。数学検定の点字の空欄の番号 MA=（1）□ ⠶⠼⠁⠶⠸⠭⠭⠇）
+  for (const [src, want] of [['□+3=7', '⠰⠸⠭⠭⠇⠢⠼⠉⠒⠒⠼⠛'], ['（　）×4=20', '⠰⠸⠭⠭⠇⠡⠼⠙⠒⠒⠼⠃⠚'], ['3×□=12', '⠼⠉⠡⠸⠭⠭⠇⠒⠒⠼⠁⠃']]) {
+    eq(cells(src), want, '空欄 ' + src); const k = E.brailleToKana(want); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, want, '空欄の往復 ' + src); }
+  { const c = '⠰⠠⠠⠍⠁⠒⠒⠶⠼⠁⠶⠸⠭⠭⠇'; const k = E.brailleToKana(c); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, c, '空欄の番号の往復'); }
+  assert.ok(cells('円の面積＝半径×半径×3.14').endsWith('⠡⠼⠉⠂⠁⠙'), 'ことばの式の 3.14'); n++;
   // 循環小数 0.999… = 1（… のあとの等号も式）
   assert.ok(cells('0.999… = 1 は正しい。').startsWith('⠼⠚⠂⠊⠊⠊⠂⠂⠂⠒⠒⠼⠁⠀'), '0.999… = 1'); n++;
   // 母音のない文字の積（xyx・xyz）と abc は英単語でなく式（擬逆行列 xyx = x）

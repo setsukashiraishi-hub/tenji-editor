@@ -77,6 +77,7 @@ function decode(cells) {
       if (afterNum && 'abcdefghij'.includes(LET[c])) fail('数字のすぐあとの a〜j に外字符がない');
       i++; return { t: 'let', v: LET[c] };
     }
+    if (c === '⠸' && w[i + 1] === '⠭' && w[i + 2] === '⠭' && w[i + 3] === '⠇') { i += 4; return { t: 'let', v: '□' }; } // 空欄記号（点字教科書編集資料 算数：□＋3＝5 ⠰⠸⠭⠭⠇⠢⠼⠉⠒⠒⠼⠑）
     if (c === '⠿') { i++; return { t: 'let', v: '∞' }; }
     if (c === '⠫') { i++; return { t: 'let', v: '∂' }; } // 偏微分 ∂f/∂x ⠷⠫⠋⠌⠫⠭⠾（『解析入門30講』）
     if (c === '⠸' && (w[i + 1] === '⠰' || w[i + 1] === '⠠') && LET[w[i + 2]]) { i += 2; return { t: 'let', v: '𝐛' + LET[w[i++]] }; } // 太字（ベクトル 𝐱 ⠸⠰⠭）
