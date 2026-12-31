@@ -55,9 +55,10 @@ function decode(cells) {
     if (c === '⠶') { const j = w.indexOf('⠶', i + 1); if (j > i) { i = j + 1; return { t: 'let', v: '〈ことば〉' }; } } // ことばの式（第1カッコの中の日本語）
     if ((c === '⠬' || c === '⠹') && w[i + 1] === '⠠') { i++; const x = element(false); return { t: 'let', v: (c === '⠬' ? '△' : '∠') + (x ? x.v : '') }; } // 三角形・角
     if (c === '⠮') { i++; return { t: 'let', v: '∫' }; }
-    if (c === '⠦') { i++; const x = seq('⠴'); if (w[i] === '⠴') i++; else fail('カッコ ⠴ がない'); endNum = false; return { t: 'grp', v: ['('].concat(x, [')']) }; }
+    // 半開区間（『集合への30講』などの点字書）：[0, 1) は ⠠⠷…⠴、(0, 1] は ⠦…⠾⠄
+    if (c === '⠦') { i++; const x = seq('⠴|⠾⠄'); if (w[i] === '⠴') i++; else if (w[i] === '⠾' && w[i + 1] === '⠄' && x.includes(',')) { i += 2; endNum = false; return { t: 'grp', v: ['('].concat(x, [']']) }; } else fail('カッコ ⠴ がない'); endNum = false; return { t: 'grp', v: ['('].concat(x, [')']) }; }
     if (c === '⠠' && w[i + 1] === '⠣') { i += 2; const x = seq('⠜⠄'); if (w[i] === '⠜' && w[i + 1] === '⠄') i += 2; else fail('集合のカッコ ⠜⠄ がない'); endNum = false; return { t: 'grp', v: ['{'].concat(x, ['}']) }; }
-    if (c === '⠠' && w[i + 1] === '⠷') { i += 2; const x = seq('⠾⠄'); if (w[i] === '⠾' && w[i + 1] === '⠄') i += 2; else fail('角カッコ ⠾⠄ がない'); endNum = false; return { t: 'grp', v: ['['].concat(x, [']']) }; }
+    if (c === '⠠' && w[i + 1] === '⠷') { i += 2; const x = seq('⠾⠄|⠴'); let cl = ']'; if (w[i] === '⠾' && w[i + 1] === '⠄') i += 2; else if (w[i] === '⠴' && x.includes(',')) { i++; cl = ')'; } else fail('角カッコ ⠾⠄ がない'); endNum = false; return { t: 'grp', v: ['['].concat(x, [cl]) }; }
     if (c === '⠷') { i++; const a = seq('⠌'); if (w[i] === '⠌') i++; else fail('分数の ⠌ がない'); const b = seq('⠾'); if (w[i] === '⠾') i++; else fail('分数囲み ⠾ がない'); endNum = false; return { t: 'grp', v: ['F('].concat(a, ['/'], b, [')F']) }; }
     if (c === '⠜') { i++; const e = element(false); return { t: 'grp', v: ['√'].concat(flat(e)) }; }
     if (c === '⠳') { i++; const x = seq('⠳'); if (w[i] === '⠳') i++; else fail('絶対値の ⠳ が閉じていない'); endNum = false; return { t: 'grp', v: ['|'].concat(x, ['|']) }; }
@@ -77,6 +78,7 @@ function decode(cells) {
       // 右下の添え字 ⠰＋要素。ただし数字の点のすぐあとの ⠰＋a〜j は外字符（x²dx の ⠘⠼⠃⠰⠙⠭）
       if (c === '⠰' && (w[i + 1] === '⠼' || w[i + 1] === '⠦' || (w[i + 1] === '⠠' && LET[w[i + 2]]) || (LET[w[i + 1]] && !(endNum && 'abcdefghij'.includes(LET[w[i + 1]])))) && e && e.t !== 'num') { i++; const x = element(false); r = r.concat(['_'], flat(x)); continue; }
       if (c === '⠤') { r = r.concat(['′']); i++; endNum = false; continue; }
+      if (c === '⠈' && w[i + 1] === '⠒' && w[i + 2] === '⠕') { r = r.concat(['⃗']); i += 3; endNum = false; continue; } // ベクトルの矢印（『複素数30講』：ベクトル OP→ ⠰⠠⠠⠕⠏⠈⠒⠕）
       if (c === '⠈' && w[i + 1] === '⠒') { r = r.concat(['̄']); i += 2; endNum = false; continue; } // 上の横線（共役 z̄）
       return r;
     }
@@ -84,7 +86,7 @@ function decode(cells) {
   }
   function seq(end) {
     const r = []; let lastNum = false;
-    while (i < w.length && !(end && w.slice(i, i + end.length).join('') === end)) {
+    while (i < w.length && !(end && end.split('|').some(e => w.slice(i, i + e.length).join('') === e))) {
       const op = OPS.find(([b]) => w.slice(i, i + b.length).join('') === b);
       // 「(mod 3)」：カッコのすぐあとの mod は、前をあけずにあとを1マスあける
       if (op && op[0] === '⠍⠕⠙⠀' && w[i - 1] !== '⠦') { /* 文字の m・o・d として読む */ } else
@@ -114,6 +116,8 @@ function printTokens(text) {
     // 組合せ・順列 ₅C₃・nCr は C(5, 3)（点字書の書き方）
     .replace(/(?<![A-Za-z0-9])([₀-₉ₙₖᵣₘ]+)([CPH])([₀-₉ₙₖᵣₘ]+)/g, (m, a, k, b) => k + '(' + Array.from(a).map(c => SUBC[c]).join('') + ',' + Array.from(b).map(c => SUBC[c]).join('') + ')')
     .replace(/(?<![A-Za-z0-9.])([0-9]+|[nmk])([CP])([0-9]+|[rk])(?![A-Za-z0-9])/g, '$2($1,$3)');
+  // 上の横線の付いた字（Ā）は字＋横線、文字の前に書いた矢印（→a）と文字の上の矢印（a⃗）はベクトル：字＋矢印
+  t = t.replace(/[ĀāĒēĪīŌōŪūȲȳ]/g, c => c.normalize('NFD')).replace(/(^|[ 　|(（,，=＝+＋\-−])→([A-Za-z]{1,2})(?![A-Za-z0-9(₀-₉])/g, '$1$2⃗');
   t = t.replace(/\.\.\./g, '…').replace(/⋯/g, '…').replace(/≤/g, '≦').replace(/≥/g, '≧').replace(/∑/g, 'Σ');
   const r = [];
   const A = Array.from(t);
