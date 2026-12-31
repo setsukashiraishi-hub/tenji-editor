@@ -631,6 +631,10 @@
         let t0 = null; try { t0 = tokenize(base + hira[0])[0]; } catch (e) { t0 = null; }
         const r0 = t0 && t0.reading && t0.reading !== '*' ? t0.reading : '';
         if (t0 && t0.surface_form.length > base.length && t0.surface_form.startsWith(base) && r0.startsWith(kat(rb)) && r0.length > rb.length) return base;
+        // 「近《ちかづ》いて」「遠退《とおの》く」「可《い》い」：ルビと送り仮名を合わせると動詞・形容詞の1語になるとき（親字だけでは 近い と読まれる）は、
+        // ルビの読みをそのまま書いて送り仮名と1語にする（チカヅイテ。夏目漱石『それから』の点字）
+        let t1 = null; try { t1 = tokenize(rb + hira[0])[0]; } catch (e) { t1 = null; }
+        if (t1 && /^(動詞|形容詞)$/.test(t1.pos) && t1.surface_form.length > rb.length && t1.surface_form.startsWith(rb) && !(t0 && t0.surface_form.length > base.length && t0.surface_form.startsWith(base) && t0.pos === t1.pos && t0.reading && t1.reading && t0.reading === t1.reading)) return rb;
       }
       // 語の一部だけのルビ（一｜決《けつ》しました・一｜脚《きゃく》）：前の漢字と合わせた語の読みがルビで終わるなら、ルビを外して語として読む（イッケツ）
       const prevK = /[一-鿿々〆ヶ]{1,3}$/.exec(all.slice(0, off));
@@ -4312,6 +4316,18 @@
           tokens.splice(i + 1, k - i - 1, ...nt); continue;
         }
       }
+      // 「出来のいい方じゃなかった」：辞書が いい方（言い方）にしたもので、あとが じゃ・では・で・が なら いい＋方（比べる・傾向の ホー）
+      if (/^(いい|良い|よい)方$/.test(t.surface_form) && t.pos === '名詞' && n && /^(じゃ|では|で|が|は)$/.test(n.surface_form) && !(p && /^(を|の)$/.test(p.surface_form) && p.surface_form === 'を')) {
+        const a0 = t.surface_form.slice(0, -1), ra = a0 === 'いい' ? 'イイ' : 'ヨイ';
+        tokens.splice(i, 1, { ...t, surface_form: a0, basic_form: a0 === 'いい' ? 'いい' : '良い', pos: '形容詞', pos_detail_1: '自立', pos_detail_2: '*', conjugated_type: '形容詞・イイ', conjugated_form: '基本形', reading: ra, pronunciation: ra },
+          { ...t, surface_form: '方', basic_form: '方', pos: '名詞', pos_detail_1: '非自立', pos_detail_2: '一般', conjugated_type: '*', conjugated_form: '*', reading: 'ホウ', pronunciation: 'ホー' });
+        continue;
+      }
+      // 「出来のいい方じゃない」：辞書が いい（言う の連用形）＋方 にしたもので、前が の・が・も、あとが 方じゃ・方では・方で なら 形容詞 いい
+      if (t.surface_form === 'いい' && t.pos === '動詞' && p && (/^(の|が|も)$/.test(p.surface_form) || p.pos === '副詞') && n && n.surface_form === '方' && n2 && /^(じゃ|では|で)$/.test(n2.surface_form)) {
+        tokens[i] = { ...t, basic_form: 'いい', pos: '形容詞', pos_detail_1: '自立', pos_detail_2: '*', conjugated_type: '形容詞・イイ', conjugated_form: '基本形', reading: 'イイ', pronunciation: 'イイ' };
+        tokens[i + 1] = { ...n, pos: '名詞', pos_detail_1: '非自立', pos_detail_2: '一般' };
+      }
       // 「たいせつなお父さま」：辞書が たいせ（動詞）＋つ＋なお（接続詞）＋父さま に分けたものは たいせつ＋な＋お父さま
       if (t.surface_form === 'たいせ' && t.pos === '動詞' && n && n.surface_form === 'つ') {
         tokens.splice(i, 2, { ...t, surface_form: 'たいせつ', basic_form: 'たいせつ', pos: '名詞', pos_detail_1: '形容動詞語幹', pos_detail_2: '*', conjugated_type: '*', conjugated_form: '*', reading: 'タイセツ', pronunciation: 'タイセツ' });
@@ -7716,7 +7732,7 @@
       const n2 = tokens[i + 2];
       const dir = (/^(こちら|そちら|あちら|どちら|こっち|そっち|あっち|どっち|前|後|後ろ|右|左|上|下|東|西|南|北|内|外|奥|先|手前|中|横|裏|表|山|海|川|駅|窓|出口|入口|私|わたし|あたし|僕|俺|おれ|わし|自分|彼|彼女|あなた|お前|向う|向こう|隅|遠く|端|底|庭|台所|部屋|座敷|廊下|玄関|母屋|裏口|門|階|町|村|街|国|郷里|田舎|東京|京都|江戸|森|沖|橋|坂|往来|寺|宿|小屋|舞台|こと|もの)$/.test(p2s) && !(p2 && p2.pos_detail_1 === '接尾')) ||
         (n1 && n1.surface_form === 'へ') || (n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|安い|高い|便利|楽|簡単|まし|有利|効果|上|下)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))) ||
-        /(うしろ|まえ|みぎ|ひだり|うえ|した|そと|おく|むこう|戸口|戸|縁側|土間|勝手|二階|階下|川上|川下|風上|風下|足もと|足元|枕元|岸|浜|空|野原|畑|林|谷|池|沼|湖|道|通り|土手|垣根|木戸|屋根|天井|壁|舟|船)$/.test(pre) ||
+        /(うしろ|まえ|みぎ|ひだり|うえ|した|そと|おく|むこう|戸口|戸|縁側|土間|勝手|二階|階下|茶の間|居間|座敷|書斎|客間|台所|玄関|廊下|川上|川下|風上|風下|足もと|足元|枕元|岸|浜|空|野原|畑|林|谷|池|沼|湖|道|通り|土手|垣根|木戸|屋根|天井|壁|舟|船)$/.test(pre) ||
         (n1 && n1.surface_form === 'を' && n2 && /^(見|向|振り|ふり|眺め|ながめ|指|睨|にら|窺|うかが|のぞ|覗|透かし)/.test(n2.surface_form));
       // 人や団体のあとの「の方へ・の方が」は人（利用者の方へ、図書館の方が → カタ。国立国会図書館の点字）
       const org = /(者|者等|人|方々|皆様|皆さま|皆さん|会員|職員|社員|店員|従業員|委員|議員|隊員|部員|団員|教員|社会人|大人|女性|男性|ご家族|ご遺族|遺族|担当|保護者|家族|図書館|機関|施設|団体|館|学校|園|会社|企業|自治体|事業所|関係者|当事者|患者|市民|県民|区民|町民|村民|住民|子ども|子供|学生|生徒|児童|先生|すべて|全て|多く|一部|大半|ほとんど|大部分|半数|多数|少数|全員|大勢|障害|高齢|地域|近所|周囲|一般|予定|希望|該当|対象|利用|参加|受講|受験|応募|入所|入居|入園|入学|在住|在勤|在学|加入|受給|登録|居住|経験|初心者|区内|市内|県内|町内|村内|都内|府内|道内|国内|住まい|住い|すまい|初めて|はじめて|以上|未満|世帯|妊娠中|授乳中|妊婦|未経験)$/.test(p2s) && !(p2 && p2.pos_detail_1 === '接尾' && false);
@@ -7734,7 +7750,7 @@
       const gaze = (n1 && n1.surface_form === 'を' && n2 && /^(見|向|振り|ふり|眺め|ながめ|指|睨|にら|窺|うかが|のぞ|覗|透かし|顧み|かえりみ|仰|あおぎ|見返|見やっ|見遣)/.test(n2.surface_form)) ||
         (n1 && n1.surface_form === 'へ' && n2 && /^(行|い[かきくけこっ]|向|歩|走|進|近|寄|戻|帰|飛|駆|逃|回|まわ|来|き[たて]|出|移|流|転|曲|傾|寝返)/.test(n2.surface_form)) ||
         // 「告発人の方に向き直った」「落伍者の方に味方して」：に のあとの 向く・寄る・味方する も向き（ホー）
-        (n1 && n1.surface_form === 'に' && n2 && /^(向|振り向|ふりむ|味方|近づ|近寄|歩み寄|駆け寄|走り寄|にじり寄|傾|なびい|なびく|目を|視線|顔を|身を寄)/.test(n2.surface_form));
+        (n1 && n1.surface_form === 'に' && n2 && /^(向|振り向|ふりむ|味方|近づ|近寄|ちかづ|ちかよ|歩み寄|駆け寄|走り寄|にじり寄|傾|なびい|なびく|目を|視線|顔を|身を寄)/.test(n2.surface_form));
       const after = tokens.slice(i + 1, i + 7).map(x => x.surface_form).join('');
       // 人名・地名・外国の人名（ジャン・ヴァルジャン）のあと（ホー。振り仮名注釈コーパス）
       const nameP = !!(p2 && (p2.pos_detail_2 === '人名' || p2.pos_detail_2 === '地域' || p2.nameWord || (/^[ァ-ヺー]+$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === '・')) && !org);
@@ -7839,7 +7855,7 @@
       // 比べる言い方（〜した方がよい、〜いく方が、〜した方が分かりやすい。日本点字委員会：ホーガ）
       // （「方が、」は、読点のあとに よい・より などが続くときだけ比べる言い方。「障害のある方が、心を込めて製作した」は人）
       if (n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|まし|便利|楽|安全|確実|早い|効果|分かり|わかり|読み|望まし|自然|速い|速く|適切|適当|合理|無難|有利|安心|助か|はるか|ずっと|もっと|断然|むしろ|かえって|却って|よほど|よっぽど|お得|得)/.test(n2.surface_form) || /^(いん|いいん)$/.test(n2.surface_form) || /^お得/.test(n2.surface_form + (tokens[i + 3] ? tokens[i + 3].surface_form : '')) ||
-        (n2.surface_form === '、' && /^(よい|良い|いい|良く|よく|まし|より|ずっと|はるかに|むしろ|断然|便利|楽|安全|確実|効果|好都合|都合が|得策|賢明|上策|自然|普通|一般的|現実的|効率|効果的|手っ取り早|ベター|無難|有利)/.test(tokens.slice(i + 3, i + 6).map(x => x.surface_form).join('')))) &&
+        (n2.surface_form === '、' && /^(よい|良い|いい|良く|よく|まし|より|ずっと|はるかに|むしろ|かえって|却って|断然|便利|楽|安全|確実|効果|好都合|都合が|得策|賢明|上策|自然|普通|一般的|現実的|効率|効果的|手っ取り早|ベター|無難|有利)/.test(tokens.slice(i + 3, i + 6).map(x => x.surface_form).join('')))) &&
         !(n2.pos_detail_1 === '形容動詞語幹' && tokens[i + 3] && tokens[i + 3].surface_form === 'に')) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true }; // 「障害のある方が安全に移動する」（安全に＝副詞）は人
       // 「外に捨てる方が安い」「優れた方を選ぶ」：比べる述語・選ぶ も ホー
       // 「死ぬ方が屈辱を受けるよりもましだ」：あとの より〜まし で比べているときも ホー
@@ -7872,6 +7888,10 @@
             // 「（新しい資格確認書が届いたら、）古い方は破棄する」：前が文の切れ目で、人を言う 若い などでないもの（若い方・お若い方 は人）
             (!/^若い$/.test(p1.surface_form) && (!p2 || /^[、。「」（）\s　]$/.test(p2.surface_form)) && n1.surface_form !== 'も'))) ||
         // 「県内の幹線網の中では遅い方であった」：〜い方である・〜い方だ（その傾向がある）
+        // 「眼の恰好は細長い方であるが」「頭も悪い方じゃない」：形容詞＋方である・方じゃない（その傾向）はどの形容詞でも ホー（夏目漱石『それから』の点字）
+        (n1 && n1.surface_form === 'で' && n2 && /^(ある|あっ|あり)$/.test(n2.surface_form)) ||
+        (n1 && /^(じゃ|では)$/.test(n1.surface_form) && n2 && /^(ない|なかっ|なく|あり|ありません)/.test(n2.surface_form)) ||
+        (n1 && n1.surface_form === 'で' && n2 && n2.surface_form === 'は' && tokens[i + 3] && /^(ない|なかっ|なく|あり)/.test(tokens[i + 3].surface_form)) ||
         (n1 && n1.surface_form === 'で' && n2 && /^(ある|あっ|あり|す)$/.test(n2.surface_form) && /^(大き|小さ|高|低|多|少な|長|短|早|遅|近|遠|重|軽|広|狭|強|弱|新し|古|安|濃|薄|太|細|明る|暗|うるさ|深|浅|厚|硬|固|速|良|よ|い|うま|上手|下手|まし)い$/.test(p1.surface_form));
       if (cmp) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
       return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'], brk: true };
