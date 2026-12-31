@@ -2932,6 +2932,9 @@
         for (let k = spans.length - 1; k >= 0; k--) if (spans[k].start < b && a < spans[k].end) spans.splice(k, 1);
         spans.push({ start: a, end: b, raw });
       } }
+    // 「CPS≧10」「BMI ≧ 25」「PSA<4」：大文字の略語と数の大小の比べ（不等号だけ。「NHK=日本放送協会」の = は式にしない）
+    { const AC = /(?<![A-Za-z0-9])([A-Z]{2,5})[ 　]*([≧≦≥≤<>＜＞])[ 　]*([0-9]+(?:\.[0-9]+)?)(?![0-9A-Za-z])/g; let ma;
+      while ((ma = AC.exec(text))) if (!spans.some(sp => sp.start < ma.index + ma[0].length && ma.index < sp.end)) spans.push({ start: ma.index, end: ma.index + ma[0].length, raw: ma[0] }); }
     // 点 A'・直線 l'・メッセージ m'（1字の文字のダッシュ）：日本語が続くときは式（A′ ⠰⠠⠁⠤）。英語のアポストロフィ（don't・I'm）は字が続くので除く
     { const PR = /(?<![A-Za-z0-9'’′])([A-Za-z])(['’′]{1,2}|″)(?=[ぁ-ゖァ-ヺ一-鿿々、。，．,)）」』 　]|$)/g; let mp;
       while ((mp = PR.exec(text))) if (!spans.some(sp => sp.start < mp.index + mp[0].length && mp.index < sp.end)) spans.push({ start: mp.index, end: mp.index + mp[0].length, raw: mp[1] + mp[2].replace(/['’]/g, '′') }); }

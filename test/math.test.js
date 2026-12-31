@@ -393,6 +393,9 @@ const { getTokenizer, engine: E } = require('./harness');
   assert.ok(cells('一般ディリクレ級数で\\lambda_n = nである場合').includes('⠀⠰⠈⠇⠰⠝⠒⠒⠝⠀⠐⠟⠀'), '\\lambda_n'); n++;
   assert.ok(cells('x \\not = H(m\')なので').startsWith('⠰⠭⠨⠒⠠⠓⠦⠍⠤⠴⠀'), '\\not ='); n++;
   assert.ok(cells('t = -\\log x で置換積分した').startsWith('⠰⠞⠒⠒⠔⠇⠕⠛⠭⠀'), '\\log'); n++;
+  // 大文字の略語と数の大小の比べ（CPS≧10・BMI ≧ 25）は式。「NHK=日本放送協会」の = は式にしない
+  assert.ok(cells('腺癌で CPS≧10 であれば').includes('⠀⠰⠠⠠⠉⠏⠎⠲⠲⠼⠁⠚⠀'), 'CPS≧10'); n++;
+  assert.ok(!/⠒⠒/.test(cells('NHK=日本放送協会')), 'NHK=日本放送協会'); n++;
   // 循環小数 0.999… = 1（… のあとの等号も式）
   assert.ok(cells('0.999… = 1 は正しい。').startsWith('⠼⠚⠂⠊⠊⠊⠂⠂⠂⠒⠒⠼⠁⠀'), '0.999… = 1'); n++;
   // 母音のない文字の積（xyx・xyz）と abc は英単語でなく式（擬逆行列 xyx = x）
