@@ -586,8 +586,17 @@
     const mid = toks.slice(k, m).map(t => t.surface_form).join(''), midR = R.slice(pre.length, R.length - suf.length);
     if (!mid || !midR) return null;
     // ひらがなのルビはひらがなで返す（長音の扱いを今のルビの処理にまかせる）
-    const midOut = /^[ぁ-ゖー・]+$/.test(rb0) ? midR.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)) : midR;
-    return toks.slice(0, k).map(t => t.surface_form).join('') + '｜' + mid + '《' + midOut + '》' + toks.slice(m).map(t => t.surface_form).join('');
+    const hira = x => /^[ぁ-ゖー・]+$/.test(rb0) ? x.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)) : x;
+    const head = toks.slice(0, k).map(t => t.surface_form).join(''), tail = toks.slice(m).map(t => t.surface_form).join('');
+    // 名字と名前のルビ（保本登《やすもとのぼる》）：文書のほかの所の 保本《やすもと》 で前が切れるなら、名字と名前を分けて書く（ヤスモト ノボル）
+    if (RUBY_MAP && mid.length >= 3) {
+      for (let L = mid.length - 1; L >= 1; L--) {
+        const P = mid.slice(0, L), rp = RUBY_MAP.get(P); if (!rp) continue;
+        const RP = rp.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+        if (midR.startsWith(RP) && midR.length > RP.length) return head + '｜' + P + '《' + hira(RP) + '》 ｜' + mid.slice(L) + '《' + hira(midR.slice(RP.length)) + '》' + tail;
+      }
+    }
+    return head + '｜' + mid + '《' + hira(midR) + '》' + tail;
   }
   function rubyPrepass(text, tokenize) {
     const kat = x => x.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
