@@ -110,7 +110,8 @@ function decode(cells) {
     }
     return r;
   }
-  if (w[w.length - 1] === '⠂' && w[w.length - 2] !== '⠂') w.pop(); // 次の式に続く「,」
+  // 次の式に続く「,」。⠐⠂ は写像の名前のあとのコロン（φ: M → N ⠰⠈⠋⠐⠂⠀⠰⠠⠍⠀⠒⠕⠀⠠⠝。『集合への30講』）
+  if (w[w.length - 1] === '⠂' && w[w.length - 2] !== '⠂' && w[w.length - 2] !== '⠐') w.pop();
   const toks = seq();
   return { toks, err };
 }

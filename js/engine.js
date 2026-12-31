@@ -688,6 +688,8 @@
   }
   function sumijiToKana(text, tokenize, opts, noLabel) {
     text = decodeHtmlEntities(String(text));
+    // 筆記体の ℓ（直線 ℓ₁・ℓ = 2πr）は式の文字 l（点字に別の字はない）。数・m・k・d のあとのリットル（2ℓ・500mℓ）はそのまま
+    if (text.includes('ℓ')) text = text.replace(/(?<![0-9０-９.,mkdcμＭｍ])ℓ(?=[₀-₉ₙₖᵢⱼₘ]|[ 　]*[∥⊥=＝<>≦≧≠+×·,，)）]|[ 　]+(?:[∥⊥]|と|は|が|を|に|の)[ 　]*[A-Za-zℓ])|(?<=[∥⊥=＝<>≦≧≠+×·(（][ 　]*)ℓ(?![A-Za-z])/g, 'l');
     KYU_DOC = !!(opts && opts.kyu); // 旧仮名の文書（app が文書ごとに決める）
     // 文書のルビ（app が文書ごとに集める）。辞書の1語のふつうの語（二人《ににん》・関係《かかりあい》・出来《しゅったい》）は、その所だけのルビのことが多いので使わない。
     // 名前など（光辰《みつとき》：辞書が 光＋辰 に分ける語、人名・地名の語）だけ、ルビのない所にも使う。辞書の読みと同じ前後の部分（保本登 の 登）はそのまま
@@ -2550,6 +2552,15 @@
       while (k + 1 < chem.length && /^[ 　]*(?:[+＋]|→|⟶|=)[ 　]*$/.test(text.slice(a.end, chem[k + 1].start))) { a = { start: a.start, end: chem[k + 1].end }; k++; }
       spans.push({ start: a.start, end: a.end, raw: '\ue0f0' + text.slice(a.start, a.end), chem: true });
     }
+    // 写像 f: X → Y：写像の名前とコロンで1つ、定義域 → 値域 でもう1つの式（『集合への30講』φ: M → N ⠰⠈⠋⠐⠂⠀⠰⠠⠍⠀⠒⠕⠀⠠⠝、
+    // 『線形代数30講』T: ℝ² → … ⠰⠠⠞⠐⠂⠀⠰⠸⠠⠗⠘⠼⠃⠀⠒⠕⠀⠠…）。大文字どうしの → だけでは文の矢印 ⠒⠒⠕ と区別できないので、名前とコロンのあるときだけ
+    const MAP_RE = /(?<![A-Za-z0-9])([A-Za-zα-ωΑ-Ω][₀-₉′]?)[ 　]*[:：][ 　]*([A-Zℝℕℤℚℂ](?:[²³ⁿ]|\^\{?[0-9n]\}?)?)[ 　]*(?:→|⟶)[ 　]*([A-Zℝℕℤℚℂ](?:[²³ⁿ]|\^\{?[0-9n]\}?)?)(?![A-Za-z0-9])/g;
+    while ((m = MAP_RE.exec(text))) {
+      const ci = m[0].search(/[:：]/), ds = ci + 1 + m[0].slice(ci + 1).search(/[^ 　]/);
+      if (spans.some(sp => sp.start < m.index + m[0].length && m.index < sp.end)) continue;
+      spans.push({ start: m.index, end: m.index + ci + 1, raw: m[1] + ':' });
+      spans.push({ start: m.index + ds, end: m.index + m[0].length, raw: text.slice(m.index + ds, m.index + m[0].length) });
+    }
     FORMULA_RUN_RE.lastIndex = 0;
     while ((m = FORMULA_RUN_RE.exec(text))) {
       // カッコの外の「,」（x = 1, y = 2）で式を分ける。カッコの中（座標 (1, 2)・集合 {1, 2, 3}・区間 [0, 1]）と位取りの「,」（1,000）は式の中
@@ -3199,7 +3210,10 @@
     if (!/^[⠰⠼]/.test(t)) return false;
     if (/^⠰(?:⠮|⠨⠎⠰⠦|⠠⠣|⠠⠷)/.test(t)) return true; // 積分 ∫・和 Σ・集合 {…}・区間 […] で始まる式
     if (/^⠰⠨[⠄⠢⠚]/.test(t)) return true; // ∀ ∃ ∇ で始まる式（ギリシャ大文字の ⠨＋文字 にない組）
-    if (/^⠰⠸⠠[⠝⠵⠟⠗⠉]$/.test(t)) return true; // 数の集合 ℕ
+    // 数の集合 ℕ・ℝ²・ℝⁿ と、写像の定義域 → 値域（ℝ² → ℝ³、V → ℝ。『線形代数30講』⠰⠸⠠⠗⠘⠼⠃⠀⠒⠕⠀⠠…）
+    { const BB = '⠸⠠[⠝⠵⠟⠗⠉](?:⠣|⠩|⠘⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+|⠘[⠁-⠵])?', SET = '(?:' + BB + '|⠠[⠁-⠵])';
+      if (new RegExp('^⠰(?:' + BB + '(?:⠀⠒⠕⠀' + SET + ')?|⠠[⠁-⠵]⠀⠒⠕⠀' + BB + ')$').test(t)) return true; }
+    if (/^⠰[⠈⠨][⠁-⠵⠹⠺⠽⠯](?:⠠[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴])?⠐⠂$/.test(t)) return true; // 写像の名前 φ:（『集合への30講』φ: M → N ⠰⠈⠋⠐⠂）
     // 写像の合成 g∘f ⠰⠛⠂⠋・ψ∘φ ⠰⠈⠽⠂⠈⠋（『集合への30講』）：1字の文字 ⠂ 1字の文字
     if (/^⠰(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿])⠂(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿])(?:$|⠦|⠒⠒|⠨⠒|⠂(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿]))/.test(t)) return true; // 大文字の A,B は英語の「,」のことがあるので入れない
     // 「sin x」「log x」「arctan x」「ln x」：関数の名前＋変数1字（x・y・z・θ）だけの語（英語の語 cost・logs・sine にならない字だけ）
@@ -3474,7 +3488,7 @@
           // カッコの外でも、式の「, 」のあとが数式指示符なしの項（x₁, x₂, …, xₙ ⠭⠠⠂⠂⠀⠭⠠⠆⠂⠀⠂⠂⠂⠂⠀⠭⠰⠝）なら同じ式の続き
           if (s[j - 1] === '⠂' && s[j] === '⠀' && (isMathWord(s.slice(i, j - 1)) || /⠂⠂⠂⠂$/.test(s.slice(i, j).join(''))) && /^(?:⠂⠂⠂|⠼[⠁-⠚]|⠔⠼|[⠁-⠵⠺⠽](?:⠠[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴]|⠰[⠼⠁-⠵]|⠂(?:⠀|$)|$))/.test(s.slice(j + 1, j + 5).join('').replace(/⠀.*$/, ''))) { j++; while (j < s.length && s[j] !== '⠀') j++; continue; }
           const ahead = s.slice(j, j + 5).join('');
-          if (/^⠀⠒⠕⠀[⠼⠰⠔⠢⠦⠁-⠵⠿⠈⠨⠷⠜⠳⠠⠽⠺]/.test(ahead) || /^⠀⠍⠕⠙⠀/.test(ahead) && /[⠼⠁-⠵]/.test(s[j + 5] || '')) { j += ahead.startsWith('⠀⠒') ? 4 : 5; while (j < s.length && s[j] !== '⠀') j++; continue; }
+          if (/^⠀⠒⠕⠀[⠼⠰⠔⠢⠦⠁-⠵⠿⠈⠨⠷⠜⠳⠠⠽⠺⠸]/.test(ahead) || /^⠀⠍⠕⠙⠀/.test(ahead) && /[⠼⠁-⠵]/.test(s[j + 5] || '')) { j += ahead.startsWith('⠀⠒') ? 4 : 5; while (j < s.length && s[j] !== '⠀') j++; continue; }
           break;
         }
         let w = s.slice(i, j), tail = '';
