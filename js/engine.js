@@ -3934,6 +3934,20 @@
           }
         }
       }
+      // 「壮太郎氏」「誠太郎は」：1字の名前の字＋太郎（辞書が 姓＋名 に分ける）は1つの名前（ソータロー・セイタロー）。〜二郎 は 姓＋名 のまま（平二郎 タイラ ジロー：点字データ）
+      {
+        const A = tokens[i], B = tokens[i + 1], F = tokens[i + 2];
+        if (A && B && A.surface_form.length === 1 && NAME_FIRST.has(A.surface_form) && A.pos === '名詞' && B.pos === '名詞' && B.pos_detail_2 === '人名' &&
+          B.surface_form === '太郎' && B.reading === 'タロウ' &&
+          !(res.length && /[一-鿿々]$/.test(res[res.length - 1].surface_form)) &&
+          (!F || /^(は|が|の|を|に|と|も|へ|や|か|さん|君|くん|様|さま|殿|どの|どん|ちゃん|氏|兄|あにい|、|。|」|』|！|？|…|―|，|．)$/.test(F.surface_form))) {
+          const fr = NAME_FIRST.get(A.surface_form);
+          const br = /ン$/.test(fr) ? B.reading.replace(/^サブ/, 'ザブ').replace(/^ハチ/, 'パチ') : B.reading;
+          const r = fr + br;
+          res.push({ ...A, surface_form: A.surface_form + B.surface_form, basic_form: A.surface_form + B.surface_form, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', reading: r, pronunciation: r.replace(/([オコゴソゾトドノホボポモヨロョ])ウ/g, '$1ー').replace(/([ュ])ウ/g, '$1ー').replace(/([エケセテネヘメレゲゼデベペ])イ(?=.)/g, '$1イ') });
+          i += 1; continue;
+        }
+      }
       // 「もう一返呼んで」：数のあとの 返（動詞と読んだもの）は 遍（ヘン）と同じ助数詞
       if (tokens[i].surface_form === '返' && tokens[i].pos === '動詞' && res.length && res[res.length - 1].pos_detail_1 === '数' && /^[一二三四五六七八九十何幾]$/.test(res[res.length - 1].surface_form)) {
         res.push({ ...tokens[i], surface_form: '遍', basic_form: '遍', pos: '名詞', pos_detail_1: '接尾', pos_detail_2: '助数詞', conjugated_form: '*', reading: 'ヘン', pronunciation: 'ヘン' }); continue;
@@ -5748,7 +5762,9 @@
       // 「全然気付けない」：気付け（キツケ）に ない・ます などが続けば 気付く の キヅケ
       if (/^気付け/.test(surf) && /^キツケ/.test(rd)) return fix(/^キツケ/, 'キヅケ');
       // 「気を遣って」：気・心・神経 を 遣う は ツカウ
-      if (/^遣[わいうえおっ]/.test(surf) && /^ヤ/.test(rd) && p1 && p1.surface_form === 'を' && p2 && /^(気|心|神経|お金|金|お気|頭|目|人)$/.test(p2.surface_form)) return { surface: surf, kana: 'ツカ' + toKatakana(surf.slice(1)), options: ['ツカ' + toKatakana(surf.slice(1)), rd] };
+      if (/^遣[わいうえおっ]/.test(surf) && /^ヤ/.test(rd) && p1 && p1.surface_form === 'を' && p2 && /^(気|心|神経|お金|金|お気|頭|目|人|言葉|ことば|お茶|茶|色|手|身|仮名|かな|筆|魔法|術|忍術)$/.test(p2.surface_form)) return { surface: surf, kana: 'ツカ' + toKatakana(surf.slice(1)), options: ['ツカ' + toKatakana(surf.slice(1)), rd] };
+      // 「惜しげもなく遣っている」「遣ってくれ」：気・心・金 などを 遣う のほかの 遣っ は ヤッ（振り仮名コーパス ヤッ 445：ツカッ 59）
+      if (/^遣っ/.test(surf) && /^ツカッ/.test(rd) && t.pos === '動詞' && !(p1 && p1.surface_form === 'を' && p2 && /^(気|心|神経|お金|金|お気|頭|目|人|言葉|ことば|お茶|茶|色|手|身|仮名|かな|筆|魔法|術|忍術)$/.test(p2.surface_form))) return { surface: surf, kana: 'ヤッ' + toKatakana(surf.slice(2)), options: ['ヤッ' + toKatakana(surf.slice(2)), rd] };
       // 「涙を堪える」「笑いを堪えた」：こらえる
       if (/^堪え/.test(surf) && /^コタエ/.test(rd) && p1 && p1.surface_form === 'に' && p2 && !/^(身|骨身|胸|心|体|からだ|こたえ)$/.test(p2.surface_form)) return fix(/^コタエ/, 'タエ');
       if (/^堪え/.test(surf) && /^コタエ/.test(rd) && n1 && /^(ない|ず|ぬ|なかっ|られ|がた)/.test(n1.surface_form) && p1 && p1.surface_form === 'に') return fix(/^コタエ/, 'タエ');
