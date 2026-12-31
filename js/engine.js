@@ -3172,7 +3172,7 @@
         if (c === '⠰' && w[i + 1] === '⠖') { e += '!'; i += 2; continue; } // 階乗
         // 下付きの文字 aₙ ⠁⠰⠝・lim の下 ⠇⠊⠍⠰⠦⠭⠀⠒⠕⠀⠁⠴（数のあとの ⠰a〜j と、式のあとの単位は除く）
         // 積分の下の大文字の範囲 ∫_D ⠮⠰⠠⠙（重積分の領域）も
-        if (c === '⠰' && (w[i + 1] === '⠦' || (REV_LETTER[w[i + 1]] && w[i + 2] !== '⠀' && i + 2 < w.length || REV_LETTER[w[i + 1]] && /^[a-z]$/.test(e)) || (w[i + 1] === '⠠' && REV_LETTER[w[i + 2]] && /∫$/.test(e))) && /[A-Za-zα-ωΑ-Ω∫]$/.test(e) && !/^[0-9]/.test(e)) {
+        if (c === '⠰' && (w[i + 1] === '⠦' || (REV_LETTER[w[i + 1]] && w[i + 2] !== '⠀' && i + 2 < w.length || REV_LETTER[w[i + 1]] && /^[a-z]$/.test(e)) || (w[i + 1] === '⠠' && REV_LETTER[w[i + 2]] && (/∫$/.test(e) || /^[A-Za-zα-ωΑ-Ω]$/.test(e)))) && /[A-Za-zα-ωΑ-Ω∫]$/.test(e) && !/^[0-9]/.test(e)) {
           i++; const x = element() || ''; e += '_' + (x.length > 1 && !/^\(/.test(x) ? '(' + x + ')' : x); continue;
         }
         if (c === '⠰' && w[i + 1] === '⠙' && /^[0-9.]+$/.test(e) && !REV_LETTER[w[i + 2]]) { e += '°'; i += 2; continue; } // 30° ⠼⠉⠚⠰⠙
