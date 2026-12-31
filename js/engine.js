@@ -2183,7 +2183,7 @@
           return post(SIGN.CAP + SIGN.CAP + Array.from(run).map(x => LETTER[x]).join(''));
         }
       }
-      if (c === '\ue0f8') { i++; last = ''; return '⠀⠍⠕⠙⠀'; } // 合同式の mod は前後を1マスあける（『集合への30講』：⠝⠶⠶⠼⠚⠀⠍⠕⠙⠀⠼⠑）
+      if (c === '\ue0f8') { const afterOpen = i > 0 && /[(（]/.test(s[i - 1]); i++; last = ''; return afterOpen ? '⠍⠕⠙⠀' : '⠀⠍⠕⠙⠀'; } // 合同式の mod は前後を1マスあける（『集合への30講』：⠝⠶⠶⠼⠚⠀⠍⠕⠙⠀⠼⠑）。「(mod 3)」のカッコのすぐあとはあけない
       // 関数の名前（sin・log・lim）はひとまとまり。分数の分子・分母はその前後で切れる
       { const fm = /^(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|log|ln|exp|lim|max|min)/.exec(s.slice(i, i + 6).join(''));
         if (fm) { const pre = last === 'num' && 'abcdefghij'.includes(fm[0][0]) ? SIGN.FOREIGN : ''; i += fm[0].length; last = 'let'; const r = post(pre + Array.from(fm[0]).map(x => LETTER[x]).join('')); fnEl = true; return r; } } // 2cos x ⠼⠃⠰⠉⠕⠎⠭（『微分積分30講』）
@@ -2357,7 +2357,9 @@
       const fapp = /^[fghFGPV][′″']?\([ 　]*[A-Za-zα-ω0-9](?:[ 　]*,[ 　]*[A-Za-zα-ω0-9])*[ 　]*\)$/.test(t);
       // 集合を並べて書いたもの {1, 2, 3}・{a, b}
       const setLit = /^\{[ 　]*[-−]?[0-9A-Za-zα-ω…∅{}][^{}]*,[^{}]*\}$/.test(t);
-      const strong = tuple || fapp || setLit || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])[A-Za-z]\u0304|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:sin|cos|tan|log)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫][ 　]*[0-9A-Za-z(]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
+      // 数と1字の文字の分数 1/x・1/n・x/2（日付 1/2 は数どうしなので入らない）
+      const fracL = /^(?:[0-9]+\/[a-zα-ω]|[a-zα-ω]\/[0-9]+)$/.test(t);
+      const strong = tuple || fapp || setLit || fracL || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])[A-Za-z]\u0304|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫][ 　]*[0-9A-Za-z(]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
       const binary = /[0-9A-Za-z)\]}²³½¼¾⅐-⅞α-ωΑ-Ω∞°][+×=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡][-−－±∓]?[0-9A-Za-z(\[{√½¼¾⅐-⅞α-ωΑ-Ω∞△∠]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
       const alg = !strong && isAlgebra(t);
       if (!strong && !binary && !alg) continue;
@@ -2788,12 +2790,13 @@
       ['⠨⠖', '∉'], ['⠖⠂', '⊂'], ['⠖', '∈'], ['⠬', '∪'], ['⠩', '∩'], ['⠀⠒⠕⠀', '→'], ['⠀⠍⠕⠙⠀', ' mod ']]; // 集合の記号・矢印（『集合への30講』『微分積分30講』）
     const atEnd = end => end !== undefined && w.slice(i, i + end.length).join('') === end;
     // 関数の名前のあとに文字が続くとき（sinx・cosxcosx）は空白をはさむ（sinh と読まない。分数のまとまりも切れる）
-    const fnSpace = t => t.replace(/(arcsin|arccos|arctan|sin|cos|tan|log|exp)(?=[a-zα-ω])/g, '$1 ').replace(/(?<=[a-zα-ω])(?<!arc|ar)(arcsin|arccos|arctan|sin|cos|tan|log|exp)(?= )/g, ' $1');
+    const fnSpace = t => t.replace(/(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)(?=[a-zα-ω])/g, '$1 ').replace(/(?<=[a-zα-ω])(?<!arc|ar)(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|exp)(?= )/g, ' $1');
     function seq(end) {
       let out = '', prevOp = true, lastFrac = false;
       while (i < w.length && !atEnd(end)) {
         if (w[i] === '⠂' && w[i + 1] === '⠂' && w[i + 2] === '⠂') { out += '…'; i += 3; prevOp = true; continue; } // 1+2+…+n
         if (w[i] === '⠸' && w[i + 1] === '⠀' && out) { out += ' | '; i += 2; prevOp = true; continue; } // 集合 {x | …}
+        if (w[i] === '⠍' && w[i + 1] === '⠕' && w[i + 2] === '⠙' && w[i + 3] === '⠀' && (/\($/.test(out) || w[i - 1] === '⠦')) { out += 'mod '; i += 4; prevOp = true; continue; } // (mod 3)
         // 式のあとの単位（2⅖m の ⠾⠰⠍）：要らないところの外字符からは式の外（数字のあとの a〜j は式の文字）
         if (end === undefined && out && w[i] === '⠰' && REV_LETTER[w[i + 1]] && !(/[0-9⁰¹²³⁴-⁹₀-₉]$/.test(out) && 'abcdefghij'.includes(REV_LETTER[w[i + 1]]))) { mathFromBraille.stop = i; break; }
         if (w[i] === '⠂' && w[i + 1] === '⠀' && out) { out += ', '; i += 2; prevOp = true; continue; } // 座標の区切り
@@ -2877,6 +2880,8 @@
     if (!/^[⠰⠼]/.test(t)) return false;
     if (/^⠰(?:⠮|⠨⠎⠰⠦|⠠⠣|⠠⠷)/.test(t)) return true; // 積分 ∫・和 Σ・集合 {…}・区間 […] で始まる式
     if (/^⠰⠸⠠[⠝⠵⠟⠗⠉]$/.test(t)) return true; // 数の集合 ℕ
+    // 「sin x」「log x」「arctan x」「ln x」：関数の名前＋変数1字（x・y・z・θ）だけの語（英語の語 cost・logs・sine にならない字だけ）
+    if (/^⠰(?:⠁⠗⠉)?(?:⠎⠊⠝|⠉⠕⠎|⠞⠁⠝)⠓?(?:⠭|⠽|⠵|⠈⠹|⠈⠁|⠈⠃)$|^⠰(?:⠇⠕⠛|⠇⠝|⠑⠭⠏)(?:⠭|⠽|⠵|⠈⠹)$/.test(t)) return true;
     // 「傾き ⠰⠈⠁ の直線」：ギリシャ文字1字だけの語（外字符＋⠈・⠨＋字）も式として読む（数学の点字の本）
     if (/^⠰[⠈⠨][⠁⠃⠛⠙⠑⠵⠱⠹⠊⠅⠇⠍⠝⠭⠕⠏⠗⠎⠞⠥⠋⠯⠽⠺]$/.test(t)) return true;
     // 「2a²+ab」：数のあとの外字符＋a〜j の文字に、累乗・演算記号が続く
@@ -3135,6 +3140,8 @@
           const part = s.slice(i, j).join(''); const cnt = re => (part.match(re) || []).length;
           const open = cnt(/⠦/g) - cnt(/⠴/g) + cnt(/⠠⠣/g) - cnt(/⠜⠄/g) + cnt(/⠠⠷/g) - cnt(/⠾⠄/g);
           if (open > 0 && (s[j - 1] === '⠂' || s[j - 1] === '⠸') && s[j] === '⠀' && /[⠁-⠿]/.test(s[j + 1] || '')) { j++; while (j < s.length && s[j] !== '⠀') j++; continue; }
+          // 「(mod 3)」：カッコの中の mod のあとの1マスも式の続き
+          if (open > 0 && /⠦⠍⠕⠙$/.test(part) && s[j] === '⠀' && /[⠼⠁-⠵]/.test(s[j + 1] || '')) { j++; while (j < s.length && s[j] !== '⠀') j++; continue; }
           // カッコの外でも、式の「, 」のあとが数式指示符なしの項（x₁, x₂, …, xₙ ⠭⠠⠂⠂⠀⠭⠠⠆⠂⠀⠂⠂⠂⠂⠀⠭⠰⠝）なら同じ式の続き
           if (s[j - 1] === '⠂' && s[j] === '⠀' && (isMathWord(s.slice(i, j - 1)) || /⠂⠂⠂⠂$/.test(s.slice(i, j).join(''))) && /^(?:⠂⠂⠂|⠼[⠁-⠚]|⠔⠼|[⠁-⠵⠺⠽](?:⠠[⠂⠆⠒⠲⠢⠖⠶⠦⠔⠴]|⠰[⠼⠁-⠵]|⠂(?:⠀|$)|$))/.test(s.slice(j + 1, j + 5).join('').replace(/⠀.*$/, ''))) { j++; while (j < s.length && s[j] !== '⠀') j++; continue; }
           const ahead = s.slice(j, j + 5).join('');
