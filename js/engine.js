@@ -246,7 +246,9 @@
     // 「1.5倍」「3.14」「0.5」のように . のすぐあとが数字なら小数（項目の番号にしない）
     if ((m = /^[ 　]*([0-9０-９]+)[．.](?![0-9０-９])[ 　]*(?=\S)/.exec(text))) return { kana: zen(m[1]) + '。', sep: ' ', rest: text.slice(m[0].length) };
     // 4けた以上の数（「2025 名古屋市」の年）は番号にしない
-    if ((m = /^[ 　]*(第?)([0-9０-９]+)[ 　]+(?=\S)(?![+\-−×÷=＝<>＜＞＋－/^√²³≦≧≤≥≠≒≈≡±∓∈∉⊂∪∩→a-zΩΩ℃°%％]|[kMmGμ][ΩΩ]|:[ 　]*[0-9A-Za-zα-ω(])/.exec(text)) && (m[1] || m[2].length <= 3)) return { kana: (m[1] ? 'ダイ' : '') + zen(m[2]), sep: '  ', rest: text.slice(m[0].length) };
+    // 「1 Pa = 1 N/m²」「1 MPa」：数のあとが2字以上の単位なら量（番号にしない。1字の大文字は「2 A = B」の番号のことがあるのでそのまま）
+    if ((m = /^[ 　]*(第?)([0-9０-９]+)[ 　]+(?=\S)(?![+\-−×÷=＝<>＜＞＋－/^√²³≦≧≤≥≠≒≈≡±∓∈∉⊂∪∩→a-zΩΩ℃°%％]|[kMmGμ][ΩΩ]|:[ 　]*[0-9A-Za-zα-ω(])/.exec(text)) && (m[1] || m[2].length <= 3)
+      && !(!m[1] && (m.u = UNIT_AFTER_RE.exec(text.slice(m[0].length))) && m.u[0].length >= 2)) return { kana: (m[1] ? 'ダイ' : '') + zen(m[2]), sep: '  ', rest: text.slice(m[0].length) };
     return null;
   }
   // ---------- 公式の点字データから学んだ分かち書き（js/spacing-data.js）----------
@@ -821,6 +823,8 @@
       if (!segs[k].text) continue;
       // 式の中の χ（ギリシャ文字のカイ）は、文字の x を取り違えたもののことが多い（日本点字委員会の点字：χ＝１ → ⠰⠭⠒⠒⠼⠁）。χ² や χ2乗 はカイのまま
       const t = normalizeInput(segs[k].text).replace(/[㎡㎥㎠㎤㎢㎦㎟㎣]/g, c => COMPAT_UNIT[c])
+        // 上付きの落ちた「326.50km2」「N/m2」「g/cm3」は km²・N/m²・g/cm³（広報なごやの点字：面積／326.50km2 ⠰⠅⠍⠣。手引の単位の表記：ｍ３ 外ｍく）
+        .replace(/((?:[0-9０-９][ 　]?|\/)[kcmd]?m)([23])(?![0-9０-９A-Za-z])/g, (x, a, d) => a + (d === '2' ? '²' : '³'))
         .replace(/(?<=^|[0-9０-９=＝+＋\-−－(（,，、 　])χ(?=[ 　]*[=＝+＋\-−－<>＜＞≦≧≠,，)）])/g, 'x');
       // ことばの式「（底辺）×（高さ）÷2」「（面積）=15×12=180」：式の中の日本語はカッコに入れた仮名で、記号と続けて書く
       // （サクセスの数学検定の点字：⠶⠿⠴⠻⠣⠶⠒⠒⠼⠁⠑⠡⠼⠁⠃⠒⠒⠼⠁⠓⠚）
@@ -2383,6 +2387,20 @@
   const UNIT_FULL_RE = new RegExp('^(?=[^/·⋅²³⁻]*[/·⋅²³⁻])' + UNIT_EXPR + '$');
   // 「9.8 m/s²」の 9.8 は見出しの番号でなく量（数のあとが単位）
   const UNIT_AFTER_RE = new RegExp('^(?:' + UNIT_EXPR + ')(?![A-Za-z0-9])');
+  const SIMPLE_UNIT_RE = /^(?:km|kg|cm|mm|mg|ml|mL|dL|kL|kW|kWh|MW|Wh|Hz|kHz|MHz|GHz|kcal|cal|mol|hPa|kPa|MPa|Pa|dB|kJ|kN|mA|mV|kV|nm|ppm|mSv|Bq|eV|keV|MeV|m|g|s|N|J|W|V|A|K|L)$/;
+  // 点字の単位（⠠⠚⠌⠦⠍⠕⠇⠄⠠⠅⠴）を字にする（読めなければ null）
+  function unitFromCells(cells) {
+    const B = Array.from(cells); let txt = '';
+    for (let k = 0; k < B.length; k++) {
+      const b = B[k];
+      if (b === '⠘') { const d = { '⠁': '¹', '⠃': '²', '⠉': '³' }[B[k + 4]]; if (!d) return null; txt += '⁻' + d; k += 5; }
+      else if (b === '⠠') { const L = REV_LETTER[B[k + 1]]; if (!L) return null; txt += L.toUpperCase(); k++; }
+      else if (b === '⠌') txt += '/'; else if (b === '⠄') txt += '·'; else if (b === '⠣') txt += '²'; else if (b === '⠩') txt += '³';
+      else if (b === '⠦') txt += '('; else if (b === '⠴') txt += ')';
+      else if (REV_LETTER[b]) txt += REV_LETTER[b]; else return null;
+    }
+    return txt;
+  }
   function unitBraille(u) {
     let out = SIGN.FOREIGN;
     const A = Array.from(u);
@@ -2431,7 +2449,7 @@
       // 項と項のあいだの空白（1/2 x・sin x）は、分数の分母・分子のまとまりの切れ目
       .replace(/(?<=[0-9A-Za-zα-ωΑ-Ω)²³′!½¼¾⅐-⅞])[ 　]+(?=[0-9A-Za-zα-ωΑ-Ω(√½¼¾⅐-⅞])/g, '\ue0f9');
     const s = Array.from(String(raw).replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')').replace(/⁄/g, '/'));
-    let i = 0, last = '', fnEl = false;
+    let i = 0, last = '', fnEl = false, bigEl = false; // bigEl：lim・∑・∏・∫（あとの「 / 」の分子に入れない）
     // 文字の積（V=RI）のある式と、極限・矢印・関数のある解析の式（|XY − AB|、XY → AB）は大文字を1字ずつ ⠠（『解析入門30講』：⠠⠭⠠⠽）
     const capVars = matCtx || /(?<![A-Z△∠])[A-Z](?![A-Z])/.test(s.join('').replace(MATH_FUNC_RE, '')) || /→|lim|∫|∑|Σ|[a-z]\(/.test(s.join(''));
     const vul = c => '⠷' + numCells(VULGAR[c][0]) + '⠌' + numCells(VULGAR[c][1]) + '⠾';
@@ -2521,11 +2539,12 @@
           return post(SIGN.CAP + SIGN.CAP + Array.from(run).map(x => LETTER[x]).join(''));
         }
       }
+      if (c === '\ue0ee') { let j = i + 1, u = ''; while (j < s.length && s[j] !== '\ue0ed') u += s[j++]; i = j + 1; last = 'let'; return unitBraille(u); } // 式の中の単位（外字符＋単位記号）
       if (c === '∂') { i++; last = 'let'; return post('⠫'); } // 偏微分の記号（『解析入門30講』：∂f/∂x ⠷⠫⠋⠌⠫⠭⠾）
       if (c === '\ue0f8') { const afterOpen = i > 0 && /[(（]/.test(s[i - 1]); i++; last = ''; return afterOpen ? '⠍⠕⠙⠀' : '⠀⠍⠕⠙⠀'; } // 合同式の mod は前後を1マスあける（『集合への30講』：⠝⠶⠶⠼⠚⠀⠍⠕⠙⠀⠼⠑）。「(mod 3)」のカッコのすぐあとはあけない
       // 関数の名前（sin・log・lim）はひとまとまり。分数の分子・分母はその前後で切れる
       { const fm = /^(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|log|ln|exp|lim|max|min)/.exec(s.slice(i, i + 6).join(''));
-        if (fm) { const pre = last === 'num' && 'abcdefghij'.includes(fm[0][0]) ? SIGN.FOREIGN : ''; i += fm[0].length; last = 'let'; const r = post(pre + Array.from(fm[0]).map(x => LETTER[x]).join('')); fnEl = true; return r; } } // 2cos x ⠼⠃⠰⠉⠕⠎⠭（『微分積分30講』）
+        if (fm) { const pre = last === 'num' && 'abcdefghij'.includes(fm[0][0]) ? SIGN.FOREIGN : ''; i += fm[0].length; last = 'let'; const r = post(pre + Array.from(fm[0]).map(x => LETTER[x]).join('')); fnEl = true; if (fm[0] === 'lim') bigEl = true; return r; } } // 2cos x ⠼⠃⠰⠉⠕⠎⠭（『微分積分30講』）
       if (/[A-Za-z]/.test(c)) {
         i++; const lc = c.toLowerCase();
         // 数字のすぐあとの小文字 a〜j だけ外字符（手引）。大文字は ⠠ があるので要らない（3A²B ⠼⠉⠠⠁⠘⠼⠃⠠⠃。『微分積分30講』）
@@ -2552,7 +2571,7 @@
       // 区間 [0, 1] ⠠⠷…⠾⠄。半開区間 [0, 1) は ⠠⠷…⠴、(0, 1] は ⠦…⠾⠄（『集合への30講』などの点字書：⠠⠷⠼⠚⠂⠀⠼⠁⠴ 20、⠦⠼⠚⠂⠀⠼⠁⠾⠄ 17）
       if (c === '[') { i++; last = ''; const inner = expr('])'); const cl = s[i]; if (cl === ']' || cl === ')') i++; last = 'let'; return post('⠠⠷' + inner + (cl === ')' ? '⠴' : '⠾⠄')); }
       if (c === '(' && halfOpenAt(i)) { i++; last = ''; const inner = expr(']'); if (s[i] === ']') i++; last = 'let'; return post('⠦' + inner + '⠾⠄'); }
-      if (c === '∑' || c === '∏' || c === '∫') { i++; last = 'let'; const r = post({ '∑': '⠨⠎', '∏': '⠨⠏', '∫': '⠮' }[c]); fnEl = true; return r; } // 和 Σ ⠨⠎・積分 ∫ ⠮（数学の点字書）。分数の分子はその後ろから
+      if (c === '∑' || c === '∏' || c === '∫') { i++; last = 'let'; const r = post({ '∑': '⠨⠎', '∏': '⠨⠏', '∫': '⠮' }[c]); fnEl = true; bigEl = true; return r; } // 和 Σ ⠨⠎・積分 ∫ ⠮（数学の点字書）。分数の分子はその後ろから
       if (c === '|') { i++; last = ''; const inner = expr('|'); if (s[i] === '|') i++; last = 'let'; return post('⠳' + inner + '⠳'); } // 絶対値
       if (c === '‖') { i++; last = ''; const inner = expr('‖'); if (s[i] === '‖') i++; last = 'let'; return post('⠳⠳' + inner + '⠳⠳'); } // ノルム ‖v‖（筑波技術短期大学テクノレポート No.4 の対照表：‖ は ⠳⠳。絶対値 | | の ⠳ を重ねたもの）
       // 条件付き確率 P(B|A)：縦線は集合の {x | …} と同じ ⠸ のあと1マスあけ（P(B|A) の点字の手本は見つけていない。集合の縦線の書き方にそろえた）
@@ -2591,7 +2610,9 @@
         if (c === '\ue0f9') { parts.push({ op: '', sep: true }); i++; continue; } // 項のあいだの空白（点字では続ける）
         if (c === '\ue0fa' && parts.length && parts[parts.length - 1].el !== undefined) { // 前後をあけた「 / 」：前の演算記号からあとの演算記号までの分数（sin θ / cos θ）
           i++; last = '';
-          let k = parts.length; while (k > 0 && (parts[k - 1].el !== undefined || parts[k - 1].sep)) k--;
+          // （lim_{x→0} sin x / x の lim、∑ k / n の ∑ は分子に入れない：lim (sin x)/x）
+          let k = parts.length; while (k > 0 && (parts[k - 1].el !== undefined || parts[k - 1].sep) && !parts[k - 1].big) k--;
+          while (k < parts.length && parts[k].sep) k++;
           const num = parts.splice(k).map(p => p.el !== undefined ? p.el : '').join('');
           let den = '';
           while (i < s.length && !MATH_OP[s[i]] && s[i] !== '/' && s[i] !== '\ue0fa' && s[i] !== ',' && !(end && end.includes(s[i]))) {
@@ -2609,7 +2630,7 @@
         fnEl = false;
         const e = element();
         if (e === null) { parts.push({ op: SIGN.UNKNOWN }); i++; continue; }
-        parts.push({ el: e, fn: fnEl }); fnEl = false;
+        parts.push({ el: e, fn: fnEl, big: bigEl }); fnEl = false; bigEl = false;
       }
       return parts.map(p => p.el !== undefined ? p.el : p.op).join('');
     }
@@ -2618,7 +2639,7 @@
     return (body.startsWith(SIGN.NUM) || body.startsWith('⠶') || /^(?:⠒⠒|⠢⠢|⠔⠔|⠖⠖|⠲⠲|⠨⠒|⠐⠒|⠌⠌|⠡|⠢(?!⠢))/.test(body) && /^[=<>≦≧≠≒×÷+]/.test(String(raw)) ? '' : SIGN.FOREIGN) + body; // 数字で始まらない式は数式指示符から（ことばの式のカッコで始まるときは付けない）
   }
   // 文の中の数式・単位（m² など）を探す。戻り値 [{ start, end, raw, unit }]
-  const UNIT_POW_RE = /(?<![A-Za-z])(km|cm|mm|dm|m)([²³])/g;
+  const UNIT_POW_RE = /(?<![A-Za-z/])(km|cm|mm|dm|m)([²³])/g; // 「N/mm²」の mm² だけを切り出さない（単位全体を外字符ひとつで書く：手引 外ｍ／ｓ）
   const COMPAT_UNIT = { __proto__: null, '㎡': 'm²', '㎥': 'm³', '㎠': 'cm²', '㎤': 'cm³', '㎢': 'km²', '㎦': 'km³', '㎟': 'mm²', '㎣': 'mm³' };
   const FORMULA_RUN_RE = /[0-9A-Za-z.:·⋅∘‖∬∭⌊⌋+\-−–×÷=＝<>＜＞()（）\/⁄^_√∂\u20d7²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅐-⅞ ＋－±∓≦≤≧≥≠≒≈≡∞α-ωΑ-Ω△∠°|∑∏∫,{}\[\]′″'!…⋯∈∉⊂∪∩∅→ℕℤℚℝℂˣʸᵏᵐᵀᵗ\u0304ĀāĒēĪīŌōÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ\u0302\u0303\u0305\u0307\u0308ŪūȲȳ∇∀∃⊆⊇⊃⊥∥≃≅∽]+/g;
   // 文字式：英字はどれも1字ずつの小文字で、係数のあとの文字（4x・3y・)x）か、文字と数の引き算（x−3）がある
@@ -2811,6 +2832,19 @@
         if (hasMath || MN.test(text.slice(Math.max(0, a - 8), a))) spans.push({ start: a, end: b, raw: m[0] });
       }
     }
+    // 単位つきの数の計算（93.3 km + 100 km = 193.3 km、1 kcal = 4.184 kJ、2.0m×2.0m）は1つの式にして、単位は外字符で書く
+    // （手引 第8章 理科：Ｖ＝８ｃｍ２×４ｃｍ＝３２ｃｍ３。式の中の単位は印 \ue0ee 単位 \ue0ed）
+    { const NU = '[0-9]+(?:[.．][0-9]+)?[ 　]?(?:' + UNIT_EXPR + '|kcal|kWh|ppm|dB|mL|dL|kL)';
+      const CH = new RegExp('(?<![0-9A-Za-z.．])' + NU + '(?:[ 　]*[+＋×÷=＝≒<>≦≧−][ 　]*' + NU + ')+(?![0-9A-Za-z²³⁻])', 'g');
+      let m2;
+      while ((m2 = CH.exec(text))) {
+        const a = m2.index, b = a + m2[0].length;
+        if (spans.some(sp => !sp.unit && (sp.start < a || sp.end > b) && sp.start < b && a < sp.end)) continue; // ほかの式とまたがるものはそのまま
+        const raw = m2[0].replace(new RegExp('([0-9])[ 　]?(' + UNIT_EXPR + '|kcal|kWh|ppm|dB|mL|dL|kL)(?=$|[ 　]*[+＋×÷=＝≒<>≦≧−])', 'g'), (x, d, u) => d + '\ue0ee' + u + '\ue0ed');
+        if (!/\ue0ee/.test(raw)) continue;
+        for (let k = spans.length - 1; k >= 0; k--) if (spans[k].start < b && a < spans[k].end) spans.splice(k, 1);
+        spans.push({ start: a, end: b, raw });
+      } }
     spans.sort((a, b) => a.start - b.start);
     // 「,」で続く2つの式（x = 1, y = 2）は、前の式に「,」を入れる（数学の点字書：⠰⠭⠒⠒⠼⠉⠂⠀⠰⠽⠒⠒⠼⠛）
     for (let k = 0; k + 1 < spans.length; k++) {
@@ -3250,6 +3284,12 @@
         if (w[i] === '⠸' && w[i + 1] === '⠀' && out) { out += ' | '; i += 2; prevOp = true; continue; } // 集合 {x | …}
         if (w[i] === '⠍' && w[i + 1] === '⠕' && w[i + 2] === '⠙' && w[i + 3] === '⠀' && (/\($/.test(out) || w[i - 1] === '⠦')) { out += 'mod '; i += 4; prevOp = true; continue; } // (mod 3)
         // 式のあとの単位（2⅖m の ⠾⠰⠍）：要らないところの外字符からは式の外（数字のあとの a〜j は式の文字）
+        // 式の中の単位（93.3km+100km=193.3km の ⠼⠊⠉⠂⠉⠰⠅⠍⠢…）：数のあとの ⠰＋単位のあとに演算記号が続けば、単位として式に入れる（印 \ue0ee 単位 \ue0ed）
+        if (end === undefined && out && w[i] === '⠰' && /[0-9]$/.test(out)) {
+          const rest = w.slice(i + 1, i + 40).join(''), um = /^((?:⠠?[⠁-⠵]|[⠌⠄⠣⠩]|⠘⠦⠔⠼[⠁⠃⠉]⠴)+?)(?=⠢|⠔|⠡|⠌⠌|⠒⠒|⠐⠒|⠔⠔|⠢⠢|⠖⠖|⠲⠲|⠀|$)/.exec(rest);
+          const txt = um && unitFromCells(um[1]);
+          if (txt && (UNIT_FULL_RE.test(txt) || SIMPLE_UNIT_RE.test(txt)) && !(txt.length === 1 && 'abcdefghij'.includes(txt))) { out += '\ue0ee' + txt + '\ue0ed'; i += 1 + Array.from(um[1]).length; prevOp = false; continue; }
+        }
         if (end === undefined && out && w[i] === '⠰' && REV_LETTER[w[i + 1]] && !(/[0-9⁰¹²³⁴-⁹₀-₉]$/.test(out) && 'abcdefghij'.includes(REV_LETTER[w[i + 1]]))) { mathFromBraille.stop = i; break; }
         // 数のあとの大文字の単位（R = 8.31 J/(mol·K) の ⠼⠓⠂⠉⠁⠰⠠⠚…。式の中の 2A は ⠼⠃⠠⠁ で外字符を付けない）
         if (end === undefined && out && w[i] === '⠰' && w[i + 1] === '⠠' && REV_LETTER[w[i + 2]] && /[0-9]$/.test(out) && /^⠰(?:⠠?[⠁-⠵]|[⠌⠄⠣⠩⠦⠴]|⠘⠦⠔⠼[⠁⠃⠉]⠴)+$/.test(w.slice(i).join(''))) { mathFromBraille.stop = i; break; }
@@ -3600,16 +3640,13 @@
         // （数のすぐあとだけ。語の頭の ⠰⠠⠞⠘⠦⠔⠼⠁⠴ は式の T⁻¹）
         let nb = i - 1; while (nb >= 0 && /[⠁-⠚⠂]/.test(s[nb])) nb--;
         if (uw && /[⠄⠣⠩⠘⠦]/.test(uw[1]) && nb < i - 1 && s[nb] === '⠼') {
-          const B = Array.from(uw[1]); let txt = '', ok = true;
-          for (let k = 0; k < B.length && ok; k++) {
-            const b = B[k];
-            if (b === '⠘') { txt += '⁻' + { '⠁': '¹', '⠃': '²', '⠉': '³' }[B[k + 4]]; k += 5; }
-            else if (b === '⠠') { const L = REV_LETTER[B[k + 1]]; if (!L) ok = false; else txt += L.toUpperCase(); k++; }
-            else if (b === '⠌') txt += '/'; else if (b === '⠄') txt += '·'; else if (b === '⠣') txt += '²'; else if (b === '⠩') txt += '³';
-            else if (b === '⠦') txt += '('; else if (b === '⠴') txt += ')';
-            else if (REV_LETTER[b]) txt += REV_LETTER[b]; else ok = false;
-          }
-          if (ok && UNIT_FULL_RE.test(txt)) { out += '⟮' + txt + '⟯'; i += Array.from(uw[0]).length - 1; continue; }
+          const txt = unitFromCells(uw[1]);
+          if (txt && UNIT_FULL_RE.test(txt)) { out += '⟮' + txt + '⟯'; i += Array.from(uw[0]).length - 1; continue; }
+        }
+        // 数のない単位の名前「応力の単位は N/mm² よりも」「kg/m³ で表す」（⠰⠠⠝⠌⠍⠍⠣）：斜線か中点があって、仮名では読めない ²・³・（・· を含むときだけ
+        if (uw && /[⠌⠄]/.test(uw[1]) && /[⠄⠣⠩⠦]/.test(uw[1]) && !uw[1].includes('⠘') && (i === 0 || s[i - 1] === '⠀') && /^(?:[⠀⠲⠂⠆⠶]|$)/.test(s[i + Array.from(uw[0]).length] || '')) {
+          const txt = unitFromCells(uw[1]);
+          if (txt && UNIT_FULL_RE.test(txt)) { out += '⟮' + txt + '⟯'; i += Array.from(uw[0]).length - 1; continue; }
         }
       }
       if (((c === '⠰' && n1 === '⠠') || (c === '⠼' && /^⠼[⠁-⠚]+⠠[⠁-⠵]/.test(s.slice(i, i + 8).join('')))) && atStart(i)) { // 化学式（⠰⠠ か 係数⠠ から。右下の数は下がり数字）
