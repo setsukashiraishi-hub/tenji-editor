@@ -565,6 +565,21 @@
     function conv(x) { return texToLinear(x); }
   }
   // 行の中の LaTeX の式（$…$・$$…$$・\(…\)・\[…\]、$ のない \frac{1}{2}）を直す。お金の $100 は式にしない
+  // 全角の英数字で書いた式（１／２＋１／３＝５／６・ａ：ｂ＝２：３・√２≒１．４１４・ｎ＝１，２，３，…）：
+  // 等号・演算の記号のある全角の式の中の ／ ： ， ． を半角にして、ふつうの式と同じに扱う（日付の ２／２５、見出しの「日時：」は記号がないのでそのまま）。
+  // 「点（１，２）」の座標と、「最小値は－１」のような数学のことばのあとの負の数も
+  function fwMath(line) {
+    const hw = x => x.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    let s = line.replace(/[０-９ａ-ｚＡ-Ｚ（）＝＋－×÷＜＞≦≧≠≒√πθαβ²³ⁿ・／：，．…′]+/g, m => {
+      if (!/[０-９ａ-ｚＡ-Ｚ]/.test(m) || !/[／：，．]/.test(m)) return m;
+      if (!/[＝＋×÷＜＞≦≧≠≒√ａ-ｚπθ]/.test(m)) return m; // 演算の記号か文字のない並び（２／２５、１：３０）は日付・時刻
+      if (/[ぁ-ゖァ-ヺ一-鿿]/.test(m)) return m;
+      return hw(m).replace(/-/g, '−').replace(/・/g, '·');
+    });
+    s = s.replace(/((?:点|座標|頂点|中心|ベクトル)[はをがのも]?[ 　]*[Ａ-Ｚ]?)（([－-]?[０-９]+(?:．[０-９]+)?)，[ 　]*([－-]?[０-９]+(?:．[０-９]+)?)）/g, (m, a, x, y) => a + '(' + hw(x).replace(/-/g, '−') + ', ' + hw(y).replace(/-/g, '−') + ')');
+    s = s.replace(/((?:最小値|最大値|値|解|答え|傾き|切片|係数|極小値|極大値)[はがをも][ 　]*)－([０-９]+(?:．[０-９]+)?)(?![０-９])/g, (m, a, d) => a + '−' + hw(d));
+    return s;
+  }
   function texMath(line) {
     if (!/\$|\\[A-Za-z(\[]/.test(line)) return line;
     // LaTeX の式の中の - はマイナス記号。項の頭の -x（場合分けの行の頭・カッコや = のあと）は数学のマイナス − にして、ハイフンと区別する
@@ -659,6 +674,7 @@
     // 送り仮名が続く1字のルビ（落《お》として）は、ルビを外して送り仮名ごと読む。残すルビは ｜親字《読み》 の形にして、外した親字をあとのルビの親字に含めない
     if (typeof tokenize === 'function' && /《/.test(text)) text = rubyPrepass(String(text), tokenize);
     if (!noLabel) text = texMath(String(text || ''));
+    if (!noLabel && /[０-９ａ-ｚＡ-Ｚ]/.test(text)) text = fwMath(text);
     // PDF からコピーした文字の「部首」の字（⾒・⽂ など）や互換漢字は、ふつうの漢字にする（意⾒書 → 意見書）
     text = String(text || '').replace(/[\u2E80-\u2FDF\uF900-\uFAFF]/g, c => c.normalize('NFKC'));
     // 見えない字・異体字セレクタ・いろいろな空白・踊り字・変体仮名・まれな異体字などを整える
@@ -1372,7 +1388,8 @@
       .replace(/現わ(?=[さしすせそ])/g, '現').replace(/明くる/g, 'あくる').replace(/己れ/g, '己').replace(/案のじょう/g, '案の定').replace(/何あに/g, 'なあに').replace(/何う(?=[しかもだでな])/g, 'どう')
       .replace(/然う(?=[でだしいか])/g, 'そう').replace(/確め(?=[るたてらりれずなま])/g, '確かめ').replace(/冠っ(?=[てた])/g, 'かぶっ').replace(/腰を下(?=[しさすせ])/g, '腰を下ろ').replace(/一月(?=(ばかり|ほど|程|あまり|余り|ぐらい|くらい|足らず|近く))/g, 'ひと月');
     // 時刻（9:00、8:30）は「9時」「8時30分」と書く（公式の点字データ：9ジ 30プン 17887・9：00 1）
-    s = s.replace(/(?<![0-9０-９.:：])([0-9０-９]{1,2})[:：]([0-5０-５][0-9０-９])(?![0-9０-９:：])/g, (m, h, mm, off, str) => {
+    // （「日時：10:30」「受付：9：00」の見出しのコロンのあとも時刻。数のあとのコロン 1:2:3 は除く）
+    s = s.replace(/(?<![0-9０-９.]|[0-9０-９][:：])([0-9０-９]{1,2})[:：]([0-5０-５][0-9０-９])(?![0-9０-９:：])/g, (m, h, mm, off, str) => {
       const H = +h.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)), M = +mm.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
       // 図書目録の「〜著５：１０」は録音の長さ（5ジカン 10プン。日視連の点字図書目録）
       if (/(著|作|訳|編|監修|脚色|原作|絵|写真|文|朗読|共著|編著)[ 　]*$/.test(str.slice(Math.max(0, off - 6), off))) return H + '時間' + (M ? M + '分' : '');
@@ -2567,11 +2584,13 @@
       const vecW = /[A-Za-z]\u20d7|(?:^|[ 　|(（,，=＝+＋\-−])→[A-Za-z]{1,2}(?![A-Za-z0-9(₀-₉])/.test(t); // ベクトル a⃗・→a（z→z₁→w のような写像の矢印は除く）
       // 数学のマイナス記号 −（U+2212）を付けた文字の項 −x・−2a（場合分けの「−x (x < 0)」）
       const negT = /^−[0-9]*[a-zα-ω][²³]?$/.test(t);
+      // 「最小値は−1」「傾きが−2」：数学のことばのあとの負の数も式
+      const negN = /^−[0-9]+(?:\.[0-9]+)?$/.test(t) && /(?:最小値|最大値|値|解|答え|傾き|切片|係数|極小値|極大値)[はがをも][ 　]*$/.test(text.slice(Math.max(0, start - 8), start));
       const trans = /[A-Z]ᵀ|ᵗ[A-Z]/.test(t); // 転置行列 Aᵀ・ᵗA
       const comp = /[A-Za-zα-ωΑ-Ω)][ 　]*∘[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t); // 写像の合成 g∘f・ψ∘φ
       const norm = /‖[^‖\s]*[A-Za-zα-ω][^‖]*‖/.test(t) && (t.match(/‖/g) || []).length % 2 === 0; // ノルム ‖v‖
       const trigA = /(?:^|[^A-Za-z])(?:sin|cos|tan)[ 　]?(?:[A-Z]|∠[A-Z]{1,3})(?![A-Za-z])/.test(t); // 三角形の角の cos B・sin A
-      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || trans || comp || norm || trigA || /∂[A-Za-zα-ω]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-z]|[A-Z]{2,3})\u0304|\)\u0304|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
+      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || negN || trans || comp || norm || trigA || /∂[A-Za-zα-ω]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-z]|[A-Z]{2,3})\u0304|\)\u0304|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
       const binary = /[0-9A-Za-z)\]}²³½¼¾⅐-⅞α-ωΑ-Ω∞°\u20d7][+×·⋅∘=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡][-−－±∓]?[0-9A-Za-z(\[{√½¼¾⅐-⅞α-ωΑ-Ω∞△∠|]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
       const alg = !strong && isAlgebra(t);
       if (!strong && !binary && !alg) continue;

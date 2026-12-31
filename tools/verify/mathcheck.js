@@ -123,7 +123,7 @@ function printTokens(text) {
     .replace(/(?<![A-Za-z0-9.])([0-9]+|[nmk])([CP])([0-9]+|[rk])(?![A-Za-z0-9])/g, '$2($1,$3)');
   // 上の横線の付いた字（Ā）は字＋横線、文字の前に書いた矢印（→a）と文字の上の矢印（a⃗）はベクトル：字＋矢印
   t = t.replace(/[ĀāĒēĪīŌōŪūȲȳ]/g, c => c.normalize('NFD')).replace(/(^|[ 　|(（,，=＝+＋\-−])→([A-Za-z]{1,2})(?![A-Za-z0-9(₀-₉])/g, '$1$2⃗');
-  t = t.replace(/⋅/g, '·').replace(/\.\.\./g, '…').replace(/⋯/g, '…').replace(/≤/g, '≦').replace(/≥/g, '≧').replace(/∑/g, 'Σ');
+  t = t.replace(/⋅/g, '·').replace(/∬/g, '∫∫').replace(/∭/g, '∫∫∫').replace(/\.\.\./g, '…').replace(/⋯/g, '…').replace(/≤/g, '≦').replace(/≥/g, '≧').replace(/∑/g, 'Σ');
   const r = [];
   const A = Array.from(t);
   for (let k = 0; k < A.length; k++) {
