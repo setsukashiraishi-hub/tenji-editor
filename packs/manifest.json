@@ -1,5 +1,5 @@
 {
- "version": "2027-01-01",
+ "version": "2027-01-01.2",
  "note": "点訳エディタの辞書・言語パック。ダウンロードするとブラウザ（IndexedDB）に保存されます。",
  "packs": [
   {
@@ -7,16 +7,16 @@
    "kind": "lexicon",
    "title": "日本語：一般の語・複合語の読み",
    "desc": "専門用語・複合語など、エディタに入っている辞書（IPA辞書）では読みを誤りやすい語。大きな辞書どうしで読みを照らし合わせ、公式の点字データに出てくる読みで確かめました。本のタイトルの読み（国立国会図書館の書誌データコーパス）から専門用語も足しています（導波路 ドーハロ、粘度 ネンド）。",
-   "version": "2027-01-01",
-   "entries": 136315,
+   "version": "2027-01-01.2",
+   "entries": 136287,
    "license": "UniDic（国立国語研究所、BSD）・SudachiDict（Apache-2.0）・mecab-ipadic-NEologd（Apache-2.0）・日本郵便 郵便番号データ・国立国会図書館 NDLラボ「振り仮名注釈コーパス（書誌データコーパス）」（CC BY 4.0）",
    "files": [
     {
      "name": "ja-words.tsv.gz",
      "path": "ja/ja-words.tsv.gz",
-     "size": 1476454,
+     "size": 1476110,
      "type": "application/gzip",
-     "sha256": "6fa1367fbc8eaccfddabc212fa2acfa053607d25f378ab106dee70df01adeabe"
+     "sha256": "11b86df1fc5ea93dfa745e3cb4e9ba3191a4fce5ba01fa4cc4324bbff87d20df"
     }
    ]
   },
@@ -25,16 +25,16 @@
    "kind": "lexicon",
    "title": "日本語：人名の読み",
    "desc": "姓・名・歴史上の人物など。字にない「の」が入る名前（源頼朝 ミナモトノ ヨリトモ）も点字の書き方で書きます。Wikidata のかな表記の人名も入っています（姓と名のあいだは区切ります）。",
-   "version": "2026-12-31",
-   "entries": 276377,
+   "version": "2027-01-01.2",
+   "entries": 276376,
    "license": "UniDic（国立国語研究所、BSD）・SudachiDict（Apache-2.0）・mecab-ipadic-NEologd（Apache-2.0）・日本郵便 郵便番号データ・Wikidata（CC0）",
    "files": [
     {
      "name": "ja-people.tsv.gz",
      "path": "ja/ja-people.tsv.gz",
-     "size": 2838349,
+     "size": 2838341,
      "type": "application/gzip",
-     "sha256": "2e0a65ae84709caadfe028a863c2a7a2ce2b59981f7bb0b84e9d48e179d441bf"
+     "sha256": "6c1d3e56e5fc0348ff753457618b318d80d096b527593abaaa6b6a0dbe670979"
     }
    ]
   },
@@ -61,16 +61,16 @@
    "kind": "lexicon",
    "title": "日本語：会社・団体・作品などの読み",
    "desc": "会社・団体・施設・作品・商品などの固有名詞。",
-   "version": "2027-01-01",
-   "entries": 145807,
+   "version": "2027-01-01.2",
+   "entries": 145806,
    "license": "UniDic（国立国語研究所、BSD）・SudachiDict（Apache-2.0）・mecab-ipadic-NEologd（Apache-2.0）・日本郵便 郵便番号データ・Wikidata（CC0）",
    "files": [
     {
      "name": "ja-names.tsv.gz",
      "path": "ja/ja-names.tsv.gz",
-     "size": 2198457,
+     "size": 2198449,
      "type": "application/gzip",
-     "sha256": "c499a096b2beb08181635f7bae9f6e2b67ecc65b9673b17ab2a56b36fb416f35"
+     "sha256": "5536507f06ba3eed77948f7465c8f85581204002495838ea43cd23f75589afe2"
     }
    ]
   },
@@ -115,16 +115,16 @@
    "kind": "lexicon",
    "title": "日本語：小説・古い文章の読み",
    "desc": "青空文庫の作品で、2つ以上の作品で9割以上が同じ読みになる語のうち、エディタの読みと違うもの（指ヶ谷町 サスガヤチョー、竹木 チクボク）。今の文書（広報・公文書など）にも出てくる語は入れていません。",
-   "version": "2026-12-31",
-   "entries": 2414,
+   "version": "2027-01-01.2",
+   "entries": 2413,
    "license": "国立国会図書館 NDLラボ「振り仮名注釈コーパス（青空文庫コーパス）」（No Copyright）",
    "files": [
     {
      "name": "ja-literary.tsv.gz",
      "path": "ja/ja-literary.tsv.gz",
-     "size": 39233,
+     "size": 39215,
      "type": "application/gzip",
-     "sha256": "4cb1f41cab823c4141d9b861113360f87e7047b86540988e418b63f363094d9d"
+     "sha256": "5256897d9da2cceb598d02eb8ee9c348ce8104257edd3ed4a5acc5c1fdcbb25c"
     }
    ]
   },
