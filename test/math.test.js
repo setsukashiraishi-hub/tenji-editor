@@ -236,5 +236,18 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(E.brailleToKana('⠰⠁⠄⠀⠃⠃'), 'aワ イイ', '文字のあとの ワ は かけ算の点にしない');
   eq(E.brailleToKana('⠼⠁⠄⠚⠚⠚'), '1,000', '位取りの点');
   for (const [src, want] of [['A·Bランクの店', 'A・B ランクノ ミセ'], ['値は −a になる', 'アタイワ ⟮−a⟯ ニ ナル']]) eq(E.sumijiToKana(src, x => tk.tokenize(x), {}).kana, want, src);
+  // 大学の数学の記号（数学の点字の本・筑波技短テクノレポート No.4 の対照表で確かめたもの）
+  for (const [src, want, why] of [
+    ['g∘f(x) = g(f(x))', '⠰⠛⠂⠋⠦⠭⠴⠒⠒⠛⠦⠋⠦⠭⠴⠴', '写像の合成 ∘ は ⠂（『集合への30講』）'],
+    ['ψ∘φ', '⠰⠈⠽⠂⠈⠋', '写像の合成（ギリシャ文字）'],
+    ['det(ᵗA) = det(A)', '⠰⠙⠑⠞⠦⠘⠞⠠⠁⠴⠒⠒⠙⠑⠞⠦⠠⠁⠴', '転置 ᵗA（『線形代数30講』）'],
+    ['Aᵀ', '⠰⠠⠁⠘⠠⠞', '転置 Aᵀ'],
+    ['det A = ad − bc', '⠰⠙⠑⠞⠠⠁⠒⠒⠁⠙⠔⠃⠉', 'det は関数の名前'],
+    ['‖v‖ = 3', '⠰⠳⠳⠧⠳⠳⠒⠒⠼⠉', 'ノルム ‖ は ⠳⠳（対照表 51）'],
+    ['E[X]', '⠰⠠⠑⠠⠷⠠⠭⠾⠄', '期待値 E[X]'],
+    ['p ⇒ q', '⠰⠏⠀⠒⠒⠕⠀⠰⠟', '⇒ は ⠒⠒⠕（対照表 41。写像の矢印 ⠒⠕ にしない）'],
+    ['∀x P(x)', '⠰⠭⠀⠰⠠⠏⠦⠭⠴', 'P(x) を日本語のカッコにしない'],
+  ]) { const c = cells(src); assert.ok(c.endsWith(want), why + ': ' + c); n++; }
+  for (const c of ['⠰⠛⠂⠋⠦⠭⠴⠒⠒⠛⠦⠋⠦⠭⠴⠴', '⠰⠈⠽⠂⠈⠋', '⠰⠙⠑⠞⠦⠘⠞⠠⠁⠴⠒⠒⠼⠚', '⠰⠳⠳⠁⠢⠃⠳⠳⠖⠖⠳⠳⠁⠳⠳⠢⠳⠳⠃⠳⠳', '⠰⠠⠑⠠⠷⠠⠭⠾⠄']) { const k = E.brailleToKana(c); assert.ok(/^⟮[^⟯]+⟯$/.test(k.replace(/\ue0f0/g, '')), '数式として読み戻す: ' + c + ' → ' + k); n++; }
   console.log(`math: all passed (${n})`);
 })().catch(e => { console.error(e); process.exit(1); });
