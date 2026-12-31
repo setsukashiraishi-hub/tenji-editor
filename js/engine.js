@@ -4370,6 +4370,13 @@
     for (let i = 0; i + 3 < tokens.length; i++) {
       if (/^(1|１|一)$/.test(tokens[i].surface_form) && tokens[i + 1].surface_form === '日' && /^[(（]$/.test(tokens[i + 2].surface_form) && /^[日月火水木金土]/.test(tokens[i + 3].surface_form) && !(tokens[i - 1] && /^(月|第|数)$/.test(tokens[i - 1].surface_form))) tokens[i] = { ...tokens[i], dateDay: true };
     }
+    // 「三次ならではの」「三次工業団地」：第・数のつかない 三次 に ならでは・工業・地域 などが続くものは広島県の地名 ミヨシ（ひろしま県民だよりの点字）
+    for (let i = 0; i + 2 < tokens.length; i++) {
+      if (tokens[i].surface_form === '三' && tokens[i + 1].surface_form === '次' && !(tokens[i - 1] && /^(第|約|数|ほぼ)$/.test(tokens[i - 1].surface_form)) &&
+        /^(ならでは|工業|市|町|駅|インター|地域|地方|盆地|高校|高等|の街|のまち|ワイナリー|もののけ|鵜飼|運動公園|きんさい|中央|商工|観光)/.test(tokens[i + 2].surface_form + (tokens[i + 3] ? tokens[i + 3].surface_form : ''))) {
+        tokens.splice(i, 2, { ...tokens[i], surface_form: '三次', basic_form: '三次', pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '地域', pos_detail_3: '一般', isNumber: false, word_type: 'KNOWN', reading: 'ミヨシ', pronunciation: 'ミヨシ' });
+      }
+    }
     // 「20歳を迎える」「20歳のつどい」：成人の 20歳 は ハタチ（点字データ ハタチヲ 18：20サイヲ 13、ハタチノ 30：5）
     for (let i = 0; i + 3 < tokens.length; i++) {
       if (/^(20|２０|二十)$/.test(tokens[i].surface_form) && tokens[i + 1].surface_form === '歳' && ((tokens[i + 2].surface_form === 'を' && /^(迎え|むかえ)/.test(tokens[i + 3].surface_form)) || (tokens[i + 2].surface_form === 'の' && /^(つどい|集い|記念|門出|誕生日|祝い|お祝い|成人|節目|式典)/.test(tokens[i + 3].surface_form)))) {
