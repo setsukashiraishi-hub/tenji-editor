@@ -516,6 +516,9 @@
     // 見えない字・異体字セレクタ・いろいろな空白・踊り字・変体仮名・まれな異体字などを整える
     // 墨字にエンジンの印と同じ字（⟪ ⟫ ⟦ ⟧ など）があれば、同じ働きのかっこにしておく
     if (!noLabel) text = normalizeChars(text).replace(/[⟪⟫⟬⟭⟦⟧⟮⟯]/g, c => ({ '⟪': '《', '⟫': '》', '⟬': '（', '⟭': '）', '⟦': '［', '⟧': '］', '⟮': '（', '⟯': '）' })[c]);
+    // 青空文庫の外字（※［＃「土へん＋竒」、第3水準1-15-61］・※［＃「口＋世」、U+546D、67-9］）は、JIS X 0213 の面区点・Unicode の番号から字にもどす。
+    // ほかの注記（［＃ここから２字下げ］・［＃「彼は」に傍点］・字にもどせない外字）は読まない（行の頭の ※ を項目の印と見る前に）
+    if (!noLabel && /［＃/.test(text)) text = text.replace(/※［＃([^］\n]*)］/g, (m, body) => aozoraGaiji(body) || m).replace(/※?［＃[^］\n]*］/g, '');
     // 「１ ．「する」の切れ続き」：行頭の番号と ． のあいだの空白は詰める（1。 スル。日本点字委員会）
     if (!noLabel) text = text.replace(/^([ 　]*[0-9０-９]{1,3})[ 　]+([．.])(?=[ 　]*[^0-9０-９ 　.．])/, '$1$2');
     // 「10 月8 日」「75 歳以上」：行頭の数と助数詞のあいだの半角空白も、項目の番号と見る前に詰める
@@ -821,6 +824,26 @@
     return null;
   }
   let NAME_JOIN_RE = null;
+  // 青空文庫の外字の注記の中身（「土へん＋竒」、第3水準1-15-61）から字を取り出す。JIS X 0213 の表（js/jisx0213.js）は初めて使うときに読む
+  let JISX0213 = null;
+  function aozoraGaiji(body) {
+    const u = /U\+([0-9A-Fa-f]{4,6})/.exec(body);
+    if (u) { const cp = parseInt(u[1], 16); if (cp > 0x20 && cp <= 0x10ffff) return String.fromCodePoint(cp); }
+    const j = /(?:^|[、，,\s]|水準)([12])-(\d{1,2})-(\d{1,2})(?![0-9])/.exec(body);
+    if (!j) return null;
+    if (JISX0213 === null) {
+      const d = typeof TENJI_JISX0213 !== 'undefined' ? TENJI_JISX0213 : (typeof require === 'function' ? (() => { try { return require('./jisx0213.js'); } catch (e) { return null; } })() : null);
+      JISX0213 = d || {};
+    }
+    const row = JISX0213[j[1] + '-' + Number(j[2])], ten = Number(j[3]);
+    if (row && ten >= 1 && ten <= 94) { const c = row.split('|')[ten - 1]; if (c) return c; }
+    // 第1面の JIS X 0208 の字（1-2-22 など、表にない点）は、そのまま JIS X 0208 として読む（ブラウザの TextDecoder の EUC-JP）
+    if (j[1] === '1' && typeof TextDecoder !== 'undefined') {
+      try { const c = new TextDecoder('euc-jp', { fatal: true }).decode(new Uint8Array([0xA0 + Number(j[2]), 0xA0 + ten])); if (c && c !== '\ufffd') return c; } catch (e) { /* 字にもどせない */ }
+    }
+    return null;
+  }
+
   // 昔の男の名前（〜右衛門・〜左衛門・〜兵衛）の頭の字の読み（点字の本・国立国会図書館の青空文庫の点訳の読み：ヤゴエモン、ヨジエモン、ヨリエモン、イナエモン、ブヘエ）
   const NAME_EL = { 弥: 'ヤ', 与: 'ヨ', 仁: 'ジン', 次: 'ジ', 五: 'ゴ', 依: 'ヨリ', 稲: 'イナ', 庄: 'ショー', 武: 'ブ', 幸: 'コー', 当: 'トー', 源: 'ゲン', 惣: 'ソー', 総: 'ソー', 宗: 'ソー',
     治: 'ジ', 茂: 'モ', 団: 'ダン', 作: 'サク', 勘: 'カン', 半: 'ハン', 九: 'キュー', 又: 'マタ', 七: 'シチ', 嘉: 'カ', 甚: 'ジン', 清: 'セイ', 長: 'チョー', 孫: 'マゴ', 権: 'ゴン',
@@ -934,8 +957,6 @@
   }
 
   function prepareSumiji(line) {
-    // 青空文庫の注記（［＃ここから２字下げ］・［＃「彼は」に傍点］・※［＃「土へん＋竒」、第3水準1-15-61］）は読まない
-    if (/［＃/.test(line)) line = line.replace(/※?［＃[^］\n]*］/g, '');
     // 青空文庫・ネット小説のルビの書き方（|魔法《マジック》、漢字《かんじ》）：ルビの読みで書く（点訳はルビの読みを使う）。
     // | のあとから《 までが親字。| がなければ《 の前に続く漢字が親字。ルビがかなだけのときだけ
     if (/《[ぁ-ゖァ-ヺー・]{1,24}》/.test(line)) {

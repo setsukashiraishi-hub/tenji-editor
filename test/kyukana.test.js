@@ -59,6 +59,10 @@ const { getTokenizer, engine: E } = require('./harness');
   for (const [s, want] of lines) { const got = conv(s); assert.ok(got.includes(want), s + ' → ' + got); n++; }
   for (const [s, want] of doc) { const got = conv(s, true); assert.ok(got.includes(want), s + ' → ' + got); n++; }
   for (const [s, want] of modern) { const got = conv(s); assert.ok(got.includes(want), s + ' → ' + got); n++; }
+  // 青空文庫の外字の注記は字にもどして読む（JIS X 0213 の面区点・Unicode の番号）。もどせないものと、ほかの注記は読まない
+  const g = [['※［＃「口＋世」、U+546D、67-9］の字', '呭の字'], ['※［＃「やまいだれ＋埃のつくり」、第4水準2-81-60］', '㾮'], ['※［＃「土へん＋竒」、第3水準1-15-61］', '增'],
+    ['※［＃「てへん＋劣」、22-8］の字', 'の字'], ['彼は［＃「彼は」に傍点］来た', '彼は来た']];
+  for (const [s, same] of g) { assert.strictEqual(conv(s), conv(same), s); n++; }
   // 文書の旧仮名の判定（app が使う）
   assert.ok(E.kyuDocScore('彼はさう言つた。\nそこにゐる人。\nそれでいいのだらう。') >= 3);
   assert.strictEqual(E.kyuDocScore('彼はそう言った。\nそこにいる人。\nそれでいいのだろう。'), 0);
