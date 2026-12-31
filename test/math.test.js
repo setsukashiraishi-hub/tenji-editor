@@ -329,5 +329,29 @@ const { getTokenizer, engine: E } = require('./harness');
   assert.ok(!/⠰/.test(cells('γ線とα波')), 'γ線・α波 は名前'); n++;
   assert.ok(!/⠒⠒/.test(cells('2ℓのペットボトル')), '2ℓ はリットル'); n++;
   for (const c of ['⠰⠛⠂⠋⠦⠭⠴⠒⠒⠛⠦⠋⠦⠭⠴⠴', '⠰⠈⠽⠂⠈⠋', '⠰⠙⠑⠞⠦⠘⠞⠠⠁⠴⠒⠒⠼⠚', '⠰⠳⠳⠁⠢⠃⠳⠳⠖⠖⠳⠳⠁⠳⠳⠢⠳⠳⠃⠳⠳', '⠰⠠⠑⠠⠷⠠⠭⠾⠄']) { const k = E.brailleToKana(c); assert.ok(/^⟮[^⟯]+⟯$/.test(k.replace(/\ue0f0/g, '')), '数式として読み戻す: ' + c + ' → ' + k); n++; }
+  // 組み立て単位：外字符のあとに単位記号を続け、／ は ⠌、² ⠣・³ ⠩、分数にしない（文部科学省の手引 第8章 外ｍ／ｓ・外ｍく）
+  // 数と単位のあいだは詰める（手引 数８外ｃｍき、点字データ kg 183：0）。負の指数は ⠘⠦⠔⠼⠁⠴（「－１」は複数の要素）
+  for (const [src, want, back, why] of [
+    ['9.8 m/s²', '⠼⠊⠂⠓⠰⠍⠌⠎⠣', '9.8⟮m/s²⟯', 'm/s² は分数にしない'],
+    ['比熱は 4.2 J/(g·K) である。', '⠼⠙⠂⠃⠰⠠⠚⠌⠦⠛⠄⠠⠅⠴⠀⠐⠟', '4.2⟮J/(g·K)⟯', 'J/(g·K)'],
+    ['気体定数 R = 8.31 J/(mol·K) を用いる。', '⠰⠠⠗⠒⠒⠼⠓⠂⠉⠁⠰⠠⠚⠌⠦⠍⠕⠇⠄⠠⠅⠴⠀⠔', '⟮R=8.31⟯⟮J/(mol·K)⟯', '式のあとの組み立て単位'],
+    ['重力加速度 g = 9.8 m/s² を用いる。', '⠰⠛⠒⠒⠼⠊⠂⠓⠰⠍⠌⠎⠣⠀⠔', '⟮g=9.8⟯⟮m/s²⟯', 'g = 9.8 m/s²'],
+    ['1 N は 1 kg·m/s² に等しい。', '⠼⠁⠰⠅⠛⠄⠍⠌⠎⠣⠀⠇', '1⟮kg·m/s²⟯', 'kg·m/s² の · は ⠄'],
+    ['反応速度 0.5 s⁻¹', '⠼⠚⠂⠑⠰⠎⠘⠦⠔⠼⠁⠴', '⟮s⁻¹⟯', 's⁻¹'],
+    ['密度 1.0 g/cm³ の水', '⠼⠁⠂⠚⠰⠛⠌⠉⠍⠩⠀⠎', '1.0⟮g/cm³⟯', 'g/cm³'],
+    ['質量 2.0 kg の物体', '⠼⠃⠂⠚⠰⠅⠛⠀⠎', '2.0kg', '数と単位のあいだの空白は詰める'],
+    ['F = 2.0 N', '⠰⠠⠋⠒⠒⠼⠃⠂⠚⠰⠠⠝', '⟮F=2.0⟯N', '式のあとの大文字1字の単位'],
+  ]) {
+    const c = cells(src); assert.ok(c.includes(want), why + ': ' + c); n++;
+    const k = E.brailleToKana(c); assert.ok((typeof k === 'string' ? k : k.kana).includes(back), why + '（読み戻し）: ' + (typeof k === 'string' ? k : k.kana)); n++;
+  }
+  // イオンの電荷（手引 第8章 理科 H₂SO₄ → 2H⁺ + SO₄²⁻：⠄ のあとに ⠢（＋）・⠔（－）を価数だけ並べる）を読み戻す
+  for (const [c, want] of [['⠰⠠⠎⠕⠲⠄⠔⠔', '⟮SO₄²⁻⟯'], ['⠰⠠⠋⠑⠄⠢⠢⠢', '⟮Fe³⁺⟯'], ['⠰⠠⠝⠁⠄⠢', '⟮Na⁺⟯'], ['⠰⠠⠉⠇⠄⠔', '⟮Cl⁻⟯'],
+    ['⠰⠠⠓⠆⠎⠕⠲⠀⠒⠕⠀⠼⠃⠠⠓⠄⠢⠀⠢⠀⠎⠕⠲⠄⠔⠔', '⟮H₂SO₄ → 2H⁺ + SO₄²⁻⟯']]) {
+    const k = E.brailleToKana(c); assert.strictEqual((typeof k === 'string' ? k : k.kana).replace(/\ue0f0/g, ''), want, 'イオン ' + c); n++;
+  }
+  // 「2 A・B・C」（組の名前）・「9.8 m/s²」で始まる行（見出しの番号にしない）
+  assert.ok(cells('2 A・B・C').startsWith('⠼⠃⠀⠀'), '2 A・B・C は組'); n++;
+  assert.ok(!/⠀⠀/.test(cells('9.8 m/s²')), '9.8 m/s² は見出しの番号でない'); n++;
   console.log(`math: all passed (${n})`);
 })().catch(e => { console.error(e); process.exit(1); });
