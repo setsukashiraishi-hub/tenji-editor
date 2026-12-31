@@ -821,6 +821,13 @@
     return null;
   }
   let NAME_JOIN_RE = null;
+  // 昔の男の名前（〜右衛門・〜左衛門・〜兵衛）の頭の字の読み（点字の本・国立国会図書館の青空文庫の点訳の読み：ヤゴエモン、ヨジエモン、ヨリエモン、イナエモン、ブヘエ）
+  const NAME_EL = { 弥: 'ヤ', 与: 'ヨ', 仁: 'ジン', 次: 'ジ', 五: 'ゴ', 依: 'ヨリ', 稲: 'イナ', 庄: 'ショー', 武: 'ブ', 幸: 'コー', 当: 'トー', 源: 'ゲン', 惣: 'ソー', 総: 'ソー', 宗: 'ソー',
+    治: 'ジ', 茂: 'モ', 団: 'ダン', 作: 'サク', 勘: 'カン', 半: 'ハン', 九: 'キュー', 又: 'マタ', 七: 'シチ', 嘉: 'カ', 甚: 'ジン', 清: 'セイ', 長: 'チョー', 孫: 'マゴ', 権: 'ゴン',
+    喜: 'キ', 太: 'タ', 藤: 'トー', 伊: 'イ', 市: 'イチ', 善: 'ゼン', 伝: 'デン', 六: 'ロク', 八: 'ハチ', 十: 'ジュー', 吉: 'キチ', 久: 'キュー', 金: 'キン', 利: 'リ', 新: 'シン',
+    文: 'ブン', 平: 'ヘイ', 佐: 'サ', 儀: 'ギ', 卯: 'ウ', 重: 'ジュー', 忠: 'チュー', 安: 'ヤス', 彦: 'ヒコ', 徳: 'トク', 角: 'カク', 郡: 'グン', 官: 'カン', 助: 'スケ', 瀬: 'セ',
+    数: 'カズ', 杢: 'モク', 丈: 'ジョー', 覚: 'カク', 弁: 'ベン', 留: 'トメ', 定: 'サダ', 益: 'マス', 林: 'リン', 熊: 'クマ', 寅: 'トラ', 辰: 'タツ', 亀: 'カメ', 鶴: 'ツル', 松: 'マツ' };
+  const NAME_EL2 = { 源五: 'ゲンゴ', 弥五: 'ヤゴ', 与次: 'ヨジ', 八十: 'ヤソ', 与五: 'ヨゴ', 与三: 'ヨソ', 甚五: 'ジンゴ', 源次: 'ゲンジ', 吉五: 'キチゴ', 弥次: 'ヤジ', 喜三: 'キソ', 茂七: 'モシチ' };
   // ---- 歴史的仮名遣い（旧仮名）の文を現代仮名遣いに直す ----
   // 旧仮名の小説・青空文庫の作品・戦前の文書の口語文は、点訳では現代仮名遣いで書く（国立国会図書館「振り仮名注釈コーパス（青空文庫コーパス）」の
   // 点訳の読み：ゐる→イル 81：0、ゐ・ゑ→イ・エ 187：0、なほ→ナオ 62：5、あはれ→アワレ 20：2、いふ→イウ、やうに→ヨーニ）。
@@ -5605,8 +5612,8 @@
       if (surf === '通' && p1 && /^(バス|電車|自転車|チャリ|徒歩|マイカー|車|地下鉄|JR|私鉄)$/.test(p1.surface_form) && n1 && /^(です|でし|だ|だっ|の|で|に|を|が|は|も|して|し)$/.test(n1.surface_form)) return R('ツー', 'ドオリ', { brk: false });
       // 「卯兵衛は」「重太夫は」：1字の名前の字のあとの 兵衛・太夫 は ヘエ（ン・ウ のあとは ベエ）・ダユー（人の名前。続けて書く）
       if (surf === '兵衛' && /ヒョウエ/.test(t.reading || '') && p1 && /^[一-鿿]$/.test(p1.surface_form) && p1.pos !== '接頭詞' && n1 && (n1.pos === '助詞' || n1.pos === '記号' || /^(さん|どん|殿|様)$/.test(n1.surface_form))) {
-        const pr = (p1.reading && p1.reading !== '*') ? p1.reading : '';
-        return R(/ン$/.test(pr) || (pr.length >= 2 && /[ウークチ]$/.test(pr)) ? 'ベエ' : 'ヘエ', 'ヒョーエ', { attach: true });
+        const pr = NAME_EL2[p1.surface_form] || NAME_EL[p1.surface_form] || ((p1.reading && p1.reading !== '*') ? p1.reading : '');
+        return R(/ン$/.test(pr) || (pr.length >= 2 && /[イウークチツ]$/.test(pr)) ? 'ベエ' : 'ヘエ', 'ヒョーエ', { attach: true });
       }
       if (surf === '太夫' && p1 && /^[一-鿿]$/.test(p1.surface_form) && !/^(義|大|女|小|芸|若)$/.test(p1.surface_form) && n1 && (n1.pos === '助詞' || n1.pos === '記号' || /^(さん|どの|殿|様)$/.test(n1.surface_form))) return R('ダユー', 'タユー', { attach: true });
       // 「鞍馬は、力よりもバランス感覚」：体操の 鞍馬 は アンバ（京都の鞍馬 は クラマ）
@@ -5614,7 +5621,30 @@
       // 「紺三郎」「伝八郎」：ン で終わる1字の名前の字のあとの 三郎・八郎 は ザブロー・パチロー（続けて書く）
       if (/^(三郎|八郎)$/.test(surf) && p1 && /^[一-鿿]$/.test(p1.surface_form) && p1.pos === '名詞' && /ン$/.test(p1.reading || '') && n1 && (n1.pos === '助詞' || n1.pos === '記号' || /^(さん|君|様|殿|どの)$/.test(n1.surface_form))) return R(surf === '三郎' ? 'ザブロー' : 'パチロー', t.reading, { attach: true });
       // 「郡右衛門」「条右衛門」：1字の名前の字＋右＋衛門 は 〜エモン（右 ミギ ではない）
-      if (surf === '右' && n1 && n1.surface_form === '衛門' && p1 && /^[一-鿿]$/.test(p1.surface_form) && p1.pos === '名詞') return R('', 'ミギ', { attach: true });
+      if (surf === '右' && n1 && n1.surface_form === '衛門' && p1 && /^[一-鿿]$/.test(p1.surface_form) && (p1.pos === '名詞' || NAME_EL[p1.surface_form])) return R('', 'ミギ', { attach: true });
+      // 昔の男の名前の頭の字（弥五右衛門 ヤゴエモン・与次右衛門 ヨジエモン・依右衛門 ヨリエモン・稲右衛門 イナエモン・武兵衛 ブヘエ・幸兵衛 コーベエ）。
+      // 名字の終わりの字は取らない（名字のあとの1字か、決まった2字だけ）。名前は続けて書く（点字の本：サブローエモン、ハンエモン、シンエモン）
+      {
+        const sufAt = k => { const a = tokens[k], b = tokens[k + 1]; if (!a) return null; if (a.surface_form === '右' && b && b.surface_form === '衛門') return 'エモン'; if (/^(右衛門|左衛門|兵衛)$/.test(a.surface_form)) return a.surface_form; if (/^[五七八九十三]右衛門$/.test(a.surface_form)) return 'X'; return null; };
+        // 名字のあとの名前の頭は区切る（ゴカン ブヘエ、センパイ イナエモン）
+        const brk = !!(p1 && p1.pos === '名詞' && !/^[ 　]+$/.test(p1.surface_form));
+        // 与＋次右衛門（辞書が 次右衛門 を1語にしたとき）
+        if (/^[一-鿿]$/.test(surf) && n1 && /^[一-鿿](右衛門|左衛門|兵衛)$/.test(n1.surface_form) && NAME_EL2[surf + n1.surface_form[0]]) return R(NAME_EL[surf] || NAME_EL2[surf + n1.surface_form[0]].slice(0, 1), t.reading, { attachNext: true, brk });
+        if (/^[一-鿿](右衛門|左衛門|兵衛)$/.test(surf) && p1 && NAME_EL2[p1.surface_form + surf[0]]) { const e2 = NAME_EL2[p1.surface_form + surf[0]], h = NAME_EL[p1.surface_form] || e2.slice(0, 1); return R(e2.slice(h.length) + (/右衛門$/.test(surf) ? 'エモン' : /左衛門$/.test(surf) ? 'ザエモン' : (/[ンイーウチクツ]$/.test(e2) ? 'ベエ' : 'ヘエ')), t.reading, { attach: true }); }
+        if (surf === '衛門' && p1 && p1.surface_form === '右' && p2 && /^[一-鿿]$/.test(p2.surface_form) && (NAME_EL[p2.surface_form] || p2.pos === '名詞')) return R('エモン', 'エモン', { attach: true });
+        const el = NAME_EL2[surf] || (/^[一-鿿]$/.test(surf) ? NAME_EL[surf] : null);
+        if (el && sufAt(i + 1) && !(p1 && /^[一-鿿]$/.test(p1.surface_form) && NAME_EL[p1.surface_form] && !NAME_EL2[p1.surface_form + surf])) return R(el, t.reading, { attachNext: true, brk });
+        // 2字の名前の頭（与＋次＋右衛門）の1字め
+        if (/^[一-鿿]$/.test(surf) && n1 && NAME_EL2[surf + n1.surface_form] && sufAt(i + 2)) return R(NAME_EL2[surf + n1.surface_form].slice(0, NAME_EL[surf] ? NAME_EL[surf].length : 1), t.reading, { attachNext: true, brk });
+        if (/^[一-鿿]$/.test(surf) && p1 && NAME_EL2[p1.surface_form + surf] && sufAt(i + 1)) return R(NAME_EL2[p1.surface_form + surf].slice(NAME_EL[p1.surface_form] ? NAME_EL[p1.surface_form].length : 1), t.reading, { attachNext: true });
+        // 名前の字・〜郎 のあとの 左衛門 はザエモン、五右衛門 などはそのまま続ける
+        if (surf === '左衛門' && p1 && ((/^[一-鿿]$/.test(p1.surface_form) && NAME_EL[p1.surface_form]) || /郎$/.test(p1.surface_form) || NAME_EL2[p1.surface_form])) return R('ザエモン', 'サエモン', { attach: true });
+        if (/^[五七八九十三]右衛門$/.test(surf) && p1 && /^[一-鿿]$/.test(p1.surface_form) && NAME_EL[p1.surface_form]) return R(t.reading && t.reading !== '*' ? t.reading.replace(/ウエモン$/, 'エモン') : surf, t.reading, { attach: true });
+        if (surf === '兵衛' && p1 && (NAME_EL2[p1.surface_form] || (/^[一-鿿]$/.test(p1.surface_form) && NAME_EL[p1.surface_form]))) {
+          const pr = NAME_EL2[p1.surface_form] || NAME_EL[p1.surface_form];
+          return R(p1.surface_form === '与三' ? 'ベエ' : /[ンイーウチクツ]$/.test(pr) ? 'ベエ' : 'ヘエ', 'ヒョーエ', { attach: true });
+        }
+      }
       // 「照之助」「龍之介」：名前の 之 のあとの 助・介・丞・進 は ノスケ・ノジョー・ノシン
       if (/^[一-鿿]之$/.test(surf) && /ユキ$/.test(t.reading || '') && t.pos_detail_2 === '人名' && n1 && /^(助|介|丞|進|輔|允|亮|佑|祐)$/.test(n1.surface_form)) return R(t.reading.replace(/ユキ$/, 'ノ'), t.reading, { attachNext: true });
       // 「正三君」：辞書が サン と読む 〜三 の名前は ゾー（正三 ショーゾー、健三 ケンゾー）
