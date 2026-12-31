@@ -6453,6 +6453,13 @@
       if (surf === '雨水' && (/^(ます|桝|枡|管|タンク|貯留|浸透|排水|処理|幹線|ポンプ|流出|利用|対策)/.test(n1 ? n1.surface_form : '') || /(下水|排水|貯留|浸透|雨水ます|側溝|ポンプ|処理場|管渠|流出)/.test(tokens.slice(i + 1, i + 8).map(x => x.surface_form).join('')))) return R('ウスイ', 'アマミズ');
       // 「（全5回）木午前10：00」「月・木午後」：曜日の1字のあとが 午前・午後 なら曜日の読み（広報なごや区版の点字 モク ゴゼン）
       if (/^[月火水木金土日]$/.test(surf) && n1 && /^(午前|午後)$/.test(n1.surface_form) && (!p1 || p1.pos === '記号' || /^[\s　]+$/.test(p1.surface_form) || /^[・、）)]$/.test(p1.surface_form))) { t._wkDai = true; return R(WEEKDAY[surf], null, { brk: true }); }
+      // 「普段は入れないところ」「同伴で入れるトイレ」：を のない文で、場所を言う語の前の 入れる・入れない は 入る の可能（ハイレル。広報なごやの点字）
+      if (t.pos === '動詞' && t.basic_form === '入れる' && /^入れ/.test(surf)) {
+        let k = i + 1; if (tokens[k] && /^(ない|ず|ぬ|ません|ませ)$/.test(tokens[k].surface_form)) k++; if (tokens[k] && tokens[k].surface_form === 'ん') k++;
+        const nx = tokens[k];
+        const clause = []; for (let j = i - 1; j >= 0 && j >= i - 10; j--) { const sf = tokens[j].surface_form; if (/^[、。,，「」『』（）()！？!?]$/.test(sf)) break; clause.push(sf); }
+        if (nx && /^(ところ|所|場所|エリア|部屋|トイレ|施設|建物|区域|店|お店|空間|ゾーン|スペース|範囲|部分)$/.test(nx.surface_form) && !clause.includes('を') && clause.some(x => /^(は|で|も|でも|なら|には|へ|まで)$/.test(x))) return R((t.reading && t.reading !== '*' ? t.reading : toKatakana(surf.replace(/^入/, 'い'))).replace(/^イレ/, 'ハイレ'), t.reading);
+      }
       // 「細長い頸を包む」：1字で助詞が続く 頸 は クビ（子宮頸がん・頸椎 は ケイ）
       if (/^[頸頚]$/.test(surf) && !(n1 && /^[一-鿿々]/.test(n1.surface_form)) && !(p1 && /^[一-鿿々]+$/.test(p1.surface_form) && !/^[手足]$/.test(p1.surface_form))) return R('クビ', 'ケイ');
       // 「ました故」：用言のあとの 故（辞書は接頭詞の コ）は ユエ（〜のため）
