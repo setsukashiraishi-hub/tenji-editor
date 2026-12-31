@@ -4796,6 +4796,18 @@
   // 昔の人名の名（点字データで「藤原ノ 名」のように 氏ノ のあとに書かれることの多い 名 の読み。IPADIC の名の読みから選んだもの）
   const CLASSIC_MEI = new Set('アキミチ アキミツ アリツネ イエナリ カネタ キミマサ キミヨシ キヨタカ キヨモリ クニカ コレチカ コレトキ コレマサ コレヨシ サダアキ サダイエ サダナガ シゲアキ シゲモリ シゲヨシ スケナリ スケマサ タカスケ タダアキ タダキヨ タダザネ タダツネ タダノリ タダヒラ タダマサ タダミチ タダモリ タダヨシ タダヨリ タメトモ チカタダ チカモト ツネタカ ツネトモ ツネナガ ツネハル ツネマサ トキムネ トシミチ ナオカタ ナガヨシ ナリヒラ ノブタダ ノブナリ ノブミチ ノリカネ ノリミチ ヒサノリ ヒロツグ ヒロナリ マサカド マサスケ マサヒラ マサユキ マヒト ミチザネ ミチナガ ミチノリ ミツトシ ミツナリ ミツマサ ミツヨシ ムネタダ モトスケ ユキナリ ユキノブ ヨシカ ヨシカネ ヨシチカ ヨシツグ ヨシツネ ヨシト ヨシトモ ヨシノリ ヨシブミ ヨシマサ ヨシムネ ヨリチカ ヨリトモ ヨリノブ ヨリマサ ヨリミチ ヨリミツ'.split(' '));
   const FULLNAME_SPLIT = new Map();
+  // 「正三君も」：辞書が 正（接頭詞）＋三（数）＋君 に分けた、数の字を含む名前を1語の人名に戻す（セイ3キミ にしない）
+  function joinNumeralNames(tokens, tokenize) {
+    if (!tokenize) return tokens;
+    for (let k = 0; k + 2 < tokens.length; k++) {
+      const a = tokens[k], b = tokens[k + 1], c = tokens[k + 2];
+      if (/^[一-鿿]$/.test(a.surface_form) && !/^[一二三四五六七八九十百千万第約計全各毎]$/.test(a.surface_form) && /^[一二三四五六七八九十]$/.test(b.surface_form) && b.pos_detail_1 === '数' && /^(君|さん|くん|ちゃん|氏|様|さま|殿)$/.test(c.surface_form)) {
+        let t2 = null; try { t2 = tokenize(a.surface_form + b.surface_form); } catch (e) { t2 = null; }
+        if (t2 && t2.length === 1 && t2[0].pos_detail_2 === '人名') tokens = [...tokens.slice(0, k), { ...t2[0], word_position: a.word_position }, ...tokens.slice(k + 2)];
+      }
+    }
+    return tokens;
+  }
   function splitFullNames(tokens, tokenize) {
     if (typeof tokenize !== 'function') return tokens;
     for (let i = 0; i < tokens.length; i++) {
@@ -8525,7 +8537,7 @@
 
   // 1行分の kuromoji トークン → 分かち書きした点字仮名
   function tokensToKana(rawTokens, opts) {
-    const tokens = splitAfterTime(prepareTokens(applyHiraLex(applyLexicon(mergeLaughter(fixHiraBlobs(fixRedup(splitFullNames(joinSpacedKanji(splitKataTokens(rawTokens, opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize))))), opts && opts.tokenize);
+    const tokens = splitAfterTime(prepareTokens(applyHiraLex(applyLexicon(mergeLaughter(fixHiraBlobs(fixRedup(joinNumeralNames(splitFullNames(joinSpacedKanji(splitKataTokens(rawTokens, opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize), opts && opts.tokenize))))), opts && opts.tokenize);
     let out = '';
     const unresolved = [];
     const checks = [];
