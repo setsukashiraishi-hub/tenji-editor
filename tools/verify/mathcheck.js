@@ -1,0 +1,145 @@
+// 数式の点字を、アプリのコード（js/engine.js）を使わずに読む検査プログラム
+// 規則のもと：文部科学省『点字学習指導の手引』（令和5年版）第8章第3節、
+//             サクセスの点字書（『数学30講』シリーズ・数学検定の点字版）の書き方
+// 使い方（ライブラリ）：const { decode, printTokens, compare } = require('./mathcheck.js')
+//   decode(cells)        点字の式 → 記号の並び（数・文字・演算記号。カッコと分数囲みは構造の印）
+//   printTokens(text)    墨字の式 → 同じ形の記号の並び
+//   compare(text, cells) 両方を並べて、違うところを返す（null なら同じ）
+'use strict';
+const LET = { '⠁': 'a', '⠃': 'b', '⠉': 'c', '⠙': 'd', '⠑': 'e', '⠋': 'f', '⠛': 'g', '⠓': 'h', '⠊': 'i', '⠚': 'j', '⠅': 'k', '⠇': 'l', '⠍': 'm',
+  '⠝': 'n', '⠕': 'o', '⠏': 'p', '⠟': 'q', '⠗': 'r', '⠎': 's', '⠞': 't', '⠥': 'u', '⠧': 'v', '⠺': 'w', '⠭': 'x', '⠽': 'y', '⠵': 'z' };
+const DIG = { '⠁': '1', '⠃': '2', '⠉': '3', '⠙': '4', '⠑': '5', '⠋': '6', '⠛': '7', '⠓': '8', '⠊': '9', '⠚': '0' };
+const LOWD = { '⠂': '1', '⠆': '2', '⠒': '3', '⠲': '4', '⠢': '5', '⠖': '6', '⠶': '7', '⠦': '8', '⠔': '9', '⠴': '0' }; // 下がり数字
+// ギリシャ文字（⠈＋字。大文字は ⠨＋字）：日本の数学点字の主なもの
+const GRK = { '⠁': 'α', '⠃': 'β', '⠛': 'γ', '⠙': 'δ', '⠑': 'ε', '⠵': 'ζ', '⠱': 'η', '⠹': 'θ', '⠊': 'ι', '⠅': 'κ', '⠇': 'λ', '⠍': 'μ', '⠝': 'ν',
+  '⠭': 'ξ', '⠕': 'ο', '⠏': 'π', '⠗': 'ρ', '⠎': 'σ', '⠞': 'τ', '⠥': 'υ', '⠋': 'φ', '⠯': 'χ', '⠽': 'ψ', '⠺': 'ω' };
+// 関係・演算の記号（長いものから）
+const OPS = [['⠔⠔⠒⠒', '≦'], ['⠢⠢⠒⠒', '≧'], ['⠀⠒⠕⠀', '→'], ['⠀⠍⠕⠙⠀', 'mod'], ['⠂⠂⠂', '…'], ['⠖⠖', '≦'], ['⠲⠲', '≧'], ['⠨⠒', '≠'], ['⠐⠒', '≒'],
+  ['⠶⠶', '≡'], ['⠒⠒', '='], ['⠌⠌', '÷'], ['⠔⠔', '<'], ['⠢⠢', '>'], ['⠢⠔', '±'], ['⠔⠢', '∓'], ['⠨⠖', '∉'], ['⠖⠂', '⊂'], ['⠂⠀', ','], ['⠸⠀', '|'],
+  ['⠢', '+'], ['⠔', '-'], ['⠡', '×'], ['⠖', '∈'], ['⠬', '∪']];
+function decode(cells) {
+  const w = Array.from(cells); let i = 0; let err = null;
+  let endNum = false; // いま読み終えたのが数符のついた数か（そのあとの a〜j には外字符が要る）
+  const fail = m => { if (!err) err = m + '（' + i + 'マス目）'; };
+  if (w[0] === '⠰') i = 1; // 数式指示符
+  function num() { // ⠼ のあと
+    let d = '';
+    for (;;) {
+      if (DIG[w[i]]) d += DIG[w[i++]];
+      else if ((w[i] === '⠂' || w[i] === '⠄') && DIG[w[i + 1]]) { d += w[i] === '⠂' ? '.' : ''; i++; }
+      else break;
+    }
+    if (!d) fail('数符のあとに数字がない');
+    endNum = true;
+    return d;
+  }
+  // 1要素：数・文字・ギリシャ文字・カッコ・分数・根号・絶対値・集合
+  function element(afterNum) {
+    const c = w[i];
+    if (c !== '⠼') endNum = false;
+    if (c === '⠼') { i++; return { t: 'num', v: num() }; }
+    if (c === '⠰' && LET[w[i + 1]]) { i++; return { t: 'let', v: LET[w[i++]] }; } // 数のあとの a〜j
+    if (c === '⠠' && w[i + 1] === '⠠' && LET[w[i + 2]]) { i += 2; let v = ''; while (LET[w[i]]) v += LET[w[i++]].toUpperCase(); return { t: 'let', v }; } // 二重大文字
+    if (c === '⠠' && LET[w[i + 1]]) { i++; return { t: 'let', v: LET[w[i++]].toUpperCase() }; }
+    if (c === '⠈' && GRK[w[i + 1]]) { i++; return { t: 'let', v: GRK[w[i++]] }; }
+    if (c === '⠨' && w[i + 1] === '⠼' && w[i + 2] === '⠚') { i += 3; return { t: 'let', v: '∅' }; }
+    if (c === '⠨' && GRK[w[i + 1]]) { i++; return { t: 'let', v: GRK[w[i++]].toUpperCase() }; }
+    if (c === '⠸' && w[i + 1] === '⠠' && LET[w[i + 2]]) { i += 2; return { t: 'let', v: { n: 'ℕ', z: 'ℤ', q: 'ℚ', r: 'ℝ', c: 'ℂ' }[LET[w[i++]]] || '?' }; }
+    if (LET[c]) {
+      if (afterNum && 'abcdefghij'.includes(LET[c])) fail('数字のすぐあとの a〜j に外字符がない');
+      i++; return { t: 'let', v: LET[c] };
+    }
+    if (c === '⠿') { i++; return { t: 'let', v: '∞' }; }
+    if (c === '⠫') { i++; return { t: 'let', v: '∂' }; } // 偏微分 ∂f/∂x ⠷⠫⠋⠌⠫⠭⠾（『解析入門30講』）
+    if (c === '⠸' && (w[i + 1] === '⠰' || w[i + 1] === '⠠') && LET[w[i + 2]]) { i += 2; return { t: 'let', v: '𝐛' + LET[w[i++]] }; } // 太字（ベクトル 𝐱 ⠸⠰⠭）
+    if (c === '⠶') { const j = w.indexOf('⠶', i + 1); if (j > i) { i = j + 1; return { t: 'let', v: '〈ことば〉' }; } } // ことばの式（第1カッコの中の日本語）
+    if ((c === '⠬' || c === '⠹') && w[i + 1] === '⠠') { i++; const x = element(false); return { t: 'let', v: (c === '⠬' ? '△' : '∠') + (x ? x.v : '') }; } // 三角形・角
+    if (c === '⠮') { i++; return { t: 'let', v: '∫' }; }
+    if (c === '⠦') { i++; const x = seq('⠴'); if (w[i] === '⠴') i++; else fail('カッコ ⠴ がない'); endNum = false; return { t: 'grp', v: ['('].concat(x, [')']) }; }
+    if (c === '⠠' && w[i + 1] === '⠣') { i += 2; const x = seq('⠜⠄'); if (w[i] === '⠜' && w[i + 1] === '⠄') i += 2; else fail('集合のカッコ ⠜⠄ がない'); endNum = false; return { t: 'grp', v: ['{'].concat(x, ['}']) }; }
+    if (c === '⠠' && w[i + 1] === '⠷') { i += 2; const x = seq('⠾⠄'); if (w[i] === '⠾' && w[i + 1] === '⠄') i += 2; else fail('角カッコ ⠾⠄ がない'); endNum = false; return { t: 'grp', v: ['['].concat(x, [']']) }; }
+    if (c === '⠷') { i++; const a = seq('⠌'); if (w[i] === '⠌') i++; else fail('分数の ⠌ がない'); const b = seq('⠾'); if (w[i] === '⠾') i++; else fail('分数囲み ⠾ がない'); endNum = false; return { t: 'grp', v: ['F('].concat(a, ['/'], b, [')F']) }; }
+    if (c === '⠜') { i++; const e = element(false); return { t: 'grp', v: ['√'].concat(flat(e)) }; }
+    if (c === '⠳') { i++; const x = seq('⠳'); if (w[i] === '⠳') i++; else fail('絶対値の ⠳ が閉じていない'); endNum = false; return { t: 'grp', v: ['|'].concat(x, ['|']) }; }
+    return null;
+  }
+  const flat = e => e ? (Array.isArray(e.v) ? e.v : [e.v]) : [];
+  // 要素のあとの添え字・累乗・ダッシュ・階乗
+  function post(e) {
+    let r = flat(e);
+    for (;;) {
+      const c = w[i];
+      if (c === '⠣') { r = r.concat(['^', '2']); i++; endNum = false; continue; } // 2乗（手引の略記）
+      if (c === '⠩' && !/[⠠⠦⠨⠸]/.test(w[i + 1] || '')) { r = r.concat(['^', '3']); i++; endNum = false; continue; } // 3乗（集合が続くときは ∩）
+      if (c === '⠘') { i++; const x = element(false); if (!x) { fail('⠘ のあとに要素がない'); break; } r = r.concat(['^'], flat(x)); continue; }
+      if (c === '⠠' && LOWD[w[i + 1]]) { r = r.concat(['_', LOWD[w[i + 1]]]); i += 2; endNum = false; continue; } // 右下の1桁の数字（下がり数字）
+      if (c === '⠰' && w[i + 1] === '⠖') { r = r.concat(['!']); i += 2; endNum = false; continue; }
+      // 右下の添え字 ⠰＋要素。ただし数字の点のすぐあとの ⠰＋a〜j は外字符（x²dx の ⠘⠼⠃⠰⠙⠭）
+      if (c === '⠰' && (w[i + 1] === '⠼' || w[i + 1] === '⠦' || (w[i + 1] === '⠠' && LET[w[i + 2]]) || (LET[w[i + 1]] && !(endNum && 'abcdefghij'.includes(LET[w[i + 1]])))) && e && e.t !== 'num') { i++; const x = element(false); r = r.concat(['_'], flat(x)); continue; }
+      if (c === '⠤') { r = r.concat(['′']); i++; endNum = false; continue; }
+      if (c === '⠈' && w[i + 1] === '⠒') { r = r.concat(['̄']); i += 2; endNum = false; continue; } // 上の横線（共役 z̄）
+      return r;
+    }
+    return r;
+  }
+  function seq(end) {
+    const r = []; let lastNum = false;
+    while (i < w.length && !(end && w.slice(i, i + end.length).join('') === end)) {
+      const op = OPS.find(([b]) => w.slice(i, i + b.length).join('') === b);
+      if (op && (r.length || /^[+\-±]$/.test(op[1]) || op[1] === '…')) { r.push(op[1]); i += op[0].length; lastNum = false; endNum = false; continue; }
+      if (w[i] === '⠩') { r.push('∩'); i++; lastNum = false; endNum = false; continue; }
+      const e = element(lastNum);
+      if (!e) { fail('読めない点 ' + w[i]); i++; continue; }
+      r.push(...post(e));
+      // 最後に読んだのが数符のついた数なら、次の a〜j には外字符が要る（累乗の数 ⠘⠼⠃ のあとも同じ）
+      lastNum = endNum;
+    }
+    return r;
+  }
+  if (w[w.length - 1] === '⠂' && w[w.length - 2] !== '⠂') w.pop(); // 次の式に続く「,」
+  const toks = seq();
+  return { toks, err };
+}
+// 墨字の式 → 記号の並び（アプリのコードは使わない）
+const SUPC = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n', 'ⁱ': 'i', '⁺': '+', '⁻': '-', 'ˣ': 'x', 'ʸ': 'y', 'ᵏ': 'k', 'ᵐ': 'm', '⁽': '(', '⁾': ')' };
+const SUBC = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', 'ₙ': 'n', 'ₖ': 'k', 'ᵢ': 'i', 'ⱼ': 'j', 'ₘ': 'm', 'ᵣ': 'r', 'ₓ': 'x', '₊': '+', '₋': '-', '₌': '=', '₍': '(', '₎': ')' };
+const VUL = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅕': '1/5', '⅖': '2/5', '⅗': '3/5', '⅘': '4/5', '⅙': '1/6', '⅚': '5/6', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8', '⅐': '1/7', '⅑': '1/9' };
+function printTokens(text) {
+  // 全角の英数字・記号だけ半角にする（上付き・下付きの字は NFKC で崩れるのでそのまま）
+  let t = String(text).replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[−–－]/g, '-').replace(/＝/g, '=').replace(/[ 　]/g, ' ');
+  t = t.replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⅐⅑]/g, c => VUL[c]);
+  t = t.replace(/°/g, 'd') // 式の中の角度 30° は 30d（数学検定の点字）
+    // 組合せ・順列 ₅C₃・nCr は C(5, 3)（点字書の書き方）
+    .replace(/(?<![A-Za-z0-9])([₀-₉ₙₖᵣₘ]+)([CPH])([₀-₉ₙₖᵣₘ]+)/g, (m, a, k, b) => k + '(' + Array.from(a).map(c => SUBC[c]).join('') + ',' + Array.from(b).map(c => SUBC[c]).join('') + ')')
+    .replace(/(?<![A-Za-z0-9.])([0-9]+|[nmk])([CP])([0-9]+|[rk])(?![A-Za-z0-9])/g, '$2($1,$3)');
+  t = t.replace(/\.\.\./g, '…').replace(/⋯/g, '…').replace(/≤/g, '≦').replace(/≥/g, '≧').replace(/∑/g, 'Σ');
+  const r = [];
+  const A = Array.from(t);
+  for (let k = 0; k < A.length; k++) {
+    const c = A[k];
+    if (c === ' ') continue;
+    if (/[0-9]/.test(c)) { let d = c; while (k + 1 < A.length && (/[0-9]/.test(A[k + 1]) || (A[k + 1] === '.' && /[0-9]/.test(A[k + 2] || '')) || (A[k + 1] === ',' && /^[0-9]{3}(?![0-9])/.test(A.slice(k + 2, k + 6).join(''))))) { k++; if (A[k] !== ',') d += A[k]; } r.push(d); continue; }
+    if (SUPC[c] !== undefined) { r.push('^'); let x = ''; while (SUPC[A[k]] !== undefined) x += SUPC[A[k++]]; k--; r.push(...(x.match(/[0-9]+|./g))); continue; }
+    if (SUBC[c] !== undefined) { r.push('_'); let x = ''; while (SUBC[A[k]] !== undefined) x += SUBC[A[k++]]; k--; r.push(...(x.match(/[0-9]+|./g))); continue; }
+    if (c === "'" || c === '′') { r.push('′'); continue; }
+    if (c === '″') { r.push('′', '′'); continue; }
+    r.push(c);
+  }
+  return r;
+}
+// 比べる形：構造の印（カッコ・分数囲み・添え字のカッコ）を外して、記号の並びだけを比べる
+const norm = toks => toks.flatMap(x => /^[A-Za-z△∠]{2,}$/.test(x) ? Array.from(x) : [x]).filter(x => !['(', ')', 'F(', ')F', '{', '}', '[', ']'].includes(x)).map(x => x === 'F/' ? '/' : x).join(' ')
+  .replace(/\^ 2/g, '^ 2').replace(/mod/g, 'm o d');
+function compare(text, cells) {
+  const d = decode(cells);
+  if (d.err) return '点字の形の誤り: ' + d.err;
+  let p = printTokens(text);
+  // 墨字の組合せ ₅C₃・nCr は C(5, 3)（点字書の書き方）
+  const a = norm(p), b = norm(d.toks);
+  if (a === b) return null;
+  return '記号の並びが違う: 墨字 [' + a + '] ／ 点字 [' + b + ']';
+}
+module.exports = { decode, printTokens, compare };
+if (require.main === module) {
+  for (const x of process.argv.slice(2)) console.log(x, JSON.stringify(decode(x)));
+}

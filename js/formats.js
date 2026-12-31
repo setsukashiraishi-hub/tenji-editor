@@ -214,7 +214,7 @@
   async function relsOf(zip, partPath) {
     const dir = partPath.split('/'); const file = dir.pop();
     const f = zip.file([...dir, '_rels', file + '.rels'].join('/'));
-    const map = {};
+    const map = Object.create(null);
     if (!f) return map;
     const x = await f.async('string');
     for (const m of x.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
@@ -248,7 +248,7 @@
     if (!docFile) throw new Error('Wordファイルの本文が見つかりません。');
     const xml = (await docFile.async('string')).replace(/<w:del\b[\s\S]*?<\/w:del>/g, '');
     // スタイル名（見出し 1 など）と、画像のファイル名
-    const styleName = {};
+    const styleName = Object.create(null);
     const stylesFile = zip.file('word/styles.xml');
     if (stylesFile) {
       const sx = await stylesFile.async('string');
@@ -258,7 +258,7 @@
         styleName[m[1]] = { name: n ? n[1] : m[1], outline: lvl ? +lvl[1] : null };
       }
     }
-    const rels = {};
+    const rels = Object.create(null);
     const relFile = zip.file('word/_rels/document.xml.rels');
     if (relFile) {
       const rx = await relFile.async('string');
@@ -396,7 +396,7 @@
     const st = zip.file('xl/styles.xml');
     if (st) {
       const sx = await st.async('string');
-      const custom = {};
+      const custom = Object.create(null);
       for (const m of sx.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)) custom[+m[1]] = xmlUnescape(m[2]);
       const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(sx);
       for (const m of (xfs ? xfs[1] : '').matchAll(/<xf\b[^>]*?numFmtId="(\d+)"/g)) {
@@ -411,7 +411,7 @@
     let figNo = 0, chartCount = 0;
     const push = (text, type) => { lines.push(text); if (type) types.push([text, type]); };
     const sheets = [];
-    const grids = {};
+    const grids = Object.create(null);
     for (const m of wbx.matchAll(/<sheet\b([^>]*)\/?>/g)) {
       const name = xmlUnescape((/name="([^"]*)"/.exec(m[1]) || [])[1] || 'シート');
       const rid = (/r:id="([^"]+)"/.exec(m[1]) || [])[1];

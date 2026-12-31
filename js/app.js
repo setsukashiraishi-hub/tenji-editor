@@ -17,7 +17,7 @@
 
   const els = {
     src: $('src'), rows: $('rows'), mode: $('mode'), cols: $('cols'), lines: $('lines'),
-    indent: $('indent'), hira: $('hira'), pagenum: $('pagenum'), genpon: $('genpon'), framefit: $('framefit'), enueb: $('enueb'), eng2: $('eng2'), symdesc: $('symdesc'), doclang: $('doclang'),
+    indent: $('indent'), hira: $('hira'), pagenum: $('pagenum'), genpon: $('genpon'), framefit: $('framefit'), enueb: $('enueb'), eng2: $('eng2'), symdesc: $('symdesc'), mathfull: $('mathfull'), doclang: $('doclang'),
     fileName: $('file-name'), note: $('file-note'),
     stDict: $('st-dict'), stCount: $('st-count'), stWarn: $('st-warn'), navCheck: $('nav-check'),
     exportBtn: $('btn-export'), exportPop: $('export-pop'), toast: $('toast'), dropHint: $('drop-hint'),
@@ -97,7 +97,7 @@
   }
 
   // ---------- 設定の保存（このブラウザだけ） ----------
-  const PREF_KEYS = ['cols', 'lines', 'indent', 'hira', 'pagenum', 'genpon', 'framefit', 'srmode', 'enueb', 'eng2', 'symdesc'];
+  const PREF_KEYS = ['cols', 'lines', 'indent', 'hira', 'pagenum', 'genpon', 'framefit', 'srmode', 'enueb', 'eng2', 'symdesc', 'mathfull'];
   function loadPrefs() {
     try {
       const p = JSON.parse(localStorage.getItem('tenji-editor-prefs') || '{}');
@@ -2377,6 +2377,7 @@
   els.eng2.addEventListener('change', () => { if (els.eng2.checked) els.enueb.checked = true; applyEnglishMode(); savePrefs(); reconvert(); });
   // 絵文字・記号の名前を点訳者挿入符で書くか（外すと省く）
   els.symdesc.addEventListener('change', () => { E.setSymbolMode(els.symdesc.checked); savePrefs(); reconvert(); });
+  els.mathfull.addEventListener('change', () => { E.setMathStyle(els.mathfull.checked ? 'full' : 'short'); savePrefs(); reconvert(); });
 
   // ドラッグ＆ドロップ
   let dragDepth = 0;
@@ -3569,6 +3570,7 @@
   if (els.eng2.checked) els.enueb.checked = true;
   E.setEnglishMode(els.enueb.checked, els.eng2.checked);
   E.setSymbolMode(els.symdesc.checked);
+  E.setMathStyle(els.mathfull.checked ? 'full' : 'short');
   buildMenu();
   setMode('sumiji');
   els.src.value = '';
