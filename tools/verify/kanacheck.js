@@ -78,5 +78,58 @@ function kanaToCells(kana) {
   }
   return out;
 }
-module.exports = { kanaToCells };
+// 点字（仮名・数字・句読点・カギ・カッコの行）を仮名に読む（kanaToCells の逆。アプリの読み戻しを確かめる用）。
+// 表の外の点（外字符・外国語引用符・大文字符・数学の記号など）があれば null。
+const REV = {}; for (const [k, v] of Object.entries(SEION)) REV[v] = k;
+const REV_DAKU = {}; for (const [k, v] of Object.entries(DAKU)) REV_DAKU[SEION[v]] = k;
+const REV_HANDAKU = {}; for (const [k, v] of Object.entries(HANDAKU)) REV_HANDAKU[SEION[v]] = k;
+const REV_YOON = { '⠈': {}, '⠘': {}, '⠨': {} };
+for (const [k, row] of Object.entries(YOON_ROW)) for (let j = 0; j < 3; j++) {
+  const pre = HANDAKU[k] ? '⠨' : DAKU[k] ? '⠘' : '⠈'; REV_YOON[pre][SEION[row[j]]] = k + 'ャュョ'[j];
+}
+const REV_SPECIAL = {}; for (const [k, v] of Object.entries(SPECIAL)) REV_SPECIAL[v] = k;
+const REV_DIGIT = {}; for (const [k, v] of Object.entries(DIGIT)) REV_DIGIT[v] = k;
+function cellsToKana(cells) {
+  const s = Array.from(cells);
+  let out = '', kagi = 0, paren = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i], n = s[i + 1], end = !n || n === '⠀';
+    if (c === '⠀') { out += ' '; continue; }
+    if (c === '⠼') { // 数符と数字（小数点 ⠂、時刻の略記のコロン ⠒：あとの数に数符を付けない。手引）
+      let j = i + 1, num = '';
+      while (j < s.length && (REV_DIGIT[s[j]] || ((s[j] === '⠂' || s[j] === '⠒') && REV_DIGIT[s[j + 1]] && num))) { num += s[j] === '⠂' ? '.' : s[j] === '⠒' ? ':' : REV_DIGIT[s[j]]; j++; }
+      if (!num) return null;
+      out += num; i = j - 1;
+      if (s[j] === '⠤' && s[j + 1] === '⠼') { out += '-'; i++; } // 電話番号などの数の間のハイフン
+      else if (s[j] === '⠤' && s[j + 1] && s[j + 1] !== '⠤' && s[j + 1] !== '⠀') i++; // 第1つなぎ符
+      else if (s[j] === '⠼') out += '・'; // 重ね数字（2・3）
+      continue;
+    }
+    if (c === '⠂' && n === '⠂' && s[i + 2] === '⠂') { let j = i; while (s[j] === '⠂') j++; out += '…'; i = j - 1; continue; } // 点線
+    if (c === '⠒' && n === '⠒' && (s[i + 2] === '⠀' || !s[i + 2]) && (i === 0 || s[i - 1] === '⠀')) { out += '―'; i++; continue; } // 棒線
+    if (c === '⠔' && n === '⠔') { out += '※'; i++; continue; } // 米印
+    if (c === '⠤' && n === '⠤') { out += '～'; i++; continue; }
+    if (c === '⠤') { out += kagi % 2 ? '」' : '「'; kagi++; continue; }
+    if (c === '⠰' && n === '⠶') { out += '（'; paren++; i++; continue; }
+    if (c === '⠶' && n === '⠆') { out += '）'; paren--; i++; continue; }
+    if (c === '⠶') { if (paren > 0) { out += '）'; paren--; } else { out += '（'; paren++; } continue; }
+    if (c === '⠰' && n === '⠤') { out += '『'; i++; continue; }
+    if (c === '⠤' && n === '⠆') { out += '』'; i++; continue; }
+    if (c === '⠰' && end) { out += '、'; continue; }
+    if (c === '⠲' && end) { out += '。'; continue; }
+    if (c === '⠢' && end) { out += '？'; continue; }
+    if (c === '⠖' && end) { out += '！'; continue; }
+    if (c === '⠐' && n === '⠀') { out += '・'; continue; }
+    if (c === '⠒' && n === '⠒' && s[i + 2] === '⠕') { out += '→'; i += 2; continue; }
+    if (n && REV_SPECIAL[c + n]) { out += REV_SPECIAL[c + n]; i++; continue; }
+    if (REV_YOON[c] && n && REV_YOON[c][n]) { out += REV_YOON[c][n]; i++; continue; }
+    if (c === '⠐' && n && REV_DAKU[n]) { out += REV_DAKU[n]; i++; continue; }
+    if (c === '⠐' && n === '⠉') { out += 'ヴ'; i++; continue; }
+    if (c === '⠠' && n && REV_HANDAKU[n]) { out += REV_HANDAKU[n]; i++; continue; }
+    if (REV[c] && !/[⠰⠦⠴⠠⠨⠸⠈⠘⠢⠲⠐⠖]/.test(c) || c === '⠴' || c === '⠖' || c === '⠂' || c === '⠒') { out += REV[c]; continue; }
+    return null;
+  }
+  return out;
+}
+module.exports = { kanaToCells, cellsToKana };
 if (require.main === module) for (const x of process.argv.slice(2)) console.log(x, kanaToCells(x));

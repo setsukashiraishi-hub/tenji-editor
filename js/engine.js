@@ -3500,7 +3500,9 @@
         if (s[j] === '⠄' && REV_DIGIT[s[j + 1]] !== undefined) { num = "'"; j++; } // 年号の略 ⠼⠄⠓⠚ → '80
         while (j < s.length) {
           if (REV_DIGIT[s[j]] !== undefined) { num += REV_DIGIT[s[j]]; j++; continue; }
-          if ((s[j] === '⠂' || s[j] === '⠄') && REV_DIGIT[s[j + 1]] !== undefined) { num += s[j] === '⠂' ? '.' : ','; j++; continue; }
+          if (s[j] === '⠂' && REV_DIGIT[s[j + 1]] !== undefined) { num += '.'; j++; continue; }
+          // 位取りの点 ⠄（1,000 ⠼⠁⠄⠚⠚⠚）：あとがちょうど3けたの数字のときだけ。「2割の」⠼⠃⠄⠓⠎ の ⠄⠓ は ワリ（2,8 と読まない）
+          if (s[j] === '⠄' && [1, 2, 3].every(k => REV_DIGIT[s[j + k]] !== undefined) && REV_DIGIT[s[j + 4]] === undefined) { num += ','; j++; continue; }
           // 時刻の略記 ⠼⠁⠚⠒⠙⠚（10:40）：数の中の ⠒ はコロン。あとの2けたには数符を付けない（文部科学省『点字学習指導の手引』の略記法）
           if (s[j] === '⠒' && /^[0-9]{1,2}$/.test(num) && REV_DIGIT[s[j + 1]] !== undefined && REV_DIGIT[s[j + 2]] !== undefined && REV_DIGIT[s[j + 3]] === undefined) { num += ':' + REV_DIGIT[s[j + 1]] + REV_DIGIT[s[j + 2]]; j += 3; break; }
           break;
@@ -3615,7 +3617,8 @@
       if (c === '⠠' && n1 === '⠤') { out += '：'; i++; continue; } // 第1小見出し符
       if (c === '⠸' && s.slice(i, i + 4).join('') === '⠸⠭⠭⠇') { out += '（＿）'; i += 3; continue; } // 空欄符号
       // 星印（行頭の印）
-      if (blank(i + 2) && ((atStart(i) && ((c === '⠔' && n1 === '⠔') || (c === '⠢' && n1 === '⠢'))) || (c === '⠠' && n1 === '⠢'))) {
+      // （カッコの中の米印「（※）」⠶⠔⠔⠶ も印。ヲヲ と読まない）
+      if ((blank(i + 2) || (s[i + 2] === '⠶' && c === '⠔')) && ((atStart(i) && ((c === '⠔' && n1 === '⠔') || (c === '⠢' && n1 === '⠢'))) || (c === '⠠' && n1 === '⠢'))) {
         out += c === '⠔' ? '⁑' : c === '⠢' ? '⁂' : '⁎'; i++; continue;
       }
       if (c === '⠠') {
@@ -3638,6 +3641,8 @@
         if (c === '⠒' && n >= 4) { out += '━'.repeat(n); i = j - 1; continue; }
         if (c === '⠂' && n >= 4) { out += '…'.repeat(n); i = j - 1; continue; }
       }
+      // 矢印 ⠒⠒⠕（前後ろを一マスあける。手引 第6章 トーキョー□…□ーーた□ナガノ）：1語の ⠒⠒⠕ は →（―タ と読まない）
+      if (c === '⠒' && n1 === '⠒' && s[i + 2] === '⠕' && atStart(i) && blank(i + 3)) { out += '→'; i += 2; continue; }
       if (c === '⠒' && n1 === '⠒') { out += '―'; i++; continue; }
       if (c === '⠂' && n1 === '⠂' && s[i + 2] === '⠂') { out += '…'; i += 2; continue; }
       if (REV_BASE[c]) { out += REV_BASE[c]; continue; }
