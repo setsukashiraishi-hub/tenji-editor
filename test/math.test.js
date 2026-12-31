@@ -210,6 +210,15 @@ const { getTokenizer, engine: E } = require('./harness');
     ['$\\{x \\mid x > 0\\}$', '⠰⠠⠣⠭⠸⠀⠭⠢⠢⠼⠚⠜⠄'],
     ['$x \\in \\mathbb{R}$', '⠰⠭⠖⠸⠠⠗'],
     ['\\(a \\le b\\)', '⠰⠁⠖⠖⠃'],
+    // かけ算・内積の点 · は ⠄（『微分積分30講』(x²·x)′ ⠦⠭⠘⠼⠃⠄⠭⠴⠤）
+    ['$\\vec{a} \\cdot \\vec{b} = 0$', '⠰⠁⠈⠒⠕⠄⠃⠈⠒⠕⠒⠒⠼⠚'],
+    // \\angle ABC の空白は詰める・60^\\circ は 60°（数学検定の点字：∠CAB=30° ⠒⠒⠼⠉⠚⠰⠙）
+    ['$\\angle ABC = 60^\\circ$', '⠰⠹⠠⠠⠁⠃⠉⠒⠒⠼⠋⠚⠰⠙'],
+    ['$S = \\pi r^2$', '⠰⠠⠎⠒⠒⠈⠏⠗⠘⠼⠃'],
+    // 線分 AB の上の線は文字のあと（ベクトルの矢印と同じ）
+    ['$\\overline{AB} = 5$', '⠰⠠⠠⠁⠃⠈⠒⠒⠒⠼⠑'],
+    // 場合分け（cases）は行を「,」でつなぐ。行の頭の -x は数学のマイナス、条件は別の式
+    ['$f(x) = \\begin{cases} x & (x \\geq 0) \\\\ -x & (x < 0) \\end{cases}$', '⠰⠋⠦⠭⠴⠒⠒⠭⠀⠰⠦⠭⠲⠲⠼⠚⠴⠂⠀⠰⠔⠭⠀⠰⠦⠭⠔⠔⠼⠚⠴'],
   ];
   for (const [src, want] of tex) eq(cells(src), want, 'LaTeX: ' + src);
   eq(E.sumijiToKana('りんごは $100 で、みかんは $50 です', x => tk.tokenize(x), {}).kana, 'リンゴワ 100ドルデ、 ミカンワ 50ドルデス', 'お金の $ は LaTeX の式にしない');
@@ -221,5 +230,11 @@ const { getTokenizer, engine: E } = require('./harness');
     ['藤左衛門も黙然と、', 'モクネント', '黙然 モクネン'],
     ['両国の国技館であることを知った', 'リョーゴクノ コクギカン', '両国の国技館'],
   ]) { const k = E.sumijiToKana(src, x => tk.tokenize(x), {}).kana; assert.ok(k.includes(want), why + ': ' + k); n++; }
+  // 式の中の · と、ふつうの文の中黒（A·B ランク・2·3日）の区別。⠄ の読み戻し
+  eq(cells('(x²·x)′ = 3x²'), '⠰⠦⠭⠣⠄⠭⠴⠤⠒⠒⠼⠉⠭⠣', 'かけ算の点');
+  eq(E.brailleToKana('⠰⠦⠋⠛⠓⠴⠤⠒⠒⠦⠋⠄⠛⠓⠴⠤').replace(/\ue0f0/g, ''), '⟮(fgh)′=(f·gh)′⟯', 'かけ算の点の読み戻し');
+  eq(E.brailleToKana('⠰⠁⠄⠀⠃⠃'), 'aワ イイ', '文字のあとの ワ は かけ算の点にしない');
+  eq(E.brailleToKana('⠼⠁⠄⠚⠚⠚'), '1,000', '位取りの点');
+  for (const [src, want] of [['A·Bランクの店', 'A・B ランクノ ミセ'], ['値は −a になる', 'アタイワ ⟮−a⟯ ニ ナル']]) eq(E.sumijiToKana(src, x => tk.tokenize(x), {}).kana, want, src);
   console.log(`math: all passed (${n})`);
 })().catch(e => { console.error(e); process.exit(1); });
