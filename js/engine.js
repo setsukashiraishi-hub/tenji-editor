@@ -924,7 +924,7 @@
   // 箇条書きの頭の飾り（点訳では省く）
   // 箇条書きの頭の印。記号の印（○●■◆★▶など）は点字の「⠔⠔」＋マスあけにする（BSEの見本の書き方）。
   // 中点・ハイフンの印は省く
-  const MARK_RE = /^[ 　]*(?:[●○〇◎◆◇■□▪▫★☆✓✔✅☐☑☒▲△▼▽►▶▷▸▹➢➤➣➥➧➨➩➪➫➬➭➮➯➱❖◉◯⚫⚪◘◙⦿⊙⊚◈◊❍❏❐❑❒⬛⬜◼◻◾◽⯀⯁⬤✦✧✪✫✬✭✮✯✰❂☛☞➔➜➙➛➝➞➟➠➡]|[\u{1f784}-\u{1f7d8}\u{1f539}\u{1f538}\u{1f536}\u{1f537}\u{1f53a}\u{1f53b}\u{1f518}])\ufe0f?(?![○〇◯△□×を印]|[年月日時分秒](?:[○〇◯△□]|から|まで|ごろ|頃|以[降内]|[～〜、，。 　]|$))[ 　]*/u;
+  const MARK_RE = /^[ 　]*(?:[●○〇◎◆◇■□▪▫★☆✓✔✅☐☑☒▲△▼▽►▶▷▸▹➢➤➣➥➧➨➩➪➫➬➭➮➯➱❖◉◯⚫⚪◘◙⦿⊙⊚◈◊❍❏❐❑❒⬛⬜◼◻◾◽⯀⯁⬤✦✧✪✫✬✭✮✯✰❂☛☞➔➜➙➛➝➞➟➠➡]|[\u{1f784}-\u{1f7d8}\u{1f539}\u{1f538}\u{1f536}\u{1f537}\u{1f53a}\u{1f53b}\u{1f518}])\ufe0f?(?![○〇◯△□×を印]|[年月日時分秒](?:[○〇◯△□]|から|まで|ごろ|頃|以[降内]|[～〜、，。 　]|$)|[一-鿿][×✕╳][一-鿿](?![一-鿿]))[ 　]*/u;
   const BULLET_RE = /^[ 　]*(?:[•◦・‣⁃⁌⁍∙⋅]|[-–—*＊][ 　])[ 　]*/;
   const MARK = '⁑'; // 行頭の印（点字では ⠔⠔）
   const WIDE_GAP = '\ue020'; // 全角スペースの区切り（点字では2マスあけ）
@@ -1215,6 +1215,16 @@
     return s;
   }
 
+  // 語の中の伏せ字（横〇市・山田○子さん・○山×子）：前が1～2字の漢字、あとが1字の漢字で語が終わる ○△□（手引 第6章）
+  function fuseInWord(str, j) {
+    if (!/[○◯〇△□]/.test(str[j] || '')) return false;
+    const H = /[一-鿿々]/;
+    const CNT = /[年月日時分秒号番回人個円歳週件本枚台階課係目度位等]/;
+    if (!H.test(str[j - 1] || '') && H.test(str[j + 1] || '') && !CNT.test(str[j + 1]) && /^[×✕╳○◯〇△□][一-鿿]/.test(str.slice(j + 2, j + 4)) && !CNT.test(str[j + 3]) && !H.test(str[j + 4] || '')) return true; // ○山×子
+    if (!H.test(str[j + 1] || '') || H.test(str[j + 2] || '') || /[〇○◯△□╳×✕]/.test(str[j + 2] || '') || /[印型形式]/.test(str[j + 1]) || /[〇○◯△□]/.test(str[j - 1] || '') || CNT.test(str[j - 1] || '')) return false;
+    let k = j - 1; while (k >= 0 && H.test(str[k])) k--;
+    return j - 1 - k >= 1 && j - 1 - k <= 2 && !/[〇○◯△□╳×✕0-9０-９]/.test(str[k] || '') && !/^[第毎各約計全]$/.test(str.slice(k + 1, j));
+  }
   function prepareSumiji(line) {
     // 「気温は-5℃まで」「マイナス」：文の中の温度の負の数は マイナス と書く（点字データ マイナス 10ド 14：-10ド 0）
     line = line.replace(/(^|[^0-9０-９A-Za-zＡ-Ｚａ-ｚ.．)）\]])[-−－](?=[0-9０-９]+(?:[.．][0-9０-９]+)?(?:℃|°C|°Ｃ|度))/g, '$1マイナス');
@@ -1365,7 +1375,7 @@
     // 「支えましょう○犯罪や非行」「環境対策〇純正セキュリティ」「〇譲り合って利用する〇ごみは持ち帰る」：文の途中の ○・〇 も項目の区切り（広報なごや区版の点字は ○ を書かない）。
     // ○を付ける・○印・○○さん・数の 〇（二〇二六）はそのまま
     // （伏せ字の ○月○日・○時・○課○担当 のように、あとが数えることばの ○ もそのまま）
-    s = s.replace(/([一-鿿々ぁ-ゖァ-ヺー）)」』】])[ 　]*[○◯〇](?![はがのをやともでに印型形×○〇◯一二三四五六七八九十百千万月日時分秒年回人課係号番丁歳才円個件階校組冊枚本台名代位割倍度])(?=[一-鿿々ぁ-ゖァ-ヺ「『（(])/g, (m, a, off, str) => /[〇一二三四五六七八九十百千万]/.test(a) || /^[一-鿿][○◯〇]/.test(str.slice(off + m.length)) || /[○◯〇][一-鿿]$/.test(str.slice(Math.max(0, off - 1), off + 1)) ? m : a + ' '); // 丸で囲んだ字の代わりの ○支○介（要支援・要介護）はそのまま
+    s = s.replace(/([一-鿿々ぁ-ゖァ-ヺー）)」』】])[ 　]*[○◯〇](?![はがのをやともでに印型形×○〇◯一二三四五六七八九十百千万月日時分秒年回人課係号番丁歳才円個件階校組冊枚本台名代位割倍度])(?=[一-鿿々ぁ-ゖァ-ヺ「『（(])/g, (m, a, off, str) => /[〇一二三四五六七八九十百千万]/.test(a) || fuseInWord(str, off + m.length - 1) || /^[一-鿿][○◯〇]/.test(str.slice(off + m.length)) || /[○◯〇][一-鿿]$/.test(str.slice(Math.max(0, off - 1), off + 1)) ? m : a + ' '); // 丸で囲んだ字の代わりの ○支○介（要支援・要介護）はそのまま
     // 「…記載がないもの◦住所の記載がないもの」：文の途中の ◦ • も項目の区切り（広報りっとう点字版）
     s = s.replace(/([一-鿿々ぁ-ゖァ-ヺーA-Za-z0-9０-９）)」』。])[◦•](?=[一-鿿々ぁ-ゖァ-ヺA-Za-zＡ-Ｚ「『（(])/g, '$1 ');
     // 電話番号の区切りの ・（☎939・1171）はハイフン（広報ふじいでらの点字：デンワ： 939-1171）。番号のすぐ前の ☎ の前はあける（3-70☎782-2111 → 3-70 デンワ）
@@ -1593,6 +1603,7 @@
       .replace(new RegExp(`(${D})[ 　]?[−ー－][ 　]?(?=[0-9０-９(（][^0-9０-９]*[\ue001=＝])`, 'g'), '$1\ue005');
     s = s.replace(/([0-9０-９])[ 　]?−[ 　]?(?=[0-9０-９])/g, '$1-'); // 2020−2026 のような範囲
     s = s.replace(/[=＝]/g, ' イコール ').replace(/[+＋]/g, ' プラス ').replace(/÷/g, 'ワル').replace(/−/g, 'マイナス')
+      .replace(/[×✕]{2,}/g, m => '╳'.repeat(Array.from(m).length)).replace(/(?<=[○◯〇△□][一-鿿])[×✕](?=[一-鿿](?![一-鿿]))/g, '╳') // 伏せ字の ××・○山×子（手引 第6章）
       .replace(/(?<=[○◯〇])×|×(?=[印式])/g, 'バツ').replace(/×/g, ' カケル '); // ○×・×印はバツ、語と語のあいだ（縦×横）はカケル
     for (const k in MATH) s = s.split(MATH[k]).join(k);
     // 行全体が ≪ドラマ≫ の見出し（分類の見出し）はカッコを書かない（日本点字図書館の点字：⠐⠞⠑⠵）
@@ -1615,8 +1626,14 @@
     // 伏せ字：○○市・△△さん・□年□月のような、語の代わりの印。○をつける・○×式は読む
     // 伏せ字は「○○市」「△△さん」「××年」のように印が2つ以上続くときと、○年○月・○様のように数や名前の代わりになっているときだけ。
     // ×が1つのとき（縦×横、a×b）はかけ算の記号（⠡）
-    s = s.replace(/[○◯〇△□×✕]{2,}|[○◯〇△□](?=[年月日時分秒市町村区県都道府さん様氏君号番回人個円歳])|(?<=日[ 　]?[（(])[○◯〇△□](?=[）)])/g,
-      m => Array.from(m).map(c => ({ '○': '\ue063○', '◯': '\ue063○', '〇': '\ue063○', '△': '\ue063△', '□': '\ue063□', '×': '╳', '✕': '╳' })[c]).join(''));
+    // 語の中の伏せ字は前後につなぎ符（ヨコ⠤○⠤シ・○⠤ヤマ ╳⠤コ：手引 第6章）
+    s = s.replace(/[○◯〇△□]/g, (c, off, str) => {
+      if (!fuseInWord(str, off)) return c;
+      const H = /[一-鿿々]/, mk = '\ue063' + ({ '◯': '○', '〇': '○' }[c] || c);
+      return (H.test(str[off - 1] || '') ? '‐' : '') + mk + '‐';
+    }).replace(/(?<=[○△□]‐[一-鿿])╳(?=[一-鿿])/g, ' ╳‐');
+    s = s.replace(/[○◯〇△□×✕╳]{2,}|[○◯〇△□╳](?=[年月日時分秒市町村区県都道府さん様氏君号番回人個円歳])|(?<=日[ 　]?[（(])[○◯〇△□](?=[）)])/g,
+      m => Array.from(m).map(c => ({ '○': '\ue063○', '◯': '\ue063○', '〇': '\ue063○', '△': '\ue063△', '□': '\ue063□', '×': '╳', '✕': '╳', '╳': '╳' })[c]).join(''));
     // 英単語の中のアポストロフィ（don't）
     s = s.replace(/([A-Za-z])[’'](?=[A-Za-z])/g, '$1\u02bc');
     s = s.replace(/([A-Za-z]) *[&＆] *(?=[A-Za-z])/g, '$1 \ue030 '); // 英語のあいだの & は英語の点字で書く
@@ -3671,6 +3688,8 @@
         if (n1 === '⠂' && shiji > 0) { out += '〗'; shiji--; i++; continue; }
         if (n1 === '⠆') { out += '』'; i++; continue; }
         if (n1 === '⠤') { out += '～'; i++; continue; }
+        // 語の中の伏せ字の前のつなぎ符（ヨコ⠤○⠤シ：手引 第6章「横〇市」）
+        if (n1 === '⠐' && /^[⠵⠷⠽⠿⠾]$/.test(s[i + 2] || '') && /[ァ-ヺー]$/.test(out)) { out += '‐'; continue; }
         out += kagi ? '」' : '「'; kagi = !kagi; continue;
       }
       if (c === '⠶' && n1 === '⠄' && ins) { out += '⦆'; ins = false; i++; continue; }
@@ -3684,7 +3703,7 @@
         if (n1 === '⠰' && /[A-Za-z]$/.test(out)) { out += '・'; continue; } // T・P・O：英字のあとの中点（すぐ外字符が続く）
         if (n1 === '⠤') { out += '〖'; shiji++; i++; continue; } // 第1指示符
         const fuse = { '⠵': '○', '⠷': '△', '⠽': '□', '⠿': '╳', '⠾': '◌' }[n1]; // 伏せ字
-        if (fuse) { out += fuse; i++; continue; }
+        if (fuse) { out += fuse; i++; if (s[i + 1] === '⠤' && /^[⠁-⠿]$/.test(s[i + 2] || '') && s[i + 2] !== '⠤') { out += '‐'; i++; } continue; } // ○○⠤カ（伏せ字のあとのつなぎ符）
         if (n1 === '⠶') { out += '〔'; i++; continue; }
         if (n1 === '⠂') { out += ':'; i++; continue; }
         if (REV_DAKU[n1]) { out += REV_DAKU[n1]; i++; continue; }
@@ -5624,9 +5643,11 @@
       }
       // 伏せ字（○○課 → ○○⠤カ、○月○日 → ○⠤ガツ ○⠤ニチ、○○が → ○○ ガ）：伏せ字は1語として前後を区切り、
       // すぐあとの接尾語・助数詞はつなぎ符でつなぐ（公式の点字データ：○○⠤カ・○○⠤バン・○○⠤チョー、○○ ガ・○○ ノ）
-      if (/^[○△□]+$/.test(t.surface_form) && (t.pos === '記号' || t.pos === '名詞')) {
+      if (/^[○△□╳]+$/.test(t.surface_form) && (t.pos === '記号' || t.pos === '名詞')) {
         let surf = t.surface_form;
-        while (tokens[i + 1] && /^[○△□]+$/.test(tokens[i + 1].surface_form)) surf += tokens[++i].surface_form;
+        while (tokens[i + 1] && /^[○△□╳]+$/.test(tokens[i + 1].surface_form)) surf += tokens[++i].surface_form;
+        // 姓のあとの名の伏せ字（山田○子）は、姓とつなぎ符でつながない（ヤマダ ○‐コ）
+        if (res.length >= 2 && res[res.length - 1].surface_form === '‐' && res[res.length - 2].pos_detail_2 === '人名') res.pop();
         res.push({ surface_form: surf, pos: '名詞', pos_detail_1: '固有名詞', reading: '*', fuse: true });
         const n1 = tokens[i + 1];
         if (n1 && FUSE_SUFFIX.test(n1.surface_form)) { res.push({ ...n1, pos: '名詞', pos_detail_1: '接尾', fuseSuffix: true }); i++; }
@@ -5977,6 +5998,8 @@
       !(/^(しだい|次第)$/.test(t.surface_form) && (/^[一-鿿々]+[ぁ-ゖ]+$/.test(prev.surface_form) || /^(出来|到着|完成|終了|決定|確認|入手|判明|回復|準備)$/.test(prev.surface_form)))) return true; // 晴れしだい・到着次第 は続ける
     // 動詞のあとの 分（ブン）は区切る（タリナイ ブン）
     if (t.surface_form === '分' && t.pos_detail_1 === '接尾' && (prev.pos === '動詞' || prev.pos === '助動詞')) return true;
+    // 「島社長さん」：1字の姓（辞書が普通名詞と見るもの）と肩書きは区切る（手引 第6章 シマ□シャチョーサン）
+    if (/^(島|原|谷|関|堀|岡|坂|浜|星|泉|沢|柳|辻|宮|畑|寺|宗|堤)$/.test(prev.surface_form) && prev.pos_detail_1 === '一般' && /^(社長|副社長|会長|副会長|部長|課長|係長|校長|教頭|先生|監督|選手|議員|教授|准教授|理事長|理事|委員長|店長|所長|館長|院長|園長|局長|室長|主任|博士|署長|知事|市長|町長|村長|議長)$/.test(t.surface_form) && (!ctx.pp || !/^(名詞|接頭詞)$/.test(ctx.pp.pos) || ctx.pp.pos_detail_1 === '数')) return true;
     // 繰り返し言い聞かせた：副詞のように使う 繰り返し のあとは区切る
     if (/^(繰り返し|くりかえし)$/.test(prev.surface_form) && t.pos === '動詞') return true;
     // 事務室兼実験室：兼 のあとも区切る
@@ -5994,7 +6017,8 @@
       (/^(ない|たい)$/.test(prev.surface_form) && (!ctx.nextSurf || /^[。！？!?]/.test(ctx.nextSurf))))) return false;
     // 点線（……）は前後を1マスあける（点字の手本：前をあける 41,929・続ける 20）。カッコの内側・句読点の前は続ける
     if (/^[…‥]+$/.test(t.surface_form) && !OPEN_BRACKETS.has(prev.surface_form) && !/^[…‥]+$/.test(prev.surface_form)) return true;
-    if (/^[…‥]+$/.test(prev.surface_form) && !/^[…‥]+$/.test(t.surface_form) && !CLOSE_BRACKETS.has(t.surface_form) && !PUNCTS.has(t.surface_form)) return true;
+    // 語頭の省略の点線のあとの接尾語（…的考え → ⠂⠂⠂テキ：手引 第6章）は続ける
+    if (/^[…‥]+$/.test(prev.surface_form) && !/^[…‥]+$/.test(t.surface_form) && !CLOSE_BRACKETS.has(t.surface_form) && !PUNCTS.has(t.surface_form) && !(/^(的|式|流|風|型|製)$/.test(t.surface_form) && t.pos_detail_1 === '接尾')) return true;
     // 棒線（――）のあとも1マスあける（点字の手本：あける 32,190・続ける 1,151）
     if (/^[―─—]+$/.test(prev.surface_form) && !/^[―─—]+$/.test(t.surface_form) && !CLOSE_BRACKETS.has(t.surface_form) && !PUNCTS.has(t.surface_form)) return true;
     const surf = t.surface_form, p = t.pos, d1 = t.pos_detail_1;
@@ -6005,7 +6029,7 @@
     if (t.isNumber && /^[A-Za-z]+$/.test(ps) && prev.word_position && t.word_position === prev.word_position + ps.length) return false;
     if (CLOSE_BRACKETS.has(surf) || PUNCTS.has(surf)) return false;
     if (t.fuseSuffix) return false;
-    if (prev.fuse) return true; // 伏せ字のあとの助詞なども区切る（○○ ガ）
+    if (prev.fuse) return surf !== '‐'; // 伏せ字のあとの助詞なども区切る（○○ ガ）。語の中の伏せ字のつなぎ符（○‐ヤマ）は続ける
     if (t.fuse && !OPEN_BRACKETS.has(ps) && !PUNCTS.has(ps) && !ATTACH.has(ps) && prev.pos !== '接頭詞' && !prev.isNumber) return true;
     if (t.wd && !prev.wd && /^(名詞|接頭詞)$/.test(prev.pos) && !prev.isNumber && !OPEN_BRACKETS.has(ps) && !PUNCTS.has(ps) && !ATTACH.has(ps)) return true;
     // 法令の「附則（平成二十五年…）」「附則（抄）」：附則 のあとのカッコは1マスあける（厚生労働省の点字：フソク （ 183：0）
