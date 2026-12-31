@@ -858,6 +858,23 @@
         const raw = m[0].replace(/[ 　]/g, '').replace(new RegExp(WT, 'g'), w => '（' + toKatakana(symbolsToKana(w.slice(1, -1), tokenize, opts).kana.replace(/[ 　]/g, '')) + '）');
         wf.push({ start: m.index, end: m.index + m[0].length, raw });
       }
+      // 日本語の物質名の反応式「水素＋酸素→水」（手引 第8章第4節：日本語の部分は言葉を囲むカッコ、＋・→ の前後は1マスあけ）
+      if (typeof tokenize === 'function' && /[→⟶]/.test(t) && /[＋+]/.test(t) && /[一-鿿々ぁ-ゖァ-ヺ][ 　]*[＋+→⟶]/.test(t)) {
+        const tk = tokenize(t); let off = 0;
+        const T = tk.map(x => { const o = { s: x.surface_form, pos: x.pos, p1: x.pos_detail_1, a: off }; off += x.surface_form.length; o.b = off; return o; });
+        const isN = x => x && x.pos === '名詞' && !/非自立|代名詞|数/.test(x.p1) && /^[一-鿿々ぁ-ゖァ-ヺー]+$/.test(x.s);
+        for (let k = 0; k < T.length; k++) {
+          if (!isN(T[k]) || (k > 0 && isN(T[k - 1]))) continue;
+          let e = k; while (isN(T[e])) e++;
+          const ands = [[k, e]], ops = [];
+          while (T[e] && /^[＋+→⟶]$/.test(T[e].s) && isN(T[e + 1])) { const st = e + 1; let en = st; while (isN(T[en])) en++; ops.push(T[e].s); ands.push([st, en]); e = en; }
+          if (!ops.some(o => /[→⟶]/.test(o)) || !ops.some(o => /[＋+]/.test(o)) || (T[e] && isN(T[e]))) continue;
+          const a = T[k].a, b = T[e - 1].b;
+          if (wf.some(w => w.start < b && a < w.end)) continue;
+          const raw = '\ue0f0' + ands.map(([x, y], q) => (q ? ({ '＋': '+', '+': '+', '→': '→', '⟶': '→' })[ops[q - 1]] : '') + '（' + toKatakana(symbolsToKana(T.slice(x, y).map(z => z.s).join(''), tokenize, opts).kana.replace(/[ 　]/g, '')) + '）').join('');
+          wf.push({ start: a, end: b, raw, chem: true }); k = e - 1;
+        }
+      }
       // 括弧のないことばの式「電圧＝抵抗×電流」「速さ＝道のり÷時間」「面積＝縦×横」（手引 第8章第4節 ⠰⠶でんあつ⠶⠒⠒⠶ていこー⠶⠡⠶でんりゅー⠶）：
       // 語の切れ目は形態素解析の名詞のまとまり。＝ と ×・÷ がどちらもあって、語が2つ以上のときだけ式にする。語のあとの［V］は語といっしょにカッコに入れる（電圧［V］ ⠶でんあつ⠀⠰⠠⠧⠶）
       if (typeof tokenize === 'function' && /[＝=]/.test(t) && /[×÷]/.test(t) && /[一-鿿々ぁ-ゖァ-ヺ](?:［[^］]{1,4}］)?[＝=×÷]/.test(t)) {
@@ -2429,6 +2446,9 @@
     return chemBraille1(raw, true);
   }
   function chemBraille1(raw, first) {
+    // 日本語の物質名（水素＋酸素→水）：言葉を囲むカッコ ⠶…⠶（手引 第8章第4節 ⠰⠶すいそ⠶⠀⠢⠀⠶さんそ⠶⠀⠒⠕⠀⠶みず⠶）
+    const wm = /^[（(]([^（）()]+)[）)]$/.exec(String(raw).trim());
+    if (wm) return (first ? SIGN.FOREIGN : '') + '⠶' + kanaToBraille(wm[1]).cells + '⠶';
     const m = /^([0-9]*)(.*)$/.exec(raw);
     let out = m[1] ? numCells(m[1]) + SIGN.CAP : first ? SIGN.FOREIGN + SIGN.CAP : ''; // 係数のあとは ⠠ から（2H₂O → ⠼⠃⠠⠓⠆⠕）
     // イオンの価数（右上の ＋・－）は ⠄ のあとに ⠢・⠔ を価数の数だけ（Ca²⁺ → ⠉⠁⠄⠢⠢）
@@ -2773,6 +2793,17 @@
     CHEM_RE.lastIndex = 0;
     const chem = [];
     while ((m = CHEM_RE.exec(text))) if (isChem(m[2])) chem.push({ start: m.index, end: m.index + m[0].length });
+    // 反応式の中の元素記号1つだけの物質（C + O₂ → CO₂ の C・Fe + S → FeS）：化学式と ＋・→ でつながっていれば化学式（手引 第8章第4節 ⠰⠠⠉⠀⠢⠀⠕⠆⠀⠒⠕⠀⠉⠕⠆）
+    for (let changed = true; changed && chem.length;) {
+      changed = false; chem.sort((a, b) => a.start - b.start);
+      for (const c of [...chem]) {
+        const bm = /(?<![A-Za-z0-9])([0-9]*)([A-Z][a-z]?)[ 　]*(?:[+＋]|→|⟶)[ 　]*$/.exec(text.slice(Math.max(0, c.start - 12), c.start));
+        if (bm && ELEMENTS.has(bm[2])) { const st = c.start - bm[0].length; if (!chem.some(x => x.start <= st && st < x.end)) { chem.push({ start: st, end: st + bm[1].length + bm[2].length }); changed = true; } }
+        const am = /^[ 　]*(?:[+＋]|→|⟶)[ 　]*([0-9]*)([A-Z][a-z]?)(?![A-Za-z0-9₀-₉])/.exec(text.slice(c.end, c.end + 12));
+        if (am && ELEMENTS.has(am[2])) { const st = c.end + am[0].length - am[1].length - am[2].length; if (!chem.some(x => x.start <= st && st < x.end)) { chem.push({ start: st, end: st + am[1].length + am[2].length }); changed = true; } }
+      }
+    }
+    chem.sort((a, b) => a.start - b.start);
     // 化学反応式（2H₂ + O₂ → 2H₂O）は1つにまとめる
     for (let k = 0; k < chem.length; k++) {
       let a = chem[k];
@@ -3512,7 +3543,7 @@
       if (!c2) { i = save; break; }
       out += sym + coef + c2;
     }
-    if (!seenLow && !seenCharge) return null;
+    if (!seenLow && !seenCharge && !out.includes(' → ')) return null; // （下がり数字のない反応式 Fe + S → FeS は、矢印でつながっていれば化学式）
     if (/(?<![₀-₉])[₀₁](?![₀-₉])/.test(out)) return null; // 化学式に1字だけの右下の 0・1 は書かない（C(n, r) の ⠦⠝⠂ を C₈N₁、30プン を 30X₀ と読まない）
     if (/(?<![₀-₉])₀/.test(out)) return null; // 右下の数は 0 で始まらない（1便。⠼⠁⠠⠧⠴⠲ を 1V₀₄ と読まない）
     if ((out.match(/\(/g) || []).length !== (out.match(/\)/g) || []).length) return null; // カッコが対にならない（10匹（※ を 10V(₇₉ と読まない）
@@ -3804,6 +3835,19 @@
           const txt = unitFromCells(uw[1]);
           if (txt && UNIT_FULL_RE.test(txt)) { out += '⟮' + txt + '⟯'; i += Array.from(uw[0]).length - 1; continue; }
         }
+      }
+      // 日本語の物質名の反応式（⠰⠶すいそ⠶⠀⠢⠀⠶さんそ⠶⠀⠒⠕⠀⠶みず⠶：手引 第8章第4節）
+      if (c === '⠰' && n1 === '⠶' && atStart(i)) {
+        let j = i + 1, raw = '', ok = false;
+        for (let q = 0; ; q++) {
+          if (s[j] !== '⠶') break; const e = s.indexOf('⠶', j + 1); if (e < 0 || e - j > 30 || s.slice(j + 1, e).includes('⠀')) break;
+          const k = brailleToKana(s.slice(j + 1, e).join('')); raw += '（' + (typeof k === 'string' ? k : k.kana) + '）'; j = e + 1;
+          const op = s.slice(j, j + 4).join('');
+          if (op.startsWith('⠀⠢⠀') && s[j + 3] === '⠶') { raw += '+'; j += 3; continue; }
+          if (op === '⠀⠒⠕⠀' && s[j + 4] === '⠶') { raw += '→'; ok = true; j += 4; continue; }
+          break;
+        }
+        if (ok && /\+/.test(raw)) { out += '⟮\ue0f0' + raw + '⟯'; i = j - 1; continue; }
       }
       if (((c === '⠰' && n1 === '⠠') || (c === '⠼' && /^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠠[⠁-⠵]/.test(s.slice(i, i + 8).join('')))) && atStart(i)) { // 化学式（⠰⠠ か 係数⠠ から。右下の数は下がり数字）
         const r = chemFromBraille(s, i);

@@ -410,6 +410,12 @@ const { getTokenizer, engine: E } = require('./harness');
   { const c = cells('9の2倍（9×2=18）、3倍（9×3=27）、4倍（9×4=36）…と増やしている。'); const k = E.brailleToKana(c), kk = typeof k === 'string' ? k : k.kana;
     assert.ok(/3バイ（⟮9×3=27⟯）、 4バイ（⟮9×4=36⟯） …/.test(kk), 'カッコの中の式の読み戻し: ' + kk); n++; eq(E.kanaToBraille(kk).cells, c, 'カッコの中の式の往復'); }
   assert.ok(cells('格子定数は a = 6.36 Å である。').includes('⠀⠊⠴⠐⠩⠹⠞⠚⠒⠽⠀'), '式のあとの Å はオングストローム'); n++;
+  // 手引 第8章第4節 理科の化学反応式（点字の例どおり）
+  for (const [src, want] of [['C+O₂→CO₂', '⠰⠠⠉⠀⠢⠀⠕⠆⠀⠒⠕⠀⠉⠕⠆'], ['2H₂+O₂→2H₂O', '⠼⠃⠠⠓⠆⠀⠢⠀⠕⠆⠀⠒⠕⠀⠼⠃⠠⠓⠆⠕'],
+    ['H₂SO₄+Ba(OH)₂→BaSO₄+2H₂O', '⠰⠠⠓⠆⠎⠕⠲⠀⠢⠀⠃⠁⠣⠕⠓⠜⠆⠀⠒⠕⠀⠃⠁⠎⠕⠲⠀⠢⠀⠼⠃⠠⠓⠆⠕'], ['水素＋酸素→水', '⠰⠶⠹⠃⠺⠶⠀⠢⠀⠶⠱⠴⠺⠶⠀⠒⠕⠀⠶⠷⠐⠹⠶'],
+    ['H₂SO₄→2H⁺+SO₄²⁻', '⠰⠠⠓⠆⠎⠕⠲⠀⠒⠕⠀⠼⠃⠠⠓⠄⠢⠀⠢⠀⠎⠕⠲⠄⠔⠔'], ['Fe + S → FeS', '⠰⠠⠋⠑⠀⠢⠀⠎⠀⠒⠕⠀⠋⠑⠎']]) {
+    eq(cells(src), want, '化学反応式 ' + src); const k = E.brailleToKana(want); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, want, '化学反応式の往復 ' + src);
+  }
   // 空欄記号 ⠸⠭⠭⠇（点字教科書編集資料 算数：□＋3＝5 ⠰⠸⠭⠭⠇⠢⠼⠉⠒⠒⠼⠑。数学検定の点字の空欄の番号 MA=（1）□ ⠶⠼⠁⠶⠸⠭⠭⠇）
   for (const [src, want] of [['□+3=7', '⠰⠸⠭⠭⠇⠢⠼⠉⠒⠒⠼⠛'], ['（　）×4=20', '⠰⠸⠭⠭⠇⠡⠼⠙⠒⠒⠼⠃⠚'], ['3×□=12', '⠼⠉⠡⠸⠭⠭⠇⠒⠒⠼⠁⠃']]) {
     eq(cells(src), want, '空欄 ' + src); const k = E.brailleToKana(want); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, want, '空欄の往復 ' + src); }
