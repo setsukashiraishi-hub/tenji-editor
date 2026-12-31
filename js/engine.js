@@ -1472,7 +1472,8 @@
     s = s.replace(/(?<=^[ 　]*|[「『（(【〔：:])([一-鿿])　([一-鿿])(?=$|[ 　」』）)】〕：:0-9０-９])(?![ 　][一-鿿々])/g, (m, a, b) => /[著訳編作画絵監撰述]/.test(b) ? m : a + b);
     // 「うつ病の疑いの　ある方」「これは　ペンです」：文の途中の助詞のあとの全角スペースは PDF の行の折り返しの名残り。詰める
     //（2マスあけにしない。あけたままだと「ある」が連体詞になって 方 を ホー と読む）
-    s = s.replace(/([一-鿿々ァ-ヺー][ぁ-ゖ]{0,3}(?:の|は|が|を|に|で|と|も|へ))　+(?=[ぁ-ゖ一-鿿々](?![ 　]*[：:]))/g, '$1');
+    //（あとが ある・ない・いる などの述語のときだけ。「点字を手に　日本点字…」のような書名の並び・詩の区切りの全角スペースはそのまま：日本点字委員会の点字）
+    s = s.replace(/([一-鿿々ァ-ヺー][ぁ-ゖ]{0,3}(?:の|が|は|も))　+(?=(?:ある|あり|あっ|ない|なく|なかっ|いる|いない|おり|おら|多い|多く|少ない|少なく)(?![ぁ-ゖ]{0,1}[ 　]*[：:]))/g, '$1');
     // 語と語の間の全角スペース（「第1　趣旨」「資料1　（福）…」）は2マスあけ
     s = s.replace(/([^ 　])　+(?=[^ 　])/g, '$1' + WIDE_GAP);
     // 丸数字 → （1）
@@ -4273,14 +4274,17 @@
       }
       // 「中田ちづこ議員」「山田はなこが」：名字のあとの ひらがなの名（辞書が ち＋づこ・は＋なこ に分けたもの）は一つの名（チヅコ。名古屋市会だよりの点字）
       // （あとの助詞 が・は・も… は名に入れない。名の終わりは こ・み・え・よ・の・か・な・り・ほ・ね・き など）
-      if (t.pos_detail_2 === '人名' && t.pos_detail_3 === '姓' && n && /^[ぁ-ゖ]+$/.test(n.surface_form) && !(n.pos_detail_2 === '人名' && n.pos_detail_3 === '名')) {
+      // （名字は2字以上：辞書が名字ともする 藩 などの1字の語のあとの「藩のほか」は名にしない）
+      if (t.pos_detail_2 === '人名' && t.pos_detail_3 === '姓' && Array.from(t.surface_form).length >= 2 && n && /^[ぁ-ゖ]+$/.test(n.surface_form) && !(n.pos_detail_2 === '人名' && n.pos_detail_3 === '名')) {
         let k = i + 1, run = '';
         while (k < tokens.length && /^[ぁ-ゖ]+$/.test(tokens[k].surface_form) && run.length < 8) { run += tokens[k].surface_form; k++; }
         const nxt = tokens[k];
         let name = run, part = '';
         const pm = /^(.{2,4}?)(が|は|も|の|に|を|と|へ|や)$/.exec(run);
         if (pm && run.length > 3) { name = pm[1]; part = pm[2]; }
-        if (name.length >= 2 && name.length <= 4 && /[こみえよのかなりほねきやゆ]$/.test(name) && !/^(さん|ちゃん|くん|さま|たち|ども|ら)/.test(name) &&
+        // （の・を・に で始まる並び「のほか」は、あとに 議員・さん・氏 などか（ が続くときだけ名）
+        const title = nxt && /^(議員|さん|氏|様|さま|先生|委員|会長|理事|選手|監督|代表|君|くん|ちゃん|（|\()/.test(nxt.surface_form);
+        if (name.length >= 2 && name.length <= 4 && /[こみえよのかなりほねきやゆ]$/.test(name) && !/^(さん|ちゃん|くん|さま|たち|ども|ら)/.test(name) && (!/^[のをにへとでが]/.test(name) || title) &&
           (!nxt || /^[\p{Script=Han}（(、。「」・\s　]/u.test(nxt.surface_form) || part)) {
           const rd = toKatakana(name);
           const nt = [{ ...n, surface_form: name, basic_form: name, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', conjugated_type: '*', conjugated_form: '*', word_type: 'KNOWN', reading: rd, pronunciation: rd }];
@@ -6670,7 +6674,7 @@
       }
       // 「金千早コミュニティセンター」「木上野小学校」：行の頭の曜日の1字のすぐあとに施設の名が続く表（広報なごや区版の点字 キン チハヤ コミュニティ センター）
       // 「火親子ふれあい体操教室」「水いきいき元気アップ教室」「金ボッチャ広場Ⅲ」：曜日の欄のある表（曜日 教室名 時間 …）で、前の行の金額などに続く曜日の1字（広報なごや中区版の点字 カ オヤコ・スイ イキイキ・キン ボッチャ）
-      if (/^[月火水木金土日]$/.test(surf) && (!p1 || /^[\s　]+$/.test(p1.surface_form) || /^[・、）)]$/.test(p1.surface_form) || /^(円|人|名|組|歳)$/.test(p1.surface_form) || p1.isNumber) && n1 && /^(名詞|副詞|接頭詞|形容詞)$/.test(n1.pos) && n1.pos_detail_1 !== '接尾') { // 「日視センター」の 視 のような接尾の字が続くものは除く
+      if (/^[月火水木金土日]$/.test(surf) && (!p1 || /^[\s　]+$/.test(p1.surface_form) || /^[・、）)]$/.test(p1.surface_form) || /^(円|人|名|組|歳)$/.test(p1.surface_form)) && n1 && /^(名詞|副詞|接頭詞|形容詞)$/.test(n1.pos) && n1.pos_detail_1 !== '接尾' && !(surf === '月' && n1 && (n1.isNumber || n1.pos_detail_1 === '数'))) { // 数のあとの 8月 は日付 // 「日視センター」の 視 のような接尾の字が続くものは除く
         let w = ''; for (let k = i + 1; k < tokens.length && k < i + 9; k++) { const sf = tokens[k].surface_form; if (/^[\s　、。（(）)]/.test(sf) || tokens[k].pos === '助詞') break; w += sf; }
         if (((/(センター|コミセン|会館|公民館|集会所|小学校|中学校|学校|図書館|公園|ホール|プラザ|児童館|ふれあい館|福祉会館|支所|出張所|体育館|スポーツセンター)$/.test(w) && !/^[ぁ-ゖ]/.test(n1.surface_form)) ||
           /^[^ぁ-ゖ]*(?:[ぁ-ゖ]+[^ぁ-ゖ]*)?(?:教室|広場|ひろば|体操|サロン|講座|クラブ)/.test(w)) && w.length >= 4) { t._wkDai = true; return R(WEEKDAY[surf], null, { brk: true }); }
@@ -6701,7 +6705,7 @@
       if (surf === '問' && n1 && /^(で|に|へ|の)$/.test(n1.surface_form) && p1 && /^(か|や|・|、)$/.test(p1.surface_form)) return R('トイアワセ', 'トイ');
       // 足跡を残す・足跡をたどる（業績）は ソクセキ（点字データ 7 か所）。雪の上の足跡は アシアト
       // 「ヘレン・ケラーの足跡を伝える」：人の名前の のあとの 足跡 も ソクセキ（名古屋市会だよりの点字）
-      if (surf === '足跡' && p1 && p1.surface_form === 'の' && p2 && (p2.pos_detail_2 === '人名' || p2.nameWord || (/^[ァ-ヺー]{2,}$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === '・')) && n1 && /^(を|が|は|に|と|も)$/.test(n1.surface_form)) return R('ソクセキ', 'アシアト');
+      if (surf === '足跡' && p1 && p1.surface_form === 'の' && p2 && (p2.pos_detail_2 === '人名' || p2.nameWord || /^(氏|同氏|彼|彼女|先生|博士|偉人|先人|先達|先輩|故人|祖先|先祖|ブライユ)$/.test(p2.surface_form) || (/^[ァ-ヺー]{2,}$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === '・')) && n1 && /^(を|が|は|に|と|も|の)$/.test(n1.surface_form)) return R('ソクセキ', 'アシアト'); // 「同氏の足跡を紹介」「彼の足跡の一端」（広報なごや・千葉県文書館の点字 ソクセキ）
       if (surf === '足跡' && n1 && /^(を|が)$/.test(n1.surface_form) && n2 && /^(残|遺|たど|辿|振り返|ふりかえ)/.test(n2s) && /(界|分野|歴史|史上|業績|多くの|大きな|偉大な|輝かしい|数々の|先人|功績|生涯|人生|発展)/.test(tokens.slice(Math.max(0, i - 6), i).map(x => x.surface_form).join('')) && !/(雪|砂|泥|地面|床|浜|廊下|畳|庭|動物|獣|鹿|熊|犬|猫|鳥|靴|井戸)/.test(tokens.slice(Math.max(0, i - 15), i).map(x => x.surface_form).join(''))) return R('ソクセキ', 'アシアト');
       // 「瀬戸線が通っており」：線路・道が 通る は トオル（点字データ）
       if (/^通っ$/.test(surf) && t.pos === '動詞' && p1 && p1.surface_form === 'が' && p2 && /(線|道|道路|鉄道|バス|電車|列車|街道|国道|川|トンネル|管|パイプ)$/.test(p2.surface_form)) return R('トオッ', 'カヨッ');
