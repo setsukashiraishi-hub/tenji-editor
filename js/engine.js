@@ -6688,6 +6688,8 @@
           if (p1 && p1.surface_form === 'て' && p2 && ((/^(もっ|持っ)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === 'を' && tokens[i - 4] && /^(責任|誠意|自信|確信|全力|総力|熱意|節度|余裕|書面|文書|郵便|電話|メール|本日|以上|限り|これ|今回|愛情|真心|責任感)$/.test(tokens[i - 4].surface_form)) ||
             (/^(通じ|通し|応じ|基づい|基い|沿っ|関し|介し|伴っ|ともなっ|際し|先立っ|わたっ|渡っ|当たっ|あたっ|対し|則っ|のっとっ)$/.test(p2.surface_form) && tokens[i - 3] && /^(を|に)$/.test(tokens[i - 3].surface_form)) ||
             (/^(なっ)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === 'と' && tokens[i - 4] && /^(中心|主体|一体|一丸|中核)$/.test(tokens[i - 4].surface_form)))) return toO();
+          // 6b) 「オンラインにより行った」「書面により行う」：〜により（手段）のすぐあとの 行う
+          if (!aux && p1 && /^(より|よる)$/.test(p1.surface_form) && p2 && p2.surface_form === 'に') return toO();
           // 7) 「保護者の方に行っていただきます」
           if (!aux && p1 && p1.surface_form === 'に' && p2 && /^(方|かた)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === 'の' && tokens[i - 4] && /(者|人|様|さん|皆さん|家族|本人|住民|市民|区民|職員|会員)$/.test(tokens[i - 4].surface_form) && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(いただ|頂|もら)/.test(tokens[i + 2].surface_form)) return toO();
           // 8) 行った＋仕事の語（令和２年度に行ったアンケート、行った結果、行った箇所）・行っている＋催しの語（日ごろ行っているストレッチ）
