@@ -4331,6 +4331,8 @@
           for (k = i; k < tokens.length && acc.length < e.joined.length; k++) acc += tokens[k].surface_form;
           k -= i;
           if (acc !== e.joined || k < 2) continue;
+          // エンジンの語の表に決めた読みのある語（薬室 ヤクシツ）は、小説の読みの表より表のほうを使う
+          if (Object.prototype.hasOwnProperty.call(WORD_READ, e.joined)) continue;
           const pv = res[res.length - 1], nx = tokens[i + k];
           const num = x => !!x && (x.isNumber || (x.pos === '名詞' && x.pos_detail_1 === '数'));
           if (num(pv) || num(nx)) continue;
