@@ -182,5 +182,13 @@ const { getTokenizer, engine: E } = require('./harness');
   ];
   for (const [src, want] of tex) eq(cells(src), want, 'LaTeX: ' + src);
   eq(E.sumijiToKana('りんごは $100 で、みかんは $50 です', x => tk.tokenize(x), {}).kana, 'リンゴワ 100ドルデ、 ミカンワ 50ドルデス', 'お金の $ は LaTeX の式にしない');
+  // 式の終わりの単位は式に入れない・式のあとの単位とぶつかっても式は式のまま
+  for (const [src, want, why] of [
+    ['光の速さは c = 3.0 × 10⁸ m/s である。', '⟮c = 3.0 × 10⁸⟯ m/s', '式のあとの単位'],
+    ['濃度は 1.0 × 10⁻³ mol/L である。', '⟮1.0 × 10⁻³⟯ mol/L', '上付きの数で終わる式のあとの単位（10-3 にしない）'],
+    ['面積は 3² m² になる', '⟮3²⟯ ⟮m²⟯', '3² を 32 にしない'],
+    ['藤左衛門も黙然と、', 'モクネント', '黙然 モクネン'],
+    ['両国の国技館であることを知った', 'リョーゴクノ コクギカン', '両国の国技館'],
+  ]) { const k = E.sumijiToKana(src, x => tk.tokenize(x), {}).kana; assert.ok(k.includes(want), why + ': ' + k); n++; }
   console.log(`math: all passed (${n})`);
 })().catch(e => { console.error(e); process.exit(1); });
