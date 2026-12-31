@@ -3972,7 +3972,8 @@
           let ra = null;
           try { const r = tokenize(t.surface_form + B[0]); if (r.length === 1 && r[0].pos_detail_3 === '名' && r[0].reading && r[0].reading.endsWith(NUMR[B[0]])) ra = r[0].reading.slice(0, -NUMR[B[0]].length); } catch (e) { ra = null; }
           if (ra && !/^[ァ-ヺ][ャュョ]?[ンウイキクツチ]?$/.test(ra)) ra = null;
-          if (!ra && t.pos_detail_3 !== '姓') ra = kanjiOn1(t.surface_form);
+          if (!ra && t.surface_form === '又') ra = 'マタ';
+          if (!ra && t.pos_detail_3 !== '姓' && /^(名詞|形容詞)$/.test(t.pos)) ra = kanjiOn1(t.surface_form);
           if (ra) {
             const full = ra + NUMR[B[0]] + 'ロウ';
             const pr = Array.from(full).map((c, j, a) => c === 'ウ' && j > 0 && (O_ROW.has(a[j - 1]) || U_ROW.has(a[j - 1])) ? 'ー' : c).join('');
@@ -5112,6 +5113,8 @@
     // 数字のあとの助数詞は、最後の数字で読みが変わる（30分 → 30プン、3本 → 3ボン）
     // 漢数字（一本・三十分）も、数字に直した形で決める（点字の手本：1ポン 762・1ホン 0、30プン 524・30フン 0）
     const pnum = prev && prev.isNumber ? (/[0-9]$/.test(prev._kana || '') ? prev._kana : prev.surface_form) : '';
+    // 音符・休符の「8分音符」「16分休符」は ブ（ハチブ オンプ。日本点字委員会の点字 8ブ・16ブ）
+    if (prev && prev.isNumber && surf === '分' && next && /^(音符|休符|音|休|の音符|の休符)$/.test(next.surface_form)) return { kana: 'ブ' };
     if (prev && prev.isNumber && !prev._ate && COUNTER_SOUND[surf] && /[0-9]$/.test(pnum)) {
       const d = +pnum.slice(-1), tens = /[0-9]0$/.test(pnum) && pnum.length > 1;
       return { kana: COUNTER_SOUND[surf](d, tens) };
@@ -5471,7 +5474,7 @@
   // 辞書が名詞の1字にした形容詞の語幹（高すぎる タカスギル）
   const ADJ_STEM = { __proto__: null, '高': 'タカ', '安': 'ヤス', '長': 'ナガ', '早': 'ハヤ', '速': 'ハヤ', '重': 'オモ', '軽': 'カル', '多': 'オオ', '遅': 'オソ', '低': 'ヒク', '強': 'ツヨ', '弱': 'ヨワ', '広': 'ヒロ', '狭': 'セマ', '深': 'フカ', '浅': 'アサ', '寒': 'サム', '暑': 'アツ', '熱': 'アツ', '甘': 'アマ', '若': 'ワカ', '古': 'フル', '細': 'ホソ', '太': 'フト', '厚': 'アツ', '薄': 'ウス', '近': 'チカ', '遠': 'トオ', '短': 'ミジカ', '暗': 'クラ', '明': 'アカル', '固': 'カタ', '硬': 'カタ', '濃': 'コ', '痛': 'イタ', '辛': 'カラ', '怖': 'コワ', '汚': 'キタナ', '少': 'スクナ', '大': 'オオキ', '小': 'チイサ' };
   const SOLO_KUN = { __proto__: null, '人': 'ヒト', '車': 'クルマ', '日': 'ヒ', '時': 'トキ', '所': 'トコロ', '米': 'コメ', '君': 'キミ', '家': 'イエ', '雨': 'アメ', '水': 'ミズ', '風': 'カゼ', '音': 'オト', '鏡': 'カガミ', '手': 'テ', '店': 'ミセ', '町': 'マチ', '道': 'ミチ', '山': 'ヤマ', '川': 'カワ', '海': 'ウミ', '空': 'ソラ', '花': 'ハナ', '石': 'イシ', '声': 'コエ', '顔': 'カオ', '口': 'クチ', '足': 'アシ', '力': 'チカラ', '心': 'ココロ', '者': 'モノ', '子': 'コ', '本': 'ホン', '夜': 'ヨル', '朝': 'アサ', '昼': 'ヒル', '色': 'イロ', '形': 'カタチ', '味': 'アジ', '歌': 'ウタ', '話': 'ハナシ', '国': 'クニ', '村': 'ムラ', '島': 'シマ', '森': 'モリ', '犬': 'イヌ', '猫': 'ネコ', '鳥': 'トリ', '魚': 'サカナ', '馬': 'ウマ', '虫': 'ムシ', '窓': 'マド', '箱': 'ハコ', '紙': 'カミ', '星': 'ホシ', '月': 'ツキ', '雪': 'ユキ' };
-  const WORD_READ = { __proto__: null, '一工夫': 'ヒトクフー', '一手間': 'ヒトテマ', '一苦労': 'ヒトクロー', '一安心': 'ヒトアンシン', '茂原': 'モバラ', '黙然': 'モクネン', '黙然と': 'モクネント', '毎年': 'マイトシ', '如何': 'イカン', '上方': 'ジョーホー', '車いす': 'クルマイス', '車椅子': 'クルマイス',
+  const WORD_READ = { __proto__: null, '点譜': 'テンプ', '墨字楽譜': 'スミジ ガクフ', '重症筋無力症': 'ジューショー キンムリョクショー', '筋無力症': 'キンムリョクショー', '一工夫': 'ヒトクフー', '一手間': 'ヒトテマ', '一苦労': 'ヒトクロー', '一安心': 'ヒトアンシン', '茂原': 'モバラ', '黙然': 'モクネン', '黙然と': 'モクネント', '毎年': 'マイトシ', '如何': 'イカン', '上方': 'ジョーホー', '車いす': 'クルマイス', '車椅子': 'クルマイス',
     // 日本点字委員会『日本の点字』（27〜45号）・日本点字図書館の資料の点字版と比べて分かった読み（点字・視覚障害の分野の語など）
     '日点委': 'ニッテンイ', '日点': 'ニッテン', '日点研': 'ニッテンケン', '墨字': 'スミジ', '墨字版': 'スミジバン', '墨点字': 'スミテンジ',
     '図形': 'ズケイ', '盲教育': 'モーキョーイク', '盲教育界': 'モーキョーイクカイ', '盲教育史': 'モーキョーイクシ', '盲学生': 'モーガクセイ', '盲界': 'モーカイ', '盲生': 'モーセイ',
@@ -6553,22 +6556,24 @@
         // （広報・会報・議会だよりの点字：イッテ→オコナッテ 50か所あまり。旅行・散歩・買い物など 行く 用の語は除く）
         if (/^(イッ|オコナッ)/.test(rd) && /^行っ$/.test(surf) && !(p1 && /^(うまく|旨く|上手く|巧く|上手に|うまう)$/.test(p1.surface_form)) && !(p1 && p1.surface_form === 'に' && p2 && /^(順調|スムーズ|思い通り|思いどおり|予定通り|予定どおり|計画通り|計画どおり)$/.test(p2.surface_form))) {
           const toO = () => fix(/^イ(ッ)/, 'オコナ$1');
+          // 〜ていく（辞書が補助動詞とした 行っ：増加して行った・出て行った）は イク。をもって・を通じて（6）だけ見る
+          const aux = t.pos_detail_1 === '非自立';
           // 0) 文の頭の「行っており、」「行っております」（改まった続け方）
-          if ((!p1 || /^[、。,.！？!?「」『』（）()\s　]$/.test(p1.surface_form) || p1.pos === '記号') && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(おり|おります)$/.test(tokens[i + 2].surface_form)) return toO();
+          if (!aux && (!p1 || /^[、。,.！？!?「」『』（）()\s　]$/.test(p1.surface_form) || p1.pos === '記号') && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(おり|おります)$/.test(tokens[i + 2].surface_form)) return toO();
           const MOVE = IKU_MOVE;
-          const isAct = x => x && x.pos === '名詞' && !MOVE.test(x.surface_form) && (x.pos_detail_1 === 'サ変接続' || /(活動|事業|作業|業務|取組|取り組み|行事|儀式|式典|会議|手術|治療|検査|試験|研修|訓練|工事|貸出|貸し出し|受付|受け付け|取扱い|取り扱い|取扱|手続き|手続|申込み|申し込み|申込|問合せ|問い合わせ|対策|調査|支援|相談|指導|管理|運営|整備|点検|清掃|募集|啓発|周知|販売|配布|交流|事務|施策|検診|健診|接種|予防接種|キャンペーン|イベント|パトロール|ストレッチ|リハビリ|ケア|アンケート|セミナー|講習|講座|教室|実験|社会実験|政策|審議|協議|説明|案内|処理|対応|届出|届け出|申告|申請|登録|更新|手当て|手当|措置)$/.test(x.surface_form));
+          const isAct = x => x && x.pos === '名詞' && x.word_type !== 'UNKNOWN' && /[一-鿿々ァ-ヺぁ-ゖ]/.test(x.surface_form) && !MOVE.test(x.surface_form) && (x.pos_detail_1 === 'サ変接続' || /(活動|事業|作業|業務|取組|取り組み|行事|儀式|式典|会議|手術|治療|検査|試験|研修|訓練|工事|貸出|貸し出し|受付|受け付け|取扱い|取り扱い|取扱|手続き|手続|申込み|申し込み|申込|問合せ|問い合わせ|対策|調査|支援|相談|指導|管理|運営|整備|点検|清掃|募集|啓発|周知|販売|配布|交流|事務|施策|検診|健診|接種|予防接種|キャンペーン|イベント|パトロール|ストレッチ|リハビリ|ケア|アンケート|セミナー|講習|講座|教室|実験|社会実験|政策|審議|協議|説明|案内|処理|対応|届出|届け出|申告|申請|登録|更新|手当て|手当|措置)$/.test(x.surface_form));
           const back = [];
           for (let k = i - 1; k >= Math.max(0, i - 12); k--) { const x = tokens[k]; if (/^[、。,.！？!?「」『』（）()]$/.test(x.surface_form) && k < i - 1) break; back.push(k); }
           const dest = back.some(k => tokens[k].pos === '助詞' && /^(に|へ)$/.test(tokens[k].surface_form) && tokens[k - 1] && (tokens[k - 1].pos_detail_2 === '地域' || /(駅|館|場|店|園|所|院|室|家|宅|港|山|海|川|島|国|市|町|村|県|都|府|区|寺|社|校|会場|センター|ホール|現地|そこ|ここ|あそこ|どこ|そちら|こちら|あちら|方)$/.test(tokens[k - 1].surface_form)));
           const ORG = /(市|県|国|府|都|町|村|区|館|局|課|省|庁|団体|協会|連盟|連合|センター|委員会|事務局|政府|自治体|機関|法人|会社|企業|学校|大学|病院|当院|当社|本会|当会|市町村|事業所|施設|事業者|行政|組合|議会|役所|役場|警察|消防)$/;
           // 1) 様子の語＋に（活発に・盛んに・適正に・過度に・速やかに・十分に…）
-          if (p1 && p1.surface_form === 'に' && p2 && /^(活発|盛ん|適正|過度|適切|円滑|迅速|確実|慎重|丁寧|厳正|公正|厳格|頻繁|盛大|速やか|厳重|入念|着実|地道|鋭意|随時|順次|適宜|十分|充分|正確|的確|適法|有効|効率|効果的|重点的|定期的|積極的|継続的|計画的|集中的|自主的|主体的|日常的|恒常的|徹底的|精力的|意欲的|組織的|体系的|段階的|一体的|総合的|中心的|優先的)$/.test(p2.surface_form)) return toO();
+          if (!aux && p1 && p1.surface_form === 'に' && p2 && /^(活発|盛ん|適正|過度|適切|円滑|迅速|確実|慎重|丁寧|厳正|公正|厳格|頻繁|盛大|速やか|厳重|入念|着実|地道|鋭意|随時|順次|適宜|十分|充分|正確|的確|適法|有効|効率|効果的|重点的|定期的|積極的|継続的|計画的|集中的|自主的|主体的|日常的|恒常的|徹底的|精力的|意欲的|組織的|体系的|段階的|一体的|総合的|中心的|優先的)$/.test(p2.surface_form)) return toO();
           // 2) 「どのように行っている」「〜までに行ってください」「〜ずに行ってください」（忘れずに）
-          if (p1 && p1.surface_form === 'に' && p2 && (/^(よう|ふう|風)$/.test(p2.surface_form) && tokens[i - 3] && /^(どの|この|その|次の|同じ|以下の|下記の)$/.test(tokens[i - 3].surface_form))) return toO();
-          if (p1 && p1.surface_form === 'に' && p2 && p2.surface_form === 'まで' && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(くださ|下さ)/.test(tokens[i + 2].surface_form)) return toO();
-          if (p1 && p1.surface_form === 'に' && p2 && /^(ず|ないで)$/.test(p2.surface_form) && back.some(k => tokens[k].surface_form === 'を' && isAct(tokens[k - 1]))) return toO();
+          if (!aux && p1 && p1.surface_form === 'に' && p2 && (/^(よう|ふう|風)$/.test(p2.surface_form) && tokens[i - 3] && /^(どの|この|その|次の|同じ|以下の|下記の)$/.test(tokens[i - 3].surface_form))) return toO();
+          if (!aux && p1 && p1.surface_form === 'に' && p2 && p2.surface_form === 'まで' && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(くださ|下さ)/.test(tokens[i + 2].surface_form)) return toO();
+          if (!aux && p1 && p1.surface_form === 'に' && p2 && /^(ず|ないで)$/.test(p2.surface_form) && back.some(k => tokens[k].surface_form === 'を' && isAct(tokens[k - 1]))) return toO();
           // 3) 仕事・催しの語＋は・も・が（相談も行っています・受付は行っていません・活動はすでに行っている）、助詞のない 対策行っています
-          if (!dest) {
+          if (!dest && !aux) {
             const kt = back.find(k => tokens[k].pos === '助詞' && /^(は|も|が|を|に|へ|で|と|から|まで)$/.test(tokens[k].surface_form));
             if (kt !== undefined && /^(は|も|が)$/.test(tokens[kt].surface_form) && (isAct(tokens[kt - 1]) || (tokens[kt].surface_form !== 'も' && tokens[kt - 1] && ORG.test(tokens[kt - 1].surface_form) && tokens[kt - 1].pos === '名詞'))) return toO();
             if (p1 && isAct(p1) && p1.pos_detail_1 === 'サ変接続' && !(p2 && /^(に|へ)$/.test(p2.surface_form))) return toO();
@@ -6583,10 +6588,10 @@
             (/^(通じ|通し|応じ|基づい|基い|沿っ|関し|介し|伴っ|ともなっ|際し|先立っ|わたっ|渡っ|当たっ|あたっ|対し|則っ|のっとっ)$/.test(p2.surface_form) && tokens[i - 3] && /^(を|に)$/.test(tokens[i - 3].surface_form)) ||
             (/^(なっ)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === 'と' && tokens[i - 4] && /^(中心|主体|一体|一丸|中核)$/.test(tokens[i - 4].surface_form)))) return toO();
           // 7) 「保護者の方に行っていただきます」
-          if (p1 && p1.surface_form === 'に' && p2 && /^(方|かた)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === 'の' && tokens[i - 4] && /(者|人|様|さん|皆さん|家族|本人|住民|市民|区民|職員|会員)$/.test(tokens[i - 4].surface_form) && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(いただ|頂|もら)/.test(tokens[i + 2].surface_form)) return toO();
+          if (!aux && p1 && p1.surface_form === 'に' && p2 && /^(方|かた)$/.test(p2.surface_form) && tokens[i - 3] && tokens[i - 3].surface_form === 'の' && tokens[i - 4] && /(者|人|様|さん|皆さん|家族|本人|住民|市民|区民|職員|会員)$/.test(tokens[i - 4].surface_form) && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(いただ|頂|もら)/.test(tokens[i + 2].surface_form)) return toO();
           // 8) 行った＋仕事の語（令和２年度に行ったアンケート、行った結果、行った箇所）・行っている＋催しの語（日ごろ行っているストレッチ）
-          if (n1 && n1.surface_form === 'た' && tokens[i + 2] && (isAct(tokens[i + 2]) || /^(結果|箇所|内容|成果|実績)$/.test(tokens[i + 2].surface_form)) && !MOVE.test(tokens[i + 2].surface_form) && !/^(記念|帰り|ついで|折|際|時|とき)$/.test(tokens[i + 2].surface_form) && !dest) return toO();
-          if (n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(いる|おり|いた|きた)$/.test(tokens[i + 2].surface_form) && tokens[i + 3] && isAct(tokens[i + 3]) && !dest) return toO();
+          if (!aux && n1 && n1.surface_form === 'た' && tokens[i + 2] && (isAct(tokens[i + 2]) || /^(結果|箇所|内容|成果|実績)$/.test(tokens[i + 2].surface_form)) && !MOVE.test(tokens[i + 2].surface_form) && !/^(記念|帰り|ついで|折|際|時|とき)$/.test(tokens[i + 2].surface_form) && !dest) return toO();
+          if (!aux && n1 && n1.surface_form === 'て' && tokens[i + 2] && /^(いる|おり|いた|きた)$/.test(tokens[i + 2].surface_form) && tokens[i + 3] && isAct(tokens[i + 3]) && !dest) return toO();
         }
         if (c === null && !sahen && !actNext && /^オコナ/.test(rd) && !/^行わ/.test(surf) && n1 && /^(て|た|てる|ちゃ)$/.test(n1.surface_form)) return fix(/^オコナ(ッ)/, 'イ$1');
         // 「畑へ麦のあい打ちにでも行った」：へ があるとき、動詞の連用形（打ち・遊び）＋に のときは イク（行く先・目的）
