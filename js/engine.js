@@ -815,7 +815,7 @@
       if (sg.url) { kana += (kana && !/ $/.test(kana) ? ' ' : '') + '⟬' + sg.url + '⟭'; continue; }
       // 単位（10m²）は数に続け、数式は前後を1マスあける
       if (sg.math) {
-        kana += (sg.unit || !kana || / $/.test(kana) || /[「『（(〔［【“〈《＜]$/.test(kana) ? '' : ' ') + '⟮' + sg.math + '⟯';
+        kana += (sg.unit || !kana || / $/.test(kana) || /[「『（(〔［\[【“〈《＜]$/.test(kana) ? '' : ' ') + '⟮' + sg.math + '⟯';
         continue;
       }
       if (!sg.text.trim()) { if (kana) kana += ' '; continue; }
@@ -824,7 +824,7 @@
       let k = res.map(r => r.kana).join('  ');
       // 式・アドレスのすぐあとの「は」は助詞（√2は → ⟮√2⟯ ワ。1字だけの「は」を笑い声と読まない）
       if (/[⟯⟭⟧]$/.test(kana) && /^[ 　]*は(?![ぁ-ゖ])/.test(sg.text) && /^ハ/.test(k)) k = 'ワ' + k.slice(1);
-      if (kana && k && !/^[。、，．？！?!」』）)〕］】”]/.test(k) && !(/^[,.](?![0-9])/.test(k) && /[⟯⟭]$/.test(kana)) && !/ $/.test(kana)) kana += ' ';
+      if (kana && k && !/^[。、，．？！?!」』）)〕］\]】”]/.test(k) && !(/^[,.](?![0-9])/.test(k) && /[⟯⟭]$/.test(kana)) && !/ $/.test(kana)) kana += ' ';
       kana += k;
       res.forEach(r => { unresolved.push(...r.unresolved); checks.push(...r.checks); });
     }
@@ -2581,6 +2581,11 @@
       // 式のあとの単位（3² m² の m²）とぶつかるときは、単位の前までを式にする
       { const u = spans.find(sp => sp.unit && sp.start > start && sp.start < end && sp.end >= end - 1);
         if (u) { t = text.slice(start, u.start).trimEnd(); end = start + t.length; if (!t) continue; } }
+      // 「pH = −log₁₀[H⁺]」「[H⁺] = 10⁻⁷」：式の中の [ ] で囲んだイオン（濃度）は、化学式でなく式の一部（等号・不等号・log のある式）
+      {
+        const inner = spans.filter(sp => sp.chem && sp.start >= start && sp.end <= end && text[sp.start - 1] === '[' && text[sp.end] === ']');
+        if (inner.length && /[=＝<>≦≧≤≥]|log|ln/.test(t) && !spans.some(sp => !inner.includes(sp) && sp.start < end && start < sp.end)) for (const sp of inner) spans.splice(spans.indexOf(sp), 1);
+      }
       if (spans.some(sp => sp.start < end && start < sp.end)) continue;
       // 数式のしるし：根号・累乗・添え字・分数の文字・÷、または「数か文字 演算記号 数か文字」（- だけの 2026-11-08・03-1234 は数式にしない）
       // 絶対値 |x|（数学の点字書：|x|<π ⠰⠳⠭⠳⠔⠔⠈⠏）。表の区切りの | は除く
