@@ -1035,6 +1035,7 @@
       for (let k = 0; k < A.length; k++) {
         const c = A[k];
         if (c === '⁄' && /[⁰¹²³⁴-⁹]/.test(A[k - 1] || '') && /[₀-₉]/.test(A[k + 1] || '')) { out += c; continue; } // 上付きと下付きの数字の分数 ¹¹⁄₁₃ はそのまま
+        if ((c === '⌊' || c === '⌋') && /[0-9A-Za-zα-ω.+\-−]/.test(A[k + (c === '⌊' ? 1 : -1)] || '')) { out += c; continue; } // 床関数 ⌊x⌋ は数式で書く（ガウス記号 [x]）
         const v = SYM.get(c); out += v && v[0] === 'm' ? v[1] : c;
       }
       s = out;
@@ -2381,6 +2382,8 @@
     raw = String(raw).replace(/(?<![A-Za-z0-9])([₀-₉ₙₖᵣₘ]+)([CPH])([₀-₉ₙₖᵣₘ]+)/g, (m, a, k, b) => k + '(' + Array.from(a).map(c => SUBN[c]).join('') + ', ' + Array.from(b).map(c => SUBN[c]).join('') + ')')
       .replace(/(?<![A-Za-z0-9.])([0-9]+|[nmk])([CP])([0-9]+|[rk])(?![A-Za-z0-9])/g, '$2($1, $3)');
     // 上の横線・波線・ハット・点の付いた字（Ā・ã・ŷ・ẋ・ᾱ）は字＋記号に分ける（点字は字のあとに ⠈⠉・⠈⠒・⠈⠓・⠈⠄）
+    // 床関数 ⌊x⌋ はガウス記号 [x] と同じもの（高校の数学の書き方）。点字の数式の大カッコで書く（⠠⠷ … ⠾⠄）
+    raw = String(raw).replace(/⌊/g, '[').replace(/⌋/g, ']');
     raw = supSubToCaret(String(raw)).replace(/[À-ɏḀ-ỿᾱ]/g, c => { const d = c.normalize('NFD'); return /^[A-Za-zα][\u0302\u0303\u0304\u0307]$/.test(d) || /^[xyzrsθ]\u0308$/.test(d) ? d : c; }); // 上の横線の付いた字 ā → a＋横線
     raw = raw.replace(/∬/g, '∫∫').replace(/∭/g, '∫∫∫'); // 二重積分・三重積分は積分の記号 ⠮ を重ねる
     // 文字の前に書いた矢印（→a・|→b|・→AB）はベクトル（極限の x→0・写像の A→B のように前に文字や数がある → は矢印のまま）
@@ -2423,8 +2426,9 @@
         if (c === '°' && last === 'num') { e += SIGN.FOREIGN + LETTER.d; i++; last = 'let'; continue; } // 式の中の角度 30° は 30d（数学検定の点字：∠CAB=30° ⠒⠒⠼⠉⠚⠰⠙）
         // 添え字・累乗の数のすぐあとの a〜j は数の続きと読まれないよう外字符 ⠰ を付ける（『微分積分30講』：x²dx ⠭⠘⠼⠃⠰⠙⠭、x²eˣ ⠭⠘⠼⠃⠰⠑⠘⠭）
         // ⠣・⠩・下がり数字は数字の点ではないので、そのあとは付けない
-        if (c === '²' && !MATH_FULL) { e += '⠣'; i++; last = 'let'; continue; }
-        if (c === '³' && !MATH_FULL) { e += '⠩'; i++; last = 'let'; continue; }
+        // （10²³ のように上付きの数字が2つ以上続くときは1つの数 ⠘⠼⠃⠉。⠣⠩ と書くと (10²)³ になる）
+        if (c === '²' && !MATH_FULL && !SUP[s[i + 1]]) { e += '⠣'; i++; last = 'let'; continue; }
+        if (c === '³' && !MATH_FULL && !SUP[s[i + 1]]) { e += '⠩'; i++; last = 'let'; continue; }
         if (SUP[c]) { let d = ''; while (SUP[s[i]]) d += SUP[s[i++]]; e += '⠘' + numCells(d); last = 'num'; continue; }
         if (SUB[c]) { let d = ''; while (SUB[s[i]]) d += SUB[s[i++]]; const sh = d.length === 1 && !MATH_FULL; e += sh ? SIGN.CAP + LOW_DIGIT[d] : SIGN.FOREIGN + numCells(d); last = sh ? 'let' : 'num'; continue; }
         // 添え字・根号は直後の1要素。分数1つ・数1つ・文字1つをカッコで囲んだもの（x^(3/2)）はカッコを書かない（手引：分数は1要素。『微分積分30講』 x^(3/2) ⠭⠘⠷⠼⠉⠌⠼⠃⠾）
@@ -2583,7 +2587,7 @@
   // 文の中の数式・単位（m² など）を探す。戻り値 [{ start, end, raw, unit }]
   const UNIT_POW_RE = /(?<![A-Za-z])(km|cm|mm|dm|m)([²³])/g;
   const COMPAT_UNIT = { __proto__: null, '㎡': 'm²', '㎥': 'm³', '㎠': 'cm²', '㎤': 'cm³', '㎢': 'km²', '㎦': 'km³', '㎟': 'mm²', '㎣': 'mm³' };
-  const FORMULA_RUN_RE = /[0-9A-Za-z.:·⋅∘‖∬∭+\-−–×÷=＝<>＜＞()（）\/⁄^_√∂\u20d7²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅐-⅞ ＋－±∓≦≤≧≥≠≒≈≡∞α-ωΑ-Ω△∠°|∑∏∫,{}\[\]′″'!…⋯∈∉⊂∪∩∅→ℕℤℚℝℂˣʸᵏᵐᵀᵗ\u0304ĀāĒēĪīŌōÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ\u0302\u0303\u0305\u0307\u0308ŪūȲȳ∇∀∃⊆⊇⊃⊥∥≃≅∽]+/g;
+  const FORMULA_RUN_RE = /[0-9A-Za-z.:·⋅∘‖∬∭⌊⌋+\-−–×÷=＝<>＜＞()（）\/⁄^_√∂\u20d7²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½⅓⅔¼¾⅐-⅞ ＋－±∓≦≤≧≥≠≒≈≡∞α-ωΑ-Ω△∠°|∑∏∫,{}\[\]′″'!…⋯∈∉⊂∪∩∅→ℕℤℚℝℂˣʸᵏᵐᵀᵗ\u0304ĀāĒēĪīŌōÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ\u0302\u0303\u0305\u0307\u0308ŪūȲȳ∇∀∃⊆⊇⊃⊥∥≃≅∽]+/g;
   // 文字式：英字はどれも1字ずつの小文字で、係数のあとの文字（4x・3y・)x）か、文字と数の引き算（x−3）がある
   const isAlgebra = t => {
     const u = t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')');
@@ -2728,7 +2732,7 @@
       const comp = /[A-Za-zα-ωΑ-Ω)][ 　]*∘[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t); // 写像の合成 g∘f・ψ∘φ
       const norm = /‖[^‖\s]*[A-Za-zα-ω][^‖]*‖/.test(t) && (t.match(/‖/g) || []).length % 2 === 0; // ノルム ‖v‖
       const trigA = /(?:^|[^A-Za-z])(?:sin|cos|tan)[ 　]?(?:[A-Z]|∠[A-Z]{1,3})(?![A-Za-z])/.test(t); // 三角形の角の cos B・sin A
-      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || negN || trans || comp || norm || trigA || /∂[A-Za-zα-ω]/.test(t) || /∇[ 　]*[·⋅×]?[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-zα-ωΑ-Ω]|[A-Z]{2,3})[\u0302\u0303\u0304\u0305\u0307]|\)[\u0303\u0304\u0305]|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
+      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || negN || trans || comp || norm || trigA || /⌊[^⌋]+⌋/.test(t) || /∂[A-Za-zα-ω]/.test(t) || /∇[ 　]*[·⋅×]?[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-zα-ωΑ-Ω]|[A-Z]{2,3})[\u0302\u0303\u0304\u0305\u0307]|\)[\u0303\u0304\u0305]|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
       const binary = /[0-9A-Za-z)\]}²³½¼¾⅐-⅞α-ωΑ-Ω∞°\u20d7][+×·⋅∘=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡∥⊥⊃⊇⊆≃≅∽][-−－±∓]?[0-9A-Za-z(\[{√½¼¾⅐-⅞α-ωΑ-Ω∞△∠|]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
       const alg = !strong && isAlgebra(t);
       if (!strong && !binary && !alg) continue;

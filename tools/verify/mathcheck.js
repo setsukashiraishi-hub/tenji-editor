@@ -132,6 +132,8 @@ function printTokens(text) {
   t = t.replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⅐⅑]/g, c => VUL[c]);
   // ≈ は ≒ と同じ ⠐⠒ で書く（対照表には ≈ ⠐⠤⠐⠤ もあるが、人の点訳の数学書には 0 か所。≃ は別の記号 ⠐⠤⠒）
   t = t.replace(/≈/g, '≒');
+  // 床関数 ⌊x⌋ はガウス記号 [x] と同じ（点字では数式の大カッコ ⠠⠷ … ⠾⠄）
+  t = t.replace(/⌊/g, '[').replace(/⌋/g, ']');
   t = t.replace(/°/g, 'd') // 式の中の角度 30° は 30d（数学検定の点字）
     // 組合せ・順列 ₅C₃・nCr は C(5, 3)（点字書の書き方）
     .replace(/(?<![A-Za-z0-9])([₀-₉ₙₖᵣₘ]+)([CPH])([₀-₉ₙₖᵣₘ]+)/g, (m, a, k, b) => k + '(' + Array.from(a).map(c => SUBC[c]).join('') + ',' + Array.from(b).map(c => SUBC[c]).join('') + ')')
