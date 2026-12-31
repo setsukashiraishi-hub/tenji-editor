@@ -59,7 +59,8 @@ function decode(cells) {
       for (;;) {
         if (w[i] === '⠠' && LET[w[i + 1]]) { v.push(LET[w[i + 1]].toUpperCase()); i += 2; }
         else if (LET[w[i]]) v.push(LET[w[i++]]);
-        else if ((w[i] === '⠌' || w[i] === '⠄') && (LET[w[i + 1]] || (w[i + 1] === '⠠' && LET[w[i + 2]]))) { v.push(w[i] === '⠌' ? '/' : '·'); i++; }
+        // 斜線・中点は、そこまでが単位記号のときだけ単位の中（d²f/dx² の f、2ab/(a+b) の ab のあとの ⠌ は分数の線）
+        else if ((w[i] === '⠌' || w[i] === '⠄') && (LET[w[i + 1]] || (w[i + 1] === '⠠' && LET[w[i + 2]])) && /^(?:[kMGmnpcdh]?(?:mol|cal|Pa|Hz|Wb|Bq|Gy|Sv|eV|lx|cd|m|g|s|N|J|W|V|A|K|L|T|F|C)|min|h|t)$/.test(v.join('').split(/[\/·]/).pop())) { v.push(w[i] === '⠌' ? '/' : '·'); i++; }
         else break;
       }
       endNum = false; return { t: 'grp', v };
@@ -79,7 +80,29 @@ function decode(cells) {
     if (c === '⠿') { i++; return { t: 'let', v: '∞' }; }
     if (c === '⠫') { i++; return { t: 'let', v: '∂' }; } // 偏微分 ∂f/∂x ⠷⠫⠋⠌⠫⠭⠾（『解析入門30講』）
     if (c === '⠸' && (w[i + 1] === '⠰' || w[i + 1] === '⠠') && LET[w[i + 2]]) { i += 2; return { t: 'let', v: '𝐛' + LET[w[i++]] }; } // 太字（ベクトル 𝐱 ⠸⠰⠭）
-    if (c === '⠶') { const j = w.indexOf('⠶', i + 1); if (j > i) { i = j + 1; return { t: 'let', v: '〈ことば〉' }; } } // ことばの式（第1カッコの中の日本語）
+    if (c === '⠶') { const j = w.indexOf('⠶', i + 1); if (j > i) {
+      // 単位を含む関係式の数と単位（⠶⠼⠉⠰⠠⠧⠶ 3V）：手引 第8章第4節（3V＝30Ω×0.1A ⠰⠶⠼⠉⠰⠠⠧⠶⠒⠒⠶⠼⠉⠚⠰⠨⠺⠶⠡⠶⠼⠚⠂⠁⠰⠠⠁⠶）、
+      // 点字教科書編集資料 算数「単位を含む関係式の表記では，単位を含めて第１かっこでくくって表す」
+      const inner = w.slice(i + 1, j);
+      if (inner[0] === '⠼') {
+        let k = 1, d = '';
+        while (k < inner.length && (DIG[inner[k]] || (inner[k] === '⠂' && DIG[inner[k + 1]]))) { d += inner[k] === '⠂' ? '.' : DIG[inner[k]]; k++; }
+        const v = [d];
+        if (d && inner[k] === '⠰') {
+          k++; let ok = true;
+          while (k < inner.length && ok) {
+            if (inner[k] === '⠠' && LET[inner[k + 1]]) { v.push(LET[inner[k + 1]].toUpperCase()); k += 2; }
+            else if (inner[k] === '⠨' && inner[k + 1] === '⠺') { v.push('Ω'); k += 2; }
+            else if (LET[inner[k]]) v.push(LET[inner[k++]]);
+            else if (inner[k] === '⠌') { v.push('/'); k++; } else if (inner[k] === '⠄') { v.push('·'); k++; }
+            else if (inner[k] === '⠣' || inner[k] === '⠩') { v.push('^', inner[k] === '⠣' ? '2' : '3'); k++; }
+            else if (inner[k] === '⠦') { v.push('('); k++; } else if (inner[k] === '⠴') { v.push(')'); k++; }
+            else ok = false;
+          }
+          if (ok) { i = j + 1; endNum = false; return { t: 'grp', v }; }
+        }
+      }
+      i = j + 1; return { t: 'let', v: '〈ことば〉' }; } } // ことばの式（第1カッコの中の日本語）
     if ((c === '⠬' || c === '⠹') && w[i + 1] === '⠠') { i++; const x = element(false); return { t: 'let', v: (c === '⠬' ? '△' : '∠') + (x ? x.v : '') }; } // 三角形・角
     if (c === '⠮') { i++; return { t: 'let', v: '∫' }; }
     // 半開区間（『集合への30講』などの点字書）：[0, 1) は ⠠⠷…⠴、(0, 1] は ⠦…⠾⠄
@@ -92,6 +115,8 @@ function decode(cells) {
     if (c === '⠳' && w[i + 1] === '⠳') { i += 2; const x = seq('⠳⠳'); if (w[i] === '⠳' && w[i + 1] === '⠳') i += 2; else fail('ノルムの ⠳⠳ が閉じていない'); endNum = false; return { t: 'grp', v: ['‖'].concat(x, ['‖']) }; }
     // 左肩の t（転置 ᵗA ⠘⠞⠠⠁。『線形代数30講』）
     if (c === '⠘' && w[i + 1] === '⠞' && w[i + 2] === '⠠') { i += 2; return { t: 'grp', v: ['ᵗ'] }; }
+    // 左肩の数（質量数 ¹⁴C ⠘⠼⠁⠙⠠⠉）：左肩の t と同じく ⠘ を文字の前に置く形（点字の本の例は ᵗA だけなので、それにならった書き方）
+    if (c === '⠘' && w[i + 1] === '⠼' && DIG[w[i + 2]]) { i += 2; let d = ''; while (DIG[w[i]]) d += DIG[w[i++]]; if (w[i] === '⠠' && LET[w[i + 1]]) { endNum = false; return { t: 'grp', v: ['^', d] }; } fail('左肩の数のあとに大文字がない'); return null; }
     if (c === '⠳') { i++; const x = seq('⠳'); if (w[i] === '⠳') i++; else fail('絶対値の ⠳ が閉じていない'); endNum = false; return { t: 'grp', v: ['|'].concat(x, ['|']) }; }
     return null;
   }
