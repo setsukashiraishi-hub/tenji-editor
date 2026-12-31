@@ -303,6 +303,9 @@
   function kataSegment(w, tokenize) {
     if (!KVOCAB) {
       KVOCAB = new Set(); if (SPACING) for (const tb of [SPACING.split, SPACING.split2]) for (const v of Object.values(tb || {})) for (const p of String(v).split(' ')) if (/^[ァ-ヺー]{2,}$/.test(p)) KVOCAB.add(p);
+      // カタカナの語の表（js/kata-vocab.js：Mozc と SudachiDict の両方にあり、点字データで語の頭に出てくるカタカナの名詞）
+      { const kv = typeof TENJI_KATA_VOCAB !== 'undefined' ? TENJI_KATA_VOCAB : (typeof require === 'function' ? (() => { try { return require('./kata-vocab.js'); } catch (e) { return null; } })() : null);
+        if (kv) for (const p of kv.split(' ')) if (p) KVOCAB.add(p); }
       // 辞書にない今のカタカナ語（ゲーム・ネットの語）：チートスキル チート スキル、ダンジョンマスター ダンジョン マスター のように分けるため
       for (const p of 'チート ダンジョン ギルド ステータス クエスト ラスボス モンスター ドラゴン ポーション エリクサー アイテム ユニーク レアリティ スキル ジョブ ステージ フラグ ハーレム ヒロイン モブ キャラ アバター プレイヤー ゲーマー ログイン ログアウト アカウント スマホ アプリ ネット サイト ブログ チャンネル フォロワー フォロー ハッシュタグ トレンド インフルエンサー ユーチューバー ブイチューバー ライブ スパチャ コメント リプライ リツイート タイムライン スタンプ アイコン サムネ バズ エモ ガチャ ソシャゲ ネトゲ オンライン オフライン マッチング ランキング ガチ勢 エンジョイ勢 マウント マウンティング ルーティン ルーティーン サブスク テレワーク リモート オンライン ウェビナー ハラスメント パワハラ セクハラ モラハラ カスハラ ブラック ホワイト'.split(' ')) if (p.length >= 2) KVOCAB.add(p);
     }
