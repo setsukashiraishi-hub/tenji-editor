@@ -6463,7 +6463,7 @@
     if (surf === '両国' && !(n1 && /^(国技館|国技|駅|橋|花火|回向院|界隈|地区|高校|中学|小学校|郵便局|川開き|大橋|シティコア|夢|に住|で降)/.test(n1.surface_form)) && !(p1 && /^(東京|墨田|JR|東|西|旧)$/.test(p1.surface_form)) &&
       ((p1 && /^(日中|日韓|日米|日朝|日露|日印|日豪|米中|米韓|中韓|米露|英仏|独仏|両|二|わが|我が)/.test(p1.surface_form)) || (n1 && /^(間|関係|の|首脳|政府|国民|外相|は|が|に|で|と|を|も)$/.test(n1.surface_form)))) return { surface: surf, kana: 'リョーコク', options: ['リョーコク', 'リョーゴク'] };
     // 東京の 両国（両国国技館・両国駅・両国橋・両国の花火・JR両国）は リョーゴク
-    if (surf === '両国' && ((n1 && /^(国技館|国技|駅|橋|花火|回向院|界隈|地区|高校|中学|小学校|郵便局|川開き|大橋|シティコア|門前|本町|二丁目|一丁目|三丁目|四丁目)/.test(n1.surface_form)) || (p1 && /^(東京|墨田|JR|東|西|旧|墨田区)$/.test(p1.surface_form)))) return { surface: surf, kana: 'リョーゴク', options: ['リョーゴク', 'リョーコク'] };
+    if (surf === '両国' && ((n1 && /^(国技館|国技|駅|橋|花火|回向院|界隈|地区|高校|中学|小学校|郵便局|川開き|大橋|シティコア|門前|本町|二丁目|一丁目|三丁目|四丁目)/.test(n1.surface_form)) || (p1 && /^(東京|墨田|JR|東|西|旧|墨田区)$/.test(p1.surface_form)) || (p1 && p1.surface_form === '区' && p2 && p2.surface_form === '墨田'))) return { surface: surf, kana: 'リョーゴク', options: ['リョーゴク', 'リョーコク'] };
     // 日朝関係・日朝首脳会談：日＋朝（2つの語に分けたもの）は ニッチョー
     if (surf === '日' && t.pos_detail_2 === '地域' && n1 && n1.surface_form === '朝' && tokens[i + 2] && /^(関係|首脳|会談|国交|交渉|平壌|間|両国|協議|ストックホルム|合意|議連|友好|正常化|国交正常化|共同|問題)/.test(tokens[i + 2].surface_form)) return { surface: surf, kana: 'ニッ', options: ['ニッ', 'ニチ'], attachNext: true };
     if (surf === '朝' && p1 && p1.surface_form === '日' && p1.pos_detail_2 === '地域' && n1 && /^(関係|首脳|会談|国交|交渉|平壌|間|両国|協議|ストックホルム|合意|議連|友好|正常化|国交正常化|共同|問題)/.test(n1.surface_form)) return { surface: surf, kana: 'チョー', options: ['チョー', 'アサ'], attach: true };
