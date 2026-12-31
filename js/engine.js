@@ -5147,6 +5147,13 @@
     '煮干し': 'ニボシ',
     // 地質時代（白亜紀 ハクアキ・三畳紀・石炭紀・第三紀・第四紀）
     '白亜紀': 'ハクアキ', '三畳紀': 'サンジョーキ', '石炭紀': 'セキタンキ', '第三紀': 'ダイサンキ', '第四紀': 'ダイヨンキ' };
+  // 今の文章の語の読み（js/word-modern.js：Mozc と SudachiDict の辞書で読みが同じなのに、エディタの読みが違った語）。
+  // 上の表にある語は上の表のまま
+  (() => {
+    const d = typeof TENJI_WORD_MODERN !== 'undefined' ? TENJI_WORD_MODERN : (typeof require === 'function' ? (() => { try { return require('./word-modern.js'); } catch (e) { return null; } })() : null);
+    if (!d) return;
+    for (const l of d.split('\n')) { const k = l.indexOf('\t'); if (k > 0) { const w = l.slice(0, k); if (!Object.prototype.hasOwnProperty.call(WORD_READ, w)) WORD_READ[w] = l.slice(k + 1); } }
+  })();
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
   const AMBIG = {
     '毎年': ['マイトシ', 'マイネン'], '翌年': ['ヨクネン', 'ヨクトシ'], '如何': ['イカン', 'イカガ'], '上方': ['ジョーホー', 'カミガタ'],
