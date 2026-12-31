@@ -24,6 +24,17 @@ function decode(cells) {
   const w = Array.from(cells); let i = 0; let err = null;
   let endNum = false; // いま読み終えたのが数符のついた数か（そのあとの a〜j には外字符が要る）
   const fail = m => { if (!err) err = m + '（' + i + 'マス目）'; };
+  // 数のない単位だけの語「N/mm²」「kg/m³」（外字符＋単位。斜線 ⠌・中点 ⠄ を含むもの）：手引 第8章第4節1(4) の 外ｍ／ｓ
+  { const LC = '[' + Object.keys(LET).join('') + ']';
+    if (new RegExp('^⠰(?:⠠?' + LC + '|[⠌⠄](?=⠠?' + LC + '))+[⠣⠩]?$').test(w.join('')) && /[⠌⠄]/.test(w.join(''))) {
+      const toks = [];
+      for (let k = 1; k < w.length; k++) {
+        if (w[k] === '⠠') { toks.push(LET[w[++k]].toUpperCase()); continue; }
+        if (LET[w[k]]) { toks.push(LET[w[k]]); continue; }
+        toks.push({ '⠌': '/', '⠄': '·', '⠣': '^', '⠩': '^' }[w[k]]); if (w[k] === '⠣' || w[k] === '⠩') toks.push(w[k] === '⠣' ? '2' : '3');
+      }
+      return { toks, err: null };
+    } }
   if (w[0] === '⠰') i = 1; // 数式指示符
   function num() { // ⠼ のあと
     let d = '';
@@ -41,6 +52,18 @@ function decode(cells) {
     const c = w[i];
     if (c !== '⠼') endNum = false;
     if (c === '⠼') { i++; return { t: 'num', v: num() }; }
+    // 数のあとの単位：手引 第8章第4節1(4)「単位は、単位を表す外字符を付けて表記する」（外ｍ・外ｋｇ・外ｍ／ｓ・外ｄ大ｃ）。
+    // 大文字の単位（1 N・4.184 kJ・1 MPa）も外字符のあとに大文字符、斜線は ⠌、中点は ⠄
+    if (c === '⠰' && afterNum && (LET[w[i + 1]] || (w[i + 1] === '⠠' && LET[w[i + 2]]))) {
+      i++; const v = [];
+      for (;;) {
+        if (w[i] === '⠠' && LET[w[i + 1]]) { v.push(LET[w[i + 1]].toUpperCase()); i += 2; }
+        else if (LET[w[i]]) v.push(LET[w[i++]]);
+        else if ((w[i] === '⠌' || w[i] === '⠄') && (LET[w[i + 1]] || (w[i + 1] === '⠠' && LET[w[i + 2]]))) { v.push(w[i] === '⠌' ? '/' : '·'); i++; }
+        else break;
+      }
+      endNum = false; return { t: 'grp', v };
+    }
     if (c === '⠰' && LET[w[i + 1]]) { i++; return { t: 'let', v: LET[w[i++]] }; } // 数のあとの a〜j
     if (c === '⠠' && w[i + 1] === '⠠' && LET[w[i + 2]]) { i += 2; let v = ''; while (LET[w[i]]) v += LET[w[i++]].toUpperCase(); return { t: 'let', v }; } // 二重大文字
     if (c === '⠠' && LET[w[i + 1]]) { i++; return { t: 'let', v: LET[w[i++]].toUpperCase() }; }
