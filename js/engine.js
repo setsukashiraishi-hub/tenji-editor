@@ -255,7 +255,7 @@
   if (SPACING) {
     Object.assign(SPACING.split, { 'タイプライター': 'タイプ ライター', 'アンダーライン': 'アンダー ライン', 'カセットテープ': 'カセット テープ',
       'コーテーションマーク': 'コーテーション マーク', 'クォーテーションマーク': 'クォーテーション マーク', 'クオーテーションマーク': 'クオーテーション マーク' });
-    Object.assign(SPACING.join, { 'ノミ ナラズ': 1, 'テンジ ヨミ': 1, 'ゼン ジンルイ': 1 }); // 全人類（小説の点字 22：0、全視情協の手本）
+    Object.assign(SPACING.join, { 'ノミ ナラズ': 1, 'テンジ ヨミ': 1, 'ゼン ジンルイ': 1, 'ワイ バーン': 1 }); // 全人類（小説の点字 22：0、全視情協の手本）
   }
   // ---------- 読みの直しの表（js/read-fix.js）----------
   // 国立国会図書館「振り仮名注釈コーパス（青空文庫コーパス）」で、点訳の読みが多くの作品で同じに決まっているのに、
@@ -301,7 +301,11 @@
   let KVOCAB = null;
   const kataKnown = new Map();
   function kataSegment(w, tokenize) {
-    if (!KVOCAB) { KVOCAB = new Set(); if (SPACING) for (const tb of [SPACING.split, SPACING.split2]) for (const v of Object.values(tb || {})) for (const p of String(v).split(' ')) if (/^[ァ-ヺー]{2,}$/.test(p)) KVOCAB.add(p); }
+    if (!KVOCAB) {
+      KVOCAB = new Set(); if (SPACING) for (const tb of [SPACING.split, SPACING.split2]) for (const v of Object.values(tb || {})) for (const p of String(v).split(' ')) if (/^[ァ-ヺー]{2,}$/.test(p)) KVOCAB.add(p);
+      // 辞書にない今のカタカナ語（ゲーム・ネットの語）：チートスキル チート スキル、ダンジョンマスター ダンジョン マスター のように分けるため
+      for (const p of 'チート ダンジョン ギルド ステータス クエスト ラスボス モンスター ドラゴン ポーション エリクサー アイテム ユニーク レアリティ スキル ジョブ ステージ フラグ ハーレム ヒロイン モブ キャラ アバター プレイヤー ゲーマー ログイン ログアウト アカウント スマホ アプリ ネット サイト ブログ チャンネル フォロワー フォロー ハッシュタグ トレンド インフルエンサー ユーチューバー ブイチューバー ライブ スパチャ コメント リプライ リツイート タイムライン スタンプ アイコン サムネ バズ エモ ガチャ ソシャゲ ネトゲ オンライン オフライン マッチング ランキング ガチ勢 エンジョイ勢 マウント マウンティング ルーティン ルーティーン サブスク テレワーク リモート オンライン ウェビナー ハラスメント パワハラ セクハラ モラハラ カスハラ ブラック ホワイト'.split(' ')) if (p.length >= 2) KVOCAB.add(p);
+    }
     const known = x => {
       if (KVOCAB.has(x)) return true;
       if (!tokenize || x.length < 3) return false;
