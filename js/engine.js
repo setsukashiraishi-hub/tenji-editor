@@ -525,7 +525,7 @@
     times: '×', div: '÷', pm: '±', mp: '∓', le: '≦', leq: '≦', leqq: '≦', ge: '≧', geq: '≧', geqq: '≧', ne: '≠', neq: '≠', approx: '≒', fallingdotseq: '≒',
     equiv: '≡', to: '→', rightarrow: '→', infty: '∞', in: '∈', notin: '∉', subset: '⊂', cup: '∪', cap: '∩', emptyset: '∅', varnothing: '∅',
     cdot: '·', circ: '∘', cdots: '…', ldots: '…', dots: '…', int: '∫', sum: '∑', prod: '∏', angle: '∠', triangle: '△', prime: '′', mid: '|', lt: '<', gt: '>',
-    partial: '∂', vdots: '…',
+    partial: '∂', vdots: '…', nabla: '∇', forall: '∀', exists: '∃', Rightarrow: '⇒', implies: '⇒', Leftrightarrow: '⇔', iff: '⇔', leftarrow: '←', supset: '⊃', subseteq: '⊆', supseteq: '⊇', perp: '⊥', parallel: '∥', ell: 'ℓ',
     sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', exp: 'exp', lim: 'lim', max: 'max', min: 'min', bmod: 'mod', mod: 'mod', pmod: 'mod',
     det: 'det', dim: 'dim', deg: 'deg', gcd: 'gcd', sup: 'sup', inf: 'inf', arg: 'arg', iint: '∫∫', iiint: '∫∫∫', sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', arcsin: 'arcsin', arccos: 'arccos', arctan: 'arctan',
     '{': '{', '}': '}', '%': '%', '$': '＄', ',': ' ', ';': ' ', ':': ' ', '!': '', ' ': ' ', quad: ' ', qquad: ' ', left: '', right: '', displaystyle: '', textstyle: '' };
@@ -546,6 +546,8 @@
       const m = /^\\([A-Za-z]+|.)/.exec(t.slice(i)); i += m[0].length; const cmd = m[1];
       if (/^[dt]?frac$/.test(cmd)) { const a = group(), b = group(); out += (simple(a) ? a : '(' + a + ')') + '/' + (simple(b) ? b : '(' + b + ')'); continue; }
       // 場合分けの { と、そろえて書いた式（cases・aligned）：行を「,」でつないで1行の式にする（点字では2次元のカッコを書かず、行ごとの式を並べる）
+      // 行列（pmatrix・bmatrix・matrix・vmatrix）：点字の本は2次元に書くが、1行の式では行ごとの組を並べる（((1, 2), (3, 4))）。行列式 vmatrix は det(…)
+      if (cmd === 'begin') { const nm = /^\{([pbvBV]?matrix|smallmatrix)\}/.exec(t.slice(i)); if (nm) { i += nm[0].length; const endTag = '\\end{' + nm[1] + '}'; let j = t.indexOf(endTag, i); if (j < 0) j = t.length; const rows = t.slice(i, j).split(/\\\\/).map(r => r.split('&').map(c => conv(c).replace(/[ 　]+/g, ' ').trim()).filter(c => c !== '')).filter(r => r.length); const body = '(' + rows.map(r => '(' + r.join(', ') + ')').join(', ') + ')'; out += /^[vV]matrix$/.test(nm[1]) && !/det\s*$/.test(out) ? 'det' + body : body; i = Math.min(t.length, j + endTag.length); continue; } }
       if (cmd === 'begin') { const nm = /^\{([A-Za-z*]+)\}/.exec(t.slice(i)); if (nm && /^(?:cases|aligned|align\*?|gathered|gather\*?|split|array)$/.test(nm[1])) { i += nm[0].length; if (nm[1] === 'array' && t[i] === '{') { const q = t.indexOf('}', i); if (q > 0) i = q + 1; } const endTag = '\\end{' + nm[1] + '}'; let j = t.indexOf(endTag, i); if (j < 0) j = t.length; const rows = t.slice(i, j).split(/\\\\/).map(r => conv(r.replace(/&/g, ' ')).replace(/[ 　]+/g, ' ').trim()).filter(Boolean); out += rows.join(', '); i = Math.min(t.length, j + endTag.length); continue; } }
       if (cmd === 'binom') { const a = group(), b = group(); out += 'C(' + a + ', ' + b + ')'; continue; } // 点字書の書き方（C(n, k)）
       if (cmd === 'pmod') { const a = group(); out += ' (mod ' + a + ')'; continue; } // 合同式の (mod n)
@@ -584,8 +586,9 @@
     if (!/\$|\\[A-Za-z(\[]/.test(line)) return line;
     // LaTeX の式の中の - はマイナス記号。項の頭の -x（場合分けの行の頭・カッコや = のあと）は数学のマイナス − にして、ハイフンと区別する
     const neg = x => x.replace(/(^|[(,=\s])-(?=[0-9A-Za-zα-ω(√])/g, '$1−');
-    let s = line.replace(/\$\$([^$]+)\$\$|\\\(([^]*?)\\\)|\\\[([^]*?)\\\]/g, (m, a, b, c) => ' ' + neg(texToLinear(a || b || c).trim()) + ' ');
-    s = s.replace(/\$([^$\n]+)\$/g, (m, a) => /[ぁ-ゖァ-ヺ一-鿿]/.test(a.replace(/\\(?:text|mbox|mathrm)\{[^{}]*\}/g, '')) || !/[\\^_=+<>]|[A-Za-z]/.test(a) ? m : neg(texToLinear(a).trim()));
+    // （$…$ の中は、短い式（$n$・$a - b$）も式として書く：印 \ue0f1 … \ue0f2 で囲み、数式の範囲を探すところで必ず式にする）
+    let s = line.replace(/\$\$([^$]+)\$\$|\\\(([^]*?)\\\)|\\\[([^]*?)\\\]/g, (m, a, b, c) => ' \ue0f1' + neg(texToLinear(a || b || c).trim()) + '\ue0f2 ');
+    s = s.replace(/\$([^$\n]+)\$/g, (m, a) => /[ぁ-ゖァ-ヺ一-鿿]/.test(a.replace(/\\(?:text|mbox|mathrm)\{[^{}]*\}/g, '')) || !/[\\^_=+<>]|[A-Za-z]|^\s*[-−][0-9]/.test(a) ? m : '\ue0f1' + neg(texToLinear(a).trim()) + '\ue0f2');
     // $ で囲んでいない \frac{1}{2}・\sqrt{2}・\alpha（コマンドのまとまり）
     s = s.replace(/(?:[0-9A-Za-z^_{}()+\-=<>.,| ]*\\(?:[dt]?frac|sqrt|binom|alpha|beta|gamma|delta|theta|lambda|mu|pi|sigma|omega|times|div|pm|le|leq|ge|geq|neq|infty|int|sum|cdots|ldots|in|subset|cup|cap)\b[0-9A-Za-z^_{}()+\-=<>.,|\\ ]*)+/g, m => /\\/.test(m) ? texToLinear(m) : m);
     return s;
@@ -769,12 +772,27 @@
         const raw = m[0].replace(/[ 　]/g, '').replace(new RegExp(WT, 'g'), w => '（' + toKatakana(symbolsToKana(w.slice(1, -1), tokenize, opts).kana.replace(/[ 　]/g, '')) + '）');
         wf.push({ start: m.index, end: m.index + m[0].length, raw });
       }
-      const sp = [...wf, ...findMath(t).filter(x => !wf.some(w => w.start < x.end && x.start < w.end))].sort((a, b) => a.start - b.start);
+      // LaTeX の $…$ から作った式（印 \ue0f1 … \ue0f2）は必ず式にする
+      const forced = [];
+      // （中を数式の範囲の探し方で分けられて、式でない字が残らないとき（場合分けの x (x ≧ 0), −x (x < 0)）は、その分け方を使う）
+      if (t.includes('\ue0f1')) for (const fm of t.matchAll(/\ue0f1([^\ue0f1\ue0f2]*)\ue0f2/g)) {
+        const inner = fm[1], st = fm.index + 1, en = fm.index + fm[0].length;
+        if (!inner.trim()) { forced.push({ start: fm.index, end: en, raw: '', empty: true }); continue; }
+        const sub = findMath(inner);
+        let rest = '', q = 0; for (const x of sub) { rest += inner.slice(q, x.start); q = x.end; } rest += inner.slice(q);
+        if (sub.length && !/[^\s　,，]/.test(rest)) {
+          forced.push({ start: fm.index, end: st, raw: '', empty: true });
+          for (const x of sub) forced.push({ ...x, start: st + x.start, end: st + x.end });
+          forced.push({ start: en - 1, end: en, raw: '', empty: true });
+        } else forced.push({ start: fm.index, end: en, raw: inner.trim() });
+      }
+      const fixed = [...forced, ...wf.filter(w => !forced.some(f => f.start < w.end && w.start < f.end))];
+      const sp = [...fixed, ...findMath(t).filter(x => !fixed.some(w => w.start < x.end && x.start < w.end))].sort((a, b) => a.start - b.start);
       if (!sp.length) continue;
       const parts = []; let p0 = 0;
       for (const x of sp) {
         if (x.start > p0) parts.push({ text: t.slice(p0, x.start) });
-        parts.push({ math: x.raw, unit: !!x.unit });
+        if (!x.empty) parts.push({ math: x.raw, unit: !!x.unit });
         p0 = x.end;
       }
       if (p0 < t.length) parts.push({ text: t.slice(p0) });
@@ -2212,6 +2230,8 @@
     // 集合の記号（サクセスの数学の点字書『集合への30講』：x∈M ⠰⠭⠖⠠⠍ 15、a∉M ⠰⠁⠨⠖⠠⠍、N⊂M ⠰⠠⠝⠖⠂⠠⠍、M∪N ⠰⠠⠍⠬⠠⠝ 20、M∩N ⠰⠠⠍⠩⠠⠝ 16）
     // 矢印（『微分積分30講』：lim の下の x→a ⠦⠭⠀⠒⠕⠀⠁⠴ 100 か所。前後を1マスあける）
     '∈': '⠖', '∉': '⠨⠖', '⊂': '⠖⠂', '∪': '⠬', '∩': '⠩', '→': '⠀⠒⠕⠀', ':': '⠐⠂',
+    // 全称・存在・ナブラ（筑波技術短期大学 テクノレポート No.4 の対照表 85 ∀ ⠨⠄・86 ∃ ⠨⠢・83 ∇ ⠨⠚。同じ表の Σ ⠨⠎・Π ⠨⠏ で点の位置を確かめた）
+    '∀': '⠨⠄', '∃': '⠨⠢', '∇': '⠨⠚',
     // かけ算・内積の点 ·（『微分積分30講』：(x²·x)′ ⠦⠭⠘⠼⠃⠄⠭⠴⠤、(f·gh)′ ⠦⠋⠄⠛⠓⠴⠤。筑波技短テクノレポートの対照表も ⠄）
     '·': '⠄', '⋅': '⠄',
     '∘': '⠂' }; // 写像の合成 g∘f（『集合への30講』：⠰⠛⠂⠋⠦⠭⠴⠒⠒⠛⠦⠋⠦⠭⠴⠴）
@@ -2955,6 +2975,8 @@
     mathFromBraille.stop = -1;
     function element(numMode) {
       const c = w[i];
+      // ∀ ⠨⠄・∃ ⠨⠢・∇ ⠨⠚（筑波技短の対照表）：あとの要素の前につく記号
+      if (c === '⠨' && /[⠄⠢⠚]/.test(w[i + 1] || '')) { const sym = { '⠄': '∀', '⠢': '∃', '⠚': '∇' }[w[i + 1]]; i += 2; const r = element(numMode); return r === null ? null : sym + r; }
       // 左肩の t（転置行列 ᵗA ⠘⠞⠠⠁。『線形代数30講』）
       if (c === '⠘' && w[i + 1] === '⠞' && w[i + 2] === '⠠' && /[⠁-⠵]/.test(w[i + 3] || '')) { i += 2; const r = element(numMode); return r === null ? null : 'ᵗ' + r; }
       if (c === '⠼') {
@@ -3041,7 +3063,7 @@
       }
     }
     const OPS = [['⠔⠔⠒⠒', '≦'], ['⠢⠢⠒⠒', '≧'], ['⠖⠖', '≦'], ['⠲⠲', '≧'], ['⠨⠒', '≠'], ['⠐⠒', '≒'], ['⠶⠶', '≡'], ['⠒⠒', '='], ['⠌⠌', '÷'], ['⠔⠔', '<'], ['⠢⠢', '>'], ['⠢⠔', '±'], ['⠔⠢', '∓'], ['⠢', '+'], ['⠔', '-'], ['⠡', '×'], ['⠐⠂', ':'], ['⠄', '·'],
-      ['⠨⠖', '∉'], ['⠖⠂', '⊂'], ['⠖', '∈'], ['⠬', '∪'], ['⠩', '∩'], ['⠀⠒⠕⠀', '→'], ['⠀⠍⠕⠙⠀', ' mod ']]; // 集合の記号・矢印（『集合への30講』『微分積分30講』）
+      ['⠨⠖', '∉'], ['⠨⠄', '∀'], ['⠨⠢', '∃'], ['⠨⠚', '∇'], ['⠖⠂', '⊂'], ['⠖', '∈'], ['⠬', '∪'], ['⠩', '∩'], ['⠀⠒⠕⠀', '→'], ['⠀⠍⠕⠙⠀', ' mod ']]; // 集合の記号・矢印（『集合への30講』『微分積分30講』）・∀ ∃ ∇（筑波技短の対照表）
     const atEnd = end => end !== undefined && end.split('|').some(e => w.slice(i, i + e.length).join('') === e); // 「|」で区切った終わりのどれか（半開区間）
     // 関数の名前のあとに文字が続くとき（sinx・cosxcosx）は空白をはさむ（sinh と読まない。分数のまとまりも切れる）
     const fnSpace = t => t.replace(/(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)(?=[a-zα-ωA-Z])/g, '$1 ').replace(/(?<=[a-zα-ω])(?<!arc|ar)(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|exp)(?= )/g, ' $1');
@@ -3135,6 +3157,7 @@
     if (/^⠷[⠼⠰⠔⠦⠜][^⠀]*⠌[^⠀]*⠾/.test(t)) return true;
     if (!/^[⠰⠼]/.test(t)) return false;
     if (/^⠰(?:⠮|⠨⠎⠰⠦|⠠⠣|⠠⠷)/.test(t)) return true; // 積分 ∫・和 Σ・集合 {…}・区間 […] で始まる式
+    if (/^⠰⠨[⠄⠢⠚]/.test(t)) return true; // ∀ ∃ ∇ で始まる式（ギリシャ大文字の ⠨＋文字 にない組）
     if (/^⠰⠸⠠[⠝⠵⠟⠗⠉]$/.test(t)) return true; // 数の集合 ℕ
     // 写像の合成 g∘f ⠰⠛⠂⠋・ψ∘φ ⠰⠈⠽⠂⠈⠋（『集合への30講』）：1字の文字 ⠂ 1字の文字
     if (/^⠰(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿])⠂(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿])(?:$|⠦|⠒⠒|⠨⠒|⠂(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|[⠈⠨][⠁-⠿]))/.test(t)) return true; // 大文字の A,B は英語の「,」のことがあるので入れない
