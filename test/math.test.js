@@ -5,6 +5,7 @@ const { getTokenizer, engine: E } = require('./harness');
   const tk = await getTokenizer();
   const fallback = surf => { let o = ''; for (const ch of surf) { const t = tk.tokenize(ch)[0]; if (t && t.reading && t.reading !== '*') o += t.reading; else return null; } return o; };
   const cells = s => E.kanaToBraille(E.sumijiToKana(s, x => tk.tokenize(x), { fallback }).kana).cells;
+  const kana = s => E.sumijiToKana(s, x => tk.tokenize(x), { fallback }).kana;
   let n = 0;
   const eq = (a, b, m) => { assert.strictEqual(a, b, m); n++; };
   // 手引の例そのもの
@@ -76,6 +77,9 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(cells('pH = −log₁₀[H⁺]'), '⠰⠏⠠⠓⠒⠒⠔⠇⠕⠛⠰⠼⠁⠚⠠⠷⠠⠓⠘⠢⠾⠄', 'pH の式');
   eq(cells('[H⁺] = 10⁻⁷ である。'), '⠰⠠⠷⠠⠓⠘⠢⠾⠄⠒⠒⠼⠁⠚⠘⠦⠔⠼⠛⠴⠀⠐⠟⠀⠁⠙⠲', '濃度の式');
   eq(cells('濃度[H⁺]が大きい'), '⠎⠒⠐⠞⠀⠐⠶⠰⠠⠓⠄⠢⠶⠂⠐⠡⠀⠊⠊⠣⠃', '半角の角カッコの中の化学式はカッコに続ける');
+  // ウェブから写した文の HTML の文字参照（&minus; &deg;）は文字にする
+  eq(kana('11n&minus;1 = (10 + 1)n&minus;1 を示す'), '⟮11n−1 = (10 + 1)n−1⟯ ヲ シメス', 'HTML の文字参照');
+  eq(kana('i=90&deg;の場合'), '⟮i=90°⟯ ノ バアイ', '&deg;');
   eq(cells('HClを加える'), '⠰⠠⠓⠉⠇⠀⠔⠀⠩⠄⠋⠙', '数のない化学式 HCl');
   eq(cells('YouTubeで見る').startsWith('⠦⠠⠽⠕⠥⠠⠞⠥⠃⠑⠴'), true, '元素記号に分けられない英語は化学式にしない');
   eq(cells('H2SO4 + Ba(OH)2 → BaSO4 + 2H2O'), '⠰⠠⠓⠆⠎⠕⠲⠀⠢⠀⠃⠁⠣⠕⠓⠜⠆⠀⠒⠕⠀⠃⠁⠎⠕⠲⠀⠢⠀⠼⠃⠠⠓⠆⠕', '化学反応式（カッコは ⠣ ⠜）');
