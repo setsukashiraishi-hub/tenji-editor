@@ -31,6 +31,7 @@
 |---|---|---|
 | `js/symbols-data.js`（記号・絵文字の読みと置き換え、約8,800項目） | [Unicode Character Database](https://www.unicode.org/ucd/)（UnicodeData.txt・EquivalentUnifiedIdeograph.txt）、[Unihan](https://www.unicode.org/charts/unihan.html)（漢字の異体字：kJapaneseNewVariant・kZVariant・kSemanticVariant など）、[CLDR](https://cldr.unicode.org/) の日本語の注釈（絵文字・記号の名前。[cldr-json](https://github.com/unicode-org/cldr-json) の annotations / annotationsDerived） | Unicode License v3（© Unicode, Inc.） |
 | `js/kanji-unihan.js`（まれな漢字の読み、約4万6千字） | Unihan データベースの kJapanese | Unicode License v3（© Unicode, Inc.） |
+| `js/kanji-reads.js`（JIS X 0208 の漢字の音読み・訓読み、6,345字） | Unihan データベースの kJapanese | Unicode License v3（© Unicode, Inc.） |
 | `js/jisx0213.js`（JIS X 0213 の第3水準・第4水準の字、4,354字。青空文庫の外字の注記を字にもどすため） | JIS X 0213:2004 の面区点と Unicode の対応（Python の `euc_jis_2004` 符号化から作ったもの） | 文字コードの規格の対応表（事実の表） |
 
 どちらも `tools/symbols/build.js` で作りました（作り方はファイルの頭に書いてあります）。異体字は、Unihan の繁体字・同じ字の別の形をたどって新字体に直せるもの（龟 → 龜 → 亀 のような2段階）も使っています。CLDR の日本語の名前は、エディタの変換エンジンで仮名にしてから、読み誤るものを直して使っています。

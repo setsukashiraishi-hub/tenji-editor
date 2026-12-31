@@ -3426,6 +3426,49 @@
   // まれな漢字の読み（js/kanji-unihan.js。Unicode の Unihan データベースから。ページでは後から読み込む）
   let KANJI_UNIHAN = null;
   const kuText = () => typeof root !== 'undefined' && root.TENJI_KANJI_UNIHAN ? root.TENJI_KANJI_UNIHAN : typeof TENJI_KANJI_UNIHAN !== 'undefined' ? TENJI_KANJI_UNIHAN : (typeof require === 'function' ? (() => { try { return require('./kanji-unihan.js'); } catch (e) { return ''; } })() : '');
+  // 漢字の音読み・訓読み（js/kanji-reads.js。Unihan の kJapanese。カッコの読みがなが前の漢字の読みでできているかを見る）
+  let KANJI_READS = null;
+  const krText = () => typeof root !== 'undefined' && root.TENJI_KANJI_READS ? root.TENJI_KANJI_READS : typeof TENJI_KANJI_READS !== 'undefined' ? TENJI_KANJI_READS : (typeof require === 'function' ? (() => { try { return require('./kanji-reads.js'); } catch (e) { return ''; } })() : '');
+  const VOICE1 = { __proto__: null, カ: 'ガ', キ: 'ギ', ク: 'グ', ケ: 'ゲ', コ: 'ゴ', サ: 'ザ', シ: 'ジ', ス: 'ズ', セ: 'ゼ', ソ: 'ゾ', タ: 'ダ', チ: 'ヂ', ツ: 'ヅ', テ: 'デ', ト: 'ド', ハ: 'バ', ヒ: 'ビ', フ: 'ブ', ヘ: 'ベ', ホ: 'ボ' };
+  const HALF1 = { __proto__: null, ハ: 'パ', ヒ: 'ピ', フ: 'プ', ヘ: 'ペ', ホ: 'ポ' };
+  // 漢字の並び surf の読みを、字ごとの読み（連濁・促音・送りがなを除いた訓読み・字のあいだの ノ・ガ・ツ）でつないで R にできるか
+  function rubyFits(surf, R, voiceFirst) {
+    if (!KANJI_READS) { const t = krText(); if (!t) return false; KANJI_READS = new Map(); for (const x of t.split(',')) if (x) { const c = Array.from(x)[0]; KANJI_READS.set(c, x.slice(c.length).split('|')); } }
+    const ch = Array.from(surf); if (!ch.length || ch.length > 8) return false;
+    const opts = [];
+    for (let k = 0; k < ch.length; k++) {
+      const base = ch[k] === '々' && k ? opts[k - 1].base : KANJI_READS.get(ch[k]);
+      if (!base) return false;
+      const set = new Set();
+      for (const r of base) {
+        const vs = [r];
+        if (r.length >= 3) vs.push(r.slice(0, -1)); // 訓読みの送りがな（ノゾム → ノゾ）
+        if (r.length >= 4) vs.push(r.slice(0, -2));
+        for (const v of vs) {
+          set.add(v);
+          if ((k > 0 || voiceFirst) && VOICE1[v[0]]) set.add(VOICE1[v[0]] + v.slice(1)); // 連濁（藤川 フジガワ）
+          if ((k > 0 || voiceFirst) && HALF1[v[0]]) set.add(HALF1[v[0]] + v.slice(1)); // 半濁（一本 イッポン）
+          if (k < ch.length - 1 && v.length >= 2 && /[ツチキクフ]$/.test(v)) set.add(v.slice(0, -1) + 'ッ'); // 促音（日記 ニッキ）
+        }
+      }
+      opts.push({ base, set: [...set] });
+    }
+    const memo = new Map();
+    const go = (k, p) => {
+      if (k === ch.length) return p === R.length;
+      const key = k * 1000 + p; if (memo.has(key)) return memo.get(key);
+      let ok = false;
+      for (const v of opts[k].set) {
+        if (R.startsWith(v, p)) {
+          if (go(k + 1, p + v.length)) { ok = true; break; }
+          // 字のあいだの ノ・ガ・ツ（山辺 ヤマノベ、関ヶ原）
+          if (k < ch.length - 1 && /^[ノガツ]$/.test(R[p + v.length] || '') && go(k + 1, p + v.length + 1)) { ok = true; break; }
+        }
+      }
+      memo.set(key, ok); return ok;
+    };
+    return go(0, 0);
+  }
   const parseKy = (text, map) => { for (const x of String(text || '').split(',')) if (x) { const c = Array.from(x)[0]; map.set(c, x.slice(c.length)); } return map; };
   function kanjiYomi(surf) {
     if (!KANJI_YOMI) KANJI_YOMI = parseKy(kyText, new Map());
@@ -3771,6 +3814,32 @@
             tokens.splice(from, best, { ...part[0], surface_form: surf, basic_form: surf, reading: x, pronunciation: x, fixKana: x, pos: '名詞', pos_detail_1: part[0].pos_detail_1 === '固有名詞' ? '固有名詞' : '一般' });
             i -= best - 1; j -= best - 1; hit = true;
           }
+        }
+      }
+      // 「藻原寺(そうげんじ)」「御鷹場（おたかば）」：ほかの決め方で決まらず、読みがなが前の漢字の字ごとの読み（Unihan）でできていれば、その語の読みにする
+      // 4字までは1語にまとめ、長いもの（いくつかの語の並び）は語ごとに読みを分けて区切りはそのまま。人名は上の人名の決め方に任せる
+      if (!hit) {
+        const RR = norm(R).replace(/ー/g, '');
+        for (let n = kan.length; n >= 1 && !hit; n--) {
+          const part = kan.slice(kan.length - n), surf = part.map(t => t.surface_form).join('');
+          if (Array.from(surf).length <= 4 && !(n >= 2 && part.some(t => t.pos_detail_2 === '人名'))) {
+            if (!rubyFits(surf, RR)) continue;
+            const from = i - n, x = nameKana(R);
+            tokens.splice(from, n, { ...part[0], surface_form: surf, basic_form: surf, reading: x, pronunciation: x, fixKana: x, pos: '名詞', pos_detail_1: part.some(t => t.pos_detail_1 === '固有名詞') ? '固有名詞' : '一般', pos_detail_2: part.length === 1 ? part[0].pos_detail_2 : '*' });
+            i -= n - 1; j -= n - 1; hit = true; break;
+          }
+          const split = (ti, p) => {
+            if (ti === part.length) return p === RR.length ? [] : null;
+            for (let q = RR.length - (part.length - ti - 1); q > p; q--) {
+              if (!rubyFits(part[ti].surface_form, RR.slice(p, q), ti > 0)) continue;
+              const rest = split(ti + 1, q); if (rest) return [RR.slice(p, q), ...rest];
+            }
+            return null;
+          };
+          const sp = split(0, 0);
+          if (!sp) continue;
+          part.forEach((t, k) => { const x = nameKana(sp[k]); Object.assign(t, { reading: x, pronunciation: x, fixKana: x }); });
+          hit = true;
         }
       }
       if (hit) { tokens.splice(i, j - i + 1); i--; }
@@ -5356,7 +5425,7 @@
   // 辞書が名詞の1字にした形容詞の語幹（高すぎる タカスギル）
   const ADJ_STEM = { __proto__: null, '高': 'タカ', '安': 'ヤス', '長': 'ナガ', '早': 'ハヤ', '速': 'ハヤ', '重': 'オモ', '軽': 'カル', '多': 'オオ', '遅': 'オソ', '低': 'ヒク', '強': 'ツヨ', '弱': 'ヨワ', '広': 'ヒロ', '狭': 'セマ', '深': 'フカ', '浅': 'アサ', '寒': 'サム', '暑': 'アツ', '熱': 'アツ', '甘': 'アマ', '若': 'ワカ', '古': 'フル', '細': 'ホソ', '太': 'フト', '厚': 'アツ', '薄': 'ウス', '近': 'チカ', '遠': 'トオ', '短': 'ミジカ', '暗': 'クラ', '明': 'アカル', '固': 'カタ', '硬': 'カタ', '濃': 'コ', '痛': 'イタ', '辛': 'カラ', '怖': 'コワ', '汚': 'キタナ', '少': 'スクナ', '大': 'オオキ', '小': 'チイサ' };
   const SOLO_KUN = { __proto__: null, '人': 'ヒト', '車': 'クルマ', '日': 'ヒ', '時': 'トキ', '所': 'トコロ', '米': 'コメ', '君': 'キミ', '家': 'イエ', '雨': 'アメ', '水': 'ミズ', '風': 'カゼ', '音': 'オト', '鏡': 'カガミ', '手': 'テ', '店': 'ミセ', '町': 'マチ', '道': 'ミチ', '山': 'ヤマ', '川': 'カワ', '海': 'ウミ', '空': 'ソラ', '花': 'ハナ', '石': 'イシ', '声': 'コエ', '顔': 'カオ', '口': 'クチ', '足': 'アシ', '力': 'チカラ', '心': 'ココロ', '者': 'モノ', '子': 'コ', '本': 'ホン', '夜': 'ヨル', '朝': 'アサ', '昼': 'ヒル', '色': 'イロ', '形': 'カタチ', '味': 'アジ', '歌': 'ウタ', '話': 'ハナシ', '国': 'クニ', '村': 'ムラ', '島': 'シマ', '森': 'モリ', '犬': 'イヌ', '猫': 'ネコ', '鳥': 'トリ', '魚': 'サカナ', '馬': 'ウマ', '虫': 'ムシ', '窓': 'マド', '箱': 'ハコ', '紙': 'カミ', '星': 'ホシ', '月': 'ツキ', '雪': 'ユキ' };
-  const WORD_READ = { __proto__: null, '黙然': 'モクネン', '黙然と': 'モクネント', '毎年': 'マイトシ', '如何': 'イカン', '上方': 'ジョーホー', '車いす': 'クルマイス', '車椅子': 'クルマイス',
+  const WORD_READ = { __proto__: null, '茂原': 'モバラ', '黙然': 'モクネン', '黙然と': 'モクネント', '毎年': 'マイトシ', '如何': 'イカン', '上方': 'ジョーホー', '車いす': 'クルマイス', '車椅子': 'クルマイス',
     // 日本点字委員会『日本の点字』（27〜45号）・日本点字図書館の資料の点字版と比べて分かった読み（点字・視覚障害の分野の語など）
     '日点委': 'ニッテンイ', '日点': 'ニッテン', '日点研': 'ニッテンケン', '墨字': 'スミジ', '墨字版': 'スミジバン', '墨点字': 'スミテンジ',
     '図形': 'ズケイ', '盲教育': 'モーキョーイク', '盲教育界': 'モーキョーイクカイ', '盲教育史': 'モーキョーイクシ', '盲学生': 'モーガクセイ', '盲界': 'モーカイ', '盲生': 'モーセイ',
