@@ -29,8 +29,12 @@ const SPECIAL = {
   ギェ: '⠘⠫', ジェ: '⠘⠻', ビェ: '⠘⠯', ズィ: '⠘⠳', ディ: '⠘⠗',
   テュ: '⠨⠝', フュ: '⠨⠬', フョ: '⠨⠜', デュ: '⠸⠝', ヴュ: '⠸⠬', ヴョ: '⠸⠜'
 };
+const LETTER = {}; 'abcdefghijklmnopqrstuvwxyz'.split('').forEach((x, k) => { LETTER[x] = '⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵'[k]; });
 const DIGIT = { 1: '⠁', 2: '⠃', 3: '⠉', 4: '⠙', 5: '⠑', 6: '⠋', 7: '⠛', 8: '⠓', 9: '⠊', 0: '⠚' };
-const PUNCT = { '。': '⠲', '、': '⠰', '？': '⠢', '！': '⠖', '「': '⠤', '」': '⠤', '（': '⠶', '）': '⠶', ' ': '⠀' };
+// 句読符・カギ・記号（手引 第6章「記号」：中点 ⠐、波線 ⠤⠤、矢印 ⠒⠒⠕、棒線 ⠒⠒、点線 ⠂⠂⠂、第1小見出し符 ⠠⠤、ふたえカギ ⠰⠤～⠤⠆）
+const PUNCT = { '。': '⠲', '、': '⠰', '？': '⠢', '！': '⠖', '「': '⠤', '」': '⠤', '（': '⠶', '）': '⠶', ' ': '⠀',
+  '・': '⠐', '～': '⠤⠤', '→': '⠒⠒⠕', '：': '⠠⠤', '『': '⠰⠤', '』': '⠤⠆' };
+const PAIRS = { '――': '⠒⠒', '……': '⠂⠂⠂' }; // 2字で1つの記号
 // 数字のあとの仮名の最初のマスが数字と同じ形（ア行・ラ行の ⠁⠃⠉⠋⠊⠑⠓⠙⠛⠚）なら第1つなぎ符（⠤）。
 // 拗音（リョ ⠈⠚）は最初のマスが拗音符なので数字と紛れない（手本の点字：⠼５⠈⠚ 95 か所、⠼５⠤⠈⠚ 0）
 const DIGIT_SHAPE = new Set(['⠁', '⠃', '⠉', '⠙', '⠑', '⠋', '⠛', '⠓', '⠊', '⠚']);
@@ -50,7 +54,10 @@ function kanaToCells(kana) {
     }
     if (c === '.' && inNum && /[0-9]/.test(n || '')) { out += '⠂'; continue; } // 小数点
     let cell;
-    if (c === '（') { cell = depth > 0 ? '⠰⠶' : '⠶'; depth++; }
+    // 重ね数字（二、三 → 2・3）：数字の間の中点は書かずに数符を書き直す（手引 第6章「およその数」数２数３・「中点」数５数６０）
+    if (c === '・' && inNum && /[0-9]/.test(n || '')) { inNum = false; continue; }
+    if (n && PAIRS[c + n]) { cell = PAIRS[c + n]; i++; }
+    else if (c === '（') { cell = depth > 0 ? '⠰⠶' : '⠶'; depth++; }
     else if (c === '）') { depth = Math.max(0, depth - 1); cell = depth > 0 ? '⠶⠆' : '⠶'; }
     else if (PUNCT[c] !== undefined) cell = PUNCT[c];
     else if (n && SPECIAL[c + n]) { cell = SPECIAL[c + n]; i++; }
@@ -58,6 +65,9 @@ function kanaToCells(kana) {
     else if (/[ャュョ]/.test(n || '') && YOON_ROW[c]) {
       const row = YOON_ROW[c], base = row['ャュョ'.indexOf(n)];
       cell = (HANDAKU[c] ? '⠨' : DAKU[c] ? '⠘' : '⠈') + SEION[base]; i++;
+    } else if (/[A-Za-z]/.test(c)) {
+      // アルファベット：略称（外字符 ⠰。SNS 外大大のつの）と語句（外国語引用符 ⠦～⠴）の書き分けは語の意味で決まるので、この表では確かめない
+      return null;
     } else if (SEION[c]) cell = SEION[c];
     else if (DAKU[c]) cell = '⠐' + SEION[DAKU[c]];
     else if (HANDAKU[c]) cell = '⠠' + SEION[HANDAKU[c]];
