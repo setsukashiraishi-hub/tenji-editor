@@ -393,6 +393,13 @@ const { getTokenizer, engine: E } = require('./harness');
   assert.ok(cells('一般ディリクレ級数で\\lambda_n = nである場合').includes('⠀⠰⠈⠇⠰⠝⠒⠒⠝⠀⠐⠟⠀'), '\\lambda_n'); n++;
   assert.ok(cells('x \\not = H(m\')なので').startsWith('⠰⠭⠨⠒⠠⠓⠦⠍⠤⠴⠀'), '\\not ='); n++;
   assert.ok(cells('t = -\\log x で置換積分した').startsWith('⠰⠞⠒⠒⠔⠇⠕⠛⠭⠀'), '\\log'); n++;
+  // プログラムの文は情報処理用点字（手引 第8章第7節、表 8-7-1 の記号：( ⠦・) ⠴・; ⠆・= ⠒⠒・間隔は1マスあけ）をアドレス囲み符号の中に
+  for (const [src, want] of [['Integer iw = Integer.valueOf(iv1); // ボックス化。', '⠠⠦⠠⠊⠝⠞⠑⠛⠑⠗⠀⠊⠺⠀⠒⠒⠀⠠⠊⠝⠞⠑⠛⠑⠗⠲⠧⠁⠇⠥⠑⠠⠕⠋⠦⠊⠧⠼⠁⠴⠆⠀⠌⠌⠠⠴⠀'],
+    ['詳しくは https://example.com/~user/ を見る', '⠠⠦⠓⠞⠞⠏⠎⠐⠂⠌⠌⠑⠭⠁⠍⠏⠇⠑⠲⠉⠕⠍⠌⠐⠉⠥⠎⠑⠗⠌⠠⠴']]) {
+    const c = cells(src); assert.ok(c.includes(want), src + ': ' + c); n++;
+    const k = E.brailleToKana(c); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, c, '往復 ' + src);
+  }
+  assert.ok(!/⠠⠦/.test(cells('x = 1; y = 2 とする')), 'x = 1; は式（プログラムの文にしない）'); n++;
   // 大文字の略語と数の大小の比べ（CPS≧10・BMI ≧ 25）は式。「NHK=日本放送協会」の = は式にしない
   assert.ok(cells('腺癌で CPS≧10 であれば').includes('⠀⠰⠠⠠⠉⠏⠎⠲⠲⠼⠁⠚⠀'), 'CPS≧10'); n++;
   assert.ok(!/⠒⠒/.test(cells('NHK=日本放送協会')), 'NHK=日本放送協会'); n++;

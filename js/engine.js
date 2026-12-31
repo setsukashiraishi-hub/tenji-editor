@@ -820,6 +820,23 @@
       if (p0 < t.length) parts.push({ text: t.slice(p0) });
       segs.splice(k, 1, ...parts);
     }
+    // プログラムの文（int iv = iw.intValue(); // …）：情報処理用点字で書く（手引 第8章第7節「コンピュータープログラムのソースコード」）。
+    // 型名＋変数名、または 名前.名前( のあるものの ; までを、アドレスと同じ囲み符号の中に。うしろの // も入れる（あとの日本語の注釈はふつうの文）
+    for (let k = segs.length - 1; k >= 0; k--) {
+      if (!segs[k].text || !/;/.test(segs[k].text)) continue;
+      const t = segs[k].text, parts = [];
+      const CODE_RE = /(?<![A-Za-z0-9_$.])(?:(?:[A-Za-z_$][\w$]*(?:<[\w, ]+>)?(?:\[\])?[ ]+)?[A-Za-z_$][\w$.]*(?:\[[^\]]*\])?[ ]*(?:[+\-*\/%&|^]?=)[ ]*[^;\n。、ぁ-ゖァ-ヺ一-鿿]*|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\([^;\n。、ぁ-ゖァ-ヺ一-鿿]*);(?:[ ]*\/\/)?/g;
+      let p0 = 0, mm;
+      while ((mm = CODE_RE.exec(t))) {
+        const u = mm[0];
+        if (!/^[A-Za-z_$][\w$]*(?:<[\w, ]+>)?(?:\[\])?[ ]+[A-Za-z_$]/.test(u) && !/[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*\(/.test(u)) continue; // 型名＋変数名か、名前.名前( のないもの（x = 1; のような式）は除く
+        if (mm.index > p0) parts.push({ text: t.slice(p0, mm.index) });
+        parts.push({ url: u.replace(/[ ]+$/, '') }); p0 = mm.index + u.length;
+      }
+      if (!parts.length) continue;
+      if (p0 < t.length) parts.push({ text: t.slice(p0) });
+      segs.splice(k, 1, ...parts);
+    }
     // 数式・単位（m²）は数学点字で書くので、読まずに ⟮ ⟯ で囲んで残す
     for (let k = segs.length - 1; k >= 0; k--) {
       if (!segs[k].text) continue;
@@ -2961,8 +2978,10 @@
 
   // ---------- URL・メールアドレス：アドレス囲み符号 ⠠⠦ … ⠠⠴ の中を情報処理用点字で書く ----------
   // 英字は外字符なし、数字は数符から。数字のあとの a〜j は ⠰ で英字に戻す。続きの行は ⠈ から書く
+  // （記号は文部科学省『点字学習指導の手引』表 8-7-1「英字系のキャラクターの点字記号」を図から1マスずつ読んだもの）
   const INFO_SYM = { __proto__: null, ':': '⠐⠂', '/': '⠌', '.': '⠲', '-': '⠤', '_': '⠐⠤', '@': '⠪', '?': '⠐⠦', '=': '⠒⠒', '#': '⠩', '&': '⠯',
-    '+': '⠬', '%': '⠻', '~': '⠔', ',': '⠂', '!': '⠖', '*': '⠡', "'": '⠄', '(': '⠶', ')': '⠶' };
+    '+': '⠬', '%': '⠻', '~': '⠐⠉', ',': '⠂', '!': '⠖', '*': '⠡', "'": '⠄', '(': '⠦', ')': '⠴', '"': '⠶', '$': '⠹', ';': '⠆', '<': '⠔⠔', '>': '⠢⠢',
+    '[': '⠷', '\\': '⠫', '¥': '⠫', ']': '⠾', '^': '⠘', '`': '⠐⠑', '{': '⠣', '|': '⠳', '}': '⠜', ' ': '⠀' };
   const REV_INFO = { __proto__: null }; for (const k in INFO_SYM) if (!REV_INFO[INFO_SYM[k]]) REV_INFO[INFO_SYM[k]] = k;
   const URL_RE = /(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+|[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/g;
   // 1文字ずつの点字（折り返しのため）
@@ -2994,18 +3013,20 @@
   // s[i] から読み、⠠⠴（または ⠴）で閉じる。戻り値 [文字列, 次の位置, 閉じたか]
   function infoFromBraille(s, i) {
     let out = '', num = false, cap = false, capAll = false;
+    // 囲みの閉じ ⠠⠴ が同じ行のあとにあれば、あいだの1マスあけは半角の間隔（プログラムの文 int x = 1;）
+    let close = -1; for (let k = i; k < s.length && k < i + 400; k++) { if (s[k] === '⠠' && s[k + 1] === '⠦') break; if (s[k] === '⠠' && s[k + 1] === '⠴') { close = k; break; } }
     for (; i < s.length; i++) {
       const c = s[i], n1 = s[i + 1];
-      if (c === '⠴') return [out, i + 1, true];
+      if (c === '⠴' && !((out.match(/\(/g) || []).length > (out.match(/\)/g) || []).length)) return [out, i + 1, true]; // 開いた ( があれば ⠴ は )
       if (c === '⠠' && n1 === '⠴') return [out, i + 2, true];
-      if (c === '⠀') return [out, i, false];
+      if (c === '⠀') { if (close > i) { out += ' '; num = false; cap = false; capAll = false; continue; } return [out, i, false]; }
       if (c === '⠼') { num = true; capAll = false; continue; }
       if (c === '⠰') { num = false; capAll = false; continue; }
       if (c === '⠠' && n1 === '⠠') { capAll = true; num = false; i++; continue; } // 二重大文字符：英字の続くかぎり大文字
       if (c === '⠠') { cap = true; num = false; continue; } // 大文字符のあとは数字でなく英字（4B）
       if (num && REV_DIGIT[c] !== undefined) { out += REV_DIGIT[c]; continue; }
       const two = c + (n1 || '');
-      if (REV_INFO[two] && two.length === 2 && (c === '⠐' || c === '⠒')) { out += REV_INFO[two]; i++; capAll = false; if (REV_INFO[two] !== '.') num = false; continue; }
+      if (REV_INFO[two] && two.length === 2 && (c === '⠐' || c === '⠒' || c === '⠔' || c === '⠢')) { out += REV_INFO[two]; i++; capAll = false; if (REV_INFO[two] !== '.') num = false; continue; }
       if (REV_LETTER[c]) { out += cap || capAll ? REV_LETTER[c].toUpperCase() : REV_LETTER[c]; cap = false; num = false; continue; }
       if (REV_INFO[c]) { out += REV_INFO[c]; capAll = false; if (c !== '⠲' && c !== '⠂') num = false; continue; }
       out += c; // 読めない点はそのまま
