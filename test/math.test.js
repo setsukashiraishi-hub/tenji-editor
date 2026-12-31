@@ -156,6 +156,8 @@ const { getTokenizer, engine: E } = require('./harness');
     ['x ≡ 1 (mod 3) を', '⠰⠭⠶⠶⠼⠁⠦⠍⠕⠙⠀⠼⠉⠴⠀⠔', '(mod 3)：カッコのすぐあとはあけない'],
     ['ln x の', '⠰⠇⠝⠭⠀⠎', '関数の名前＋変数1字は式'],
     ['2H₂ + O₂ → 2H₂O', '⠼⠃⠠⠓⠆⠀⠢⠀⠕⠆⠀⠒⠕⠀⠼⠃⠠⠓⠆⠕', '化学反応式（文部科学省の手引の例と同じ点字）'],
+    ['行列 A, B について AB ≠ BA', '⠘⠪⠒⠛⠝⠀⠰⠠⠁⠂⠀⠰⠠⠃⠀⠇⠀⠝⠃⠟⠀⠰⠠⠁⠠⠃⠨⠒⠠⠃⠠⠁', '行列の文の大文字の並びは積（『線形代数30講』の点字）'],
+    ['線分 AB = 4', '⠻⠴⠐⠭⠴⠀⠰⠠⠠⠁⠃⠒⠒⠼⠙', '行列の文でなければ二重大文字符'],
   ];
   for (const [src, want, why] of inText) { const r = E.kanaToBraille(E.sumijiToKana(src, x => tk.tokenize(x), {}).kana).cells; eq(r, want, why + ': ' + src); }
   // 略さない書き方（『数学30講』シリーズ：x² ⠭⠘⠼⠃、a₁ ⠁⠰⠼⠁）

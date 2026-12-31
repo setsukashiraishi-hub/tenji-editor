@@ -409,7 +409,7 @@
   // ---------- 描画 ----------
   // 発音記号の印 ⟦ ⟧ は、画面では [ ] で見せる（[ ] のまま直しても発音記号の点字になる）
   // 画面と墨字では、内部の印（英語の語句 ⟪ ⟫・アドレス ⟬ ⟭・続きの行 ↪）を見せない
-  const displayKana = k => (els.hira.checked ? E.toHiragana(k) : k).replace(/⟦\ue0f2([^⟧]*)⟧/g, '/$1/').replace(/⟦/g, '[').replace(/⟧/g, ']').replace(/[⟪⟫⟬⟭↪⟮⟯\ue0f0\ue0f1\ue0f2]/g, '');
+  const displayKana = k => (els.hira.checked ? E.toHiragana(k) : k).replace(/⟦\ue0f2([^⟧]*)⟧/g, '/$1/').replace(/⟦/g, '[').replace(/⟧/g, ']').replace(/[⟪⟫⟬⟭↪⟮⟯\ue0f0\ue0f1\ue0f2\ue0f5]/g, '');
   const cellLen = s => Array.from(s || '').length;
   // かなの中の一部（点訳者挿入符で書いた名前など）を消す。前後のマスあけが2つ続かないようにする
   const removeKanaPart = (kana, part) => {
