@@ -76,5 +76,8 @@ const { getTokenizer, engine: E } = require('./harness');
     ['駒《こま》を落《お》として差《さ》していました。', 'コマヲ オトシテ サシテ イマシタ。'], ['その方《ほう》には', 'ソノ ホーニワ'], ['一｜決《けつ》しました。', 'イッケツ シマシタ。'],
     ['一｜脚《きゃく》の長イス', '1キャクノ'], ['一騎《いっき》うち', '1キ ウチ'], ['洋卓《テーブル》の上', 'テーブルノ ウエ'], ['保本登は眠った。', 'ヤスモト ノボルワ'], ['保本登《やすもとのぼる》は医者だ。', 'ヤスモト ノボルワ']]) { const got = rk(s); assert.ok(got.includes(want), s + ' → ' + got); n++; }
   assert.strictEqual(E.sumijiToKana('光辰は言った。', x => tk.tokenize(x), {}).kana.startsWith('ミツトキ'), false, 'ルビの表がなければ辞書の読み'); n++;
+  // 辞書にある地名の1語のルビ（大分《だいぶん》）は、ほかの所（大分飲んだ → ダイブ）に広げない（夏目漱石『それから』の点字）
+  { const doc = '両人は其所で大分飲んだ。\n大分《だいぶん》暖かい。'; const rm2 = E.collectRubyMap(doc); const ls = doc.split('\n').map(l => E.sumijiToKana(l, x => tk.tokenize(x), { rubyMap: rm2 }).kana);
+    assert.ok(ls[0].includes('ダイブ ノンダ') && ls[1].startsWith('ダイブン'), ls.join(' / ')); n++; }
   console.log('kyukana: all passed (' + n + ')');
 })().catch(e => { console.error(e); process.exit(1); });

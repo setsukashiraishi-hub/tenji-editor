@@ -587,7 +587,8 @@
     if (eng && lv(eng) === lv(R)) return memo ? null : '';
     if (rd.join('') === R && !memo) return null; // 辞書の語の読みと同じでも、このアプリの読みが違う（二人《ににん》 → フタリ）ときはルビのまま
     if (rd.join('') === R) return null;
-    if (memo && toks.length === 1 && toks[0].word_type === 'KNOWN' && toks[0].pos_detail_1 !== '固有名詞') return null;
+    // （辞書にある地名の1語も、ほかの所には広げない：大分《だいぶん》のルビを「大分飲んだ」に使わない。夏目漱石『それから』の点字 ダイブ）
+    if (memo && toks.length === 1 && toks[0].word_type === 'KNOWN' && (toks[0].pos_detail_1 !== '固有名詞' || toks[0].pos_detail_2 === '地域')) return null;
     let k = 0, pre = ''; while (k < toks.length - 1 && rd[k] && R.startsWith(pre + rd[k])) { pre += rd[k]; k++; }
     let m = toks.length, suf = ''; while (m - 1 > k && rd[m - 1] && R.slice(pre.length).endsWith(rd[m - 1] + suf) && R.length - pre.length - (rd[m - 1] + suf).length >= 1) { suf = rd[m - 1] + suf; m--; }
     const mid = toks.slice(k, m).map(t => t.surface_form).join(''), midR = R.slice(pre.length, R.length - suf.length);
@@ -3686,6 +3687,13 @@
     for (const r of rs) if (/^[ァ-ヺ][ャュョ]?[ンウイキクツチ]?$/.test(r)) return r;
     return null;
   }
+  // 1字の漢字の訓読み（名の「増さん」の 増 → マス。音読みらしくない2〜3字の読みのうちはじめのもの。なければ音読み）
+  function kanjiKun1(c) {
+    if (!KANJI_READS) { const t = krText(); if (!t) return null; KANJI_READS = new Map(); for (const x of t.split(',')) if (x) { const c0 = Array.from(x)[0]; KANJI_READS.set(c0, x.slice(c0.length).split('|')); } }
+    const rs = KANJI_READS.get(c); if (!rs) return null;
+    for (const r of rs) if (/^[ァ-ヺー]{2,3}$/.test(r) && !/^[ァ-ヺ][ャュョ]?[ンウイキクツチ]?$/.test(r)) return r;
+    return kanjiOn1(c);
+  }
   function rubyFits(surf, R, voiceFirst) {
     if (!KANJI_READS) { const t = krText(); if (!t) return false; KANJI_READS = new Map(); for (const x of t.split(',')) if (x) { const c = Array.from(x)[0]; KANJI_READS.set(c, x.slice(c.length).split('|')); } }
     const ch = Array.from(surf); if (!ch.length || ch.length > 8) return false;
@@ -4260,6 +4268,24 @@
             continue;
           }
         }
+      }
+      // 「誠吾は」「健吾が」：1字＋吾 は名（セイゴ。夏目漱石『それから』の点字）。辞書が 誠＋吾（ワレ）に分けたもの。1字の読みは音読み
+      if (/^\p{Script=Han}$/u.test(t.surface_form) && t.pos === '名詞' && t.pos_detail_1 !== '数' && n && n.surface_form === '吾' && !SURNAME1.has(t.surface_form) &&
+        !(p && /^\p{Script=Han}+$/u.test(p.surface_form)) && (!n2 || /^(は|が|も|の|に|と|を|へ|から|さん|君|くん|氏|様|、|。|」|）)$/.test(n2.surface_form))) {
+        const ra = kanjiOn1(t.surface_form);
+        if (ra) { tokens.splice(i, 2, { ...t, surface_form: t.surface_form + '吾', basic_form: t.surface_form + '吾', pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', word_type: 'KNOWN', reading: ra + 'ゴ', pronunciation: ra + 'ゴ' }); continue; }
+      }
+      // 「増さんは年のころ五十くらいで」：辞書が動詞（増さん＝増さない）にした 1字＋さん で、文の頭にあって助詞が続くものは、名前＋さん（マスサン。山本周五郎『青べか物語』の点字）
+      // 「それは増さんの舟だ」：辞書が 増さ＋ん（動詞＋打ち消し）に分けたものも、許さん・話さん などのよく使う動詞の字でなければ同じ
+      if (t.pos === '動詞' && /^\p{Script=Han}さ$/u.test(t.surface_form) && n && n.surface_form === 'ん' && n.pos === '助動詞' && n2 && /^(は|が|も|の|に|と|を|から|だ|です)$/.test(n2.surface_form) &&
+        !/^[許話出渡貸返戻直消起帰落殺逃離済満試越移押探足指]$/.test(t.surface_form[0]) && (!p || /^[「『（(、。\s　]$/.test(p.surface_form) || /^(は|も|と|の|に|へ|が)$/.test(p.surface_form))) {
+        const ra = kanjiKun1(t.surface_form[0]);
+        if (ra && /^[ァ-ヺー]{2,4}$/.test(ra)) { tokens.splice(i, 2, { ...t, surface_form: t.surface_form + 'ん', basic_form: t.surface_form + 'ん', pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', conjugated_type: '*', conjugated_form: '*', word_type: 'KNOWN', reading: ra + 'サン', pronunciation: ra + 'サン' }); continue; }
+      }
+      if (t.pos === '動詞' && /^\p{Script=Han}さん$/u.test(t.surface_form) && (!p || /^[「『（(、。\s　]$/.test(p.surface_form)) && n && /^(は|が|も|の|に|と|を|から|だ|です)$/.test(n.surface_form)) {
+        const ra = kanjiKun1(t.surface_form[0]);
+        // （1字の呼び名＋さん は続けて書く：マスサン 52：0。熊さん クマサン と同じ）
+        if (ra && /^[ァ-ヺー]{2,4}$/.test(ra)) { tokens.splice(i, 1, { ...t, surface_form: t.surface_form, basic_form: t.surface_form, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', conjugated_type: '*', conjugated_form: '*', word_type: 'KNOWN', reading: ra + 'サン', pronunciation: ra + 'サン' }); continue; }
       }
       if (t.surface_form === 'つの' && t.pos === '動詞' && p && (p.pos_detail_1 === '数' || /^[0-9０-９]+$/.test(p.surface_form))) { tokens.splice(i, 1, { ...t, surface_form: 'つ', basic_form: 'つ', pos: '名詞', pos_detail_1: '接尾', pos_detail_2: '助数詞', reading: 'ツ', pronunciation: 'ツ' }, { ...t, surface_form: 'の', basic_form: 'の', pos: '助詞', pos_detail_1: '連体化', pos_detail_2: '*', reading: 'ノ', pronunciation: 'ノ' }); continue; }
       // 「心配しすぎ」：辞書が 心＋配し に分けたものは 心配＋し
@@ -6181,7 +6207,11 @@
   function predAdj(n2, n3) {
     if (!n2) return false;
     if (n2.pos === '形容詞' && n2.pos_detail_1 === '自立' && !/テ接続/.test(n2.conjugated_form || '') && !(/く$/.test(n2.surface_form) && n3 && n3.pos === '動詞')) return true;
-    if (n2.pos === '名詞' && n2.pos_detail_1 === '形容動詞語幹' && n3 && /^(だ|です|な|だっ|でし|で|じゃ|。)$/.test(n3.surface_form)) return true;
+    if (n2.pos === '名詞' && n2.pos_detail_1 === '形容動詞語幹' && n3 && /^(だ|です|な|だっ|でし|で|じゃ|。|なら|だろ|でしょ|とも|と|かも|だけ)$/.test(n3.surface_form)) return true;
+    // 「夜の方が活動的」「こちらの方が効果的です」：名詞＋的 の述語
+    if (n2.pos === '名詞' && n3 && n3.surface_form === '的' && n3.pos_detail_1 === '接尾') return true;
+    // 「濃いめの方が◎」：評価の印
+    if (/^(?:[◎○◯]|ニジューマル)$/.test(n2.surface_form)) return true;
     return false;
   }
   function contextReading(tokens, i) {
@@ -7670,7 +7700,11 @@
         (n1 && /^(を|に|へ)$/.test(n1.surface_form) && /^(大き|小さ|高|低|多|少な|長|短|良|よ|い|早|遅|近|遠|重|軽|広|狭|強|弱|新し|古|安|濃|薄|太|細|明る|暗)い$/.test(p1.surface_form)) ||
         // 「音が大きい方が、」「値の小さい方は」：もの・ことが主語の 大きい・小さい などの 方 も比べる ホー。前や後に より があるときも
         (n1 && /^(が|は|も)$/.test(n1.surface_form) && /^(大き|小さ|高|低|多|少な|長|短|早|遅|近|遠|重|軽|広|狭|強|弱|新し|古|安|濃|薄|太|細|明る|暗|うるさ|若|深|浅|厚|硬|固|速|大きかっ|小さかっ)い$/.test(p1.surface_form) &&
-          ((p2 && /^(が|の)$/.test(p2.surface_form) && tokens[i - 3] && !/(者|人|方|さん|様|先生|男|女|子)$/.test(tokens[i - 3].surface_form)) || /より/.test(tokens.slice(Math.max(0, i - 10), i + 12).map(x => x.surface_form).join(''))));
+          ((p2 && /^(が|の)$/.test(p2.surface_form) && tokens[i - 3] && !/(者|人|方|さん|様|先生|男|女|子)$/.test(tokens[i - 3].surface_form)) || /より/.test(tokens.slice(Math.max(0, i - 10), i + 12).map(x => x.surface_form).join('')) ||
+            // 「（新しい資格確認書が届いたら、）古い方は破棄する」：前が文の切れ目で、人を言う 若い などでないもの（若い方・お若い方 は人）
+            (!/^若い$/.test(p1.surface_form) && (!p2 || /^[、。「」（）\s　]$/.test(p2.surface_form)) && n1.surface_form !== 'も'))) ||
+        // 「県内の幹線網の中では遅い方であった」：〜い方である・〜い方だ（その傾向がある）
+        (n1 && n1.surface_form === 'で' && n2 && /^(ある|あっ|あり|す)$/.test(n2.surface_form) && /^(大き|小さ|高|低|多|少な|長|短|早|遅|近|遠|重|軽|広|狭|強|弱|新し|古|安|濃|薄|太|細|明る|暗|うるさ|深|浅|厚|硬|固|速|良|よ|い|うま|上手|下手|まし)い$/.test(p1.surface_form));
       if (cmp) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
       return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'], brk: true };
     }
