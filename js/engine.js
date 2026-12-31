@@ -7422,6 +7422,8 @@
     }
     // 「管理棟前11:00」「駅前10時」：場所のあとの 前 に時刻が続くときは マエ（カンリトーマエ。広報つくば点字版）
     if (surf === '前' && n1 && n1.isNumber && t.pos === '名詞' && p1 && p1.pos === '名詞' && /(棟|館|駅|所|口|場|園|門|店|校|院|署|局|社|寺|堂|室|庁|センター|ホール|ビル|公園|広場|入口)$/.test(p1.surface_form) && tokens[i + 2] && /^[:：時]$/.test(tokens[i + 2].surface_form)) return { surface: '前', kana: 'マエ', options: ['マエ', 'ゼン'], attach: true };
+    // 「イオンモールナゴヤドーム前１階」「エレベーター前2階」：カタカナの名前・場所のあとの 前 に階・番などが続くときも マエ（広報なごや区版の点字 ドームマエ 1カイ）
+    if (surf === '前' && n1 && n1.isNumber && t.pos === '名詞' && p1 && (/^[ァ-ヺー]{2,}$/.test(p1.surface_form) || (p1.pos === '名詞' && /(棟|館|駅|口|門|店|校|院|署|寺|堂|室|庁|センター|ホール|ビル|公園|広場|入口|ロビー|コーナー)$/.test(p1.surface_form))) && tokens[i + 2] && /^(階|番|号|番線|番出口|F)$/.test(tokens[i + 2].surface_form)) return { surface: '前', kana: 'マエ', options: ['マエ', 'ゼン'], attach: true };
     // 「前二条」「前三項」：ゼン（数の前）
     if (surf === '前' && n1 && n1.isNumber && t.pos === '名詞') return { surface: '前', kana: 'ゼン', options: ['ゼン', 'マエ'] };
     // 「第一項中」「表中」：チュー
