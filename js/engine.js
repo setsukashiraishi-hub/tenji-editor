@@ -2883,7 +2883,7 @@
       // 引き算の記号だけでつながったもの（Q４－１－５・1－2－3 番地）は番号なので数式にしない
       // ただし文字式（13x−10y・3(5x−8)−5(2x−5)・x−3）は数式（数学検定の点字：⠼⠁⠉⠭⠔⠼⠁⠚⠽）
       if (!strong && !/[+×=＝<>＜＞÷＋±∓≦≤≧≥≠≒≈≡∥⊥⊃⊇⊆≃≅∽]/.test(t) && !alg) continue;
-      if (/[A-Za-z]{3,}/.test(t.replace(MATH_FUNC_RE, '\u0391').replace(/[△∠][A-Z]+/g, '\u0391').replace(/(?<![A-Za-z])[nmk][CP][rk](?![A-Za-z])/g, '\u0391').replace(/(?<![A-Za-z])(?:d[a-z]){2,3}(?![A-Za-z])/g, '\u0391'))) continue; // 英単語の入った語句は数式にしない（重積分の dxdy・dxdydz は除く）（関数の名前 sin・log、図形の名前 △ABC は除く）
+      if (/[A-Za-z]{3,}/.test(t.replace(MATH_FUNC_RE, '\u0391').replace(/[△∠][A-Z]+/g, '\u0391').replace(/(?<![A-Za-z])[nmk][CP][rk](?![A-Za-z])/g, '\u0391').replace(/(?<![A-Za-z])(?:d[a-z]){2,3}(?![A-Za-z])/g, '\u0391').replace(/(?<![A-Za-z])(?:[b-df-hj-np-tv-z]{3,6}|abcd?)(?![A-Za-z])/g, '\u0391'))) continue; // 英単語の入った語句は数式にしない（母音のない文字の積 xyx・xyz・pqr と abc も除く）（重積分の dxdy・dxdydz は除く）（関数の名前 sin・log、図形の名前 △ABC は除く）
       if (/^\+\d/.test(t)) continue; // 国際電話番号
       // 「水2L×6本×4箱」「米2kg×2袋」：かけ算の数のすぐあとに日本語の助数詞が続けば、式でなく ことば（カケル）でそろえる（広報の点字：2.5m カケル 1m イナイ）
       if (!strong && /×/.test(t) && /[0-9]$/.test(t) && /[0-9][ 　]?(?:k?[gL]|m?L|ml|cc)[ 　]*×/.test(t) && /^[本箱袋個枚人回台組缶杯皿食ケパセ]/.test(text.slice(end, end + 1))) continue;

@@ -393,6 +393,9 @@ const { getTokenizer, engine: E } = require('./harness');
   assert.ok(cells('一般ディリクレ級数で\\lambda_n = nである場合').includes('⠀⠰⠈⠇⠰⠝⠒⠒⠝⠀⠐⠟⠀'), '\\lambda_n'); n++;
   assert.ok(cells('x \\not = H(m\')なので').startsWith('⠰⠭⠨⠒⠠⠓⠦⠍⠤⠴⠀'), '\\not ='); n++;
   assert.ok(cells('t = -\\log x で置換積分した').startsWith('⠰⠞⠒⠒⠔⠇⠕⠛⠭⠀'), '\\log'); n++;
+  // 母音のない文字の積（xyx・xyz）と abc は英単語でなく式（擬逆行列 xyx = x）
+  eq(cells('xyx = x'), '⠰⠭⠽⠭⠒⠒⠭', 'xyx = x'); eq(cells('abc = 6'), '⠰⠁⠃⠉⠒⠒⠼⠋', 'abc = 6');
+  assert.ok(!/⠒⠒/.test(cells('set = 3')), 'set は英単語'); n++;
   // 1字の文字のダッシュ（点 A′・直線 l′）は式。英語の短縮形（don't）は外国語の語
   for (const [src, want] of [["点A'と点B'を結ぶ", '⠰⠠⠁⠤⠀⠞⠀'], ["直線l'に平行", '⠰⠇⠤⠀⠇⠀'], ["it's 大事", '⠦⠊⠞⠄⠎⠴⠀'], ["don't です", '⠦⠙⠕⠝⠄⠞⠴⠀']]) {
     const c = cells(src); assert.ok(c.includes(want), src + ': ' + c); n++;
