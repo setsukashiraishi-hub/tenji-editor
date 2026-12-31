@@ -4805,6 +4805,8 @@
   function needsBreak(t, prev, ctx) {
     if (!prev) return false;
     if (/^[っッ]/.test(t.surface_form || '') && t.pos !== '記号' && prev.pos !== '記号' && !/[ 　]$/.test(prev.surface_form || '')) return false;
+    // 「ざまぁ展開」「やばぁ案件」：小さい ぁ・ぃ… で終わる話し言葉の語のあとの漢字の名詞は区切る
+    if (/[ぁぃぅぇぉ]$/.test(prev.surface_form || '') && /^[一-鿿]/.test(t.surface_form || '') && t.pos === '名詞') return true;
     // 小さい ゃ・ゅ・ょ・ぁ… で始まる語（辞書が しゅ・にょ・はっちゅ～ぶ を し＋ゅ に分けたもの）は、前の字と続ける（小さい字は語の頭にならない）
     if (/^[ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]/.test(t.surface_form || '') && t.pos !== '記号' && prev.pos !== '記号' && !/[ 　]$/.test(prev.surface_form || '')) return false;
     // ％（⠰⠏）のあとの語は区切る：外字符の続きと読まれないように（点字データ：％ のあとにかなが続く 1842：10。10％ ニ、3％ ゾー、50％ イジョー）
@@ -4819,7 +4821,7 @@
     if (t.surface_form === 'きり' && t.pos === '名詞' && t.pos_detail_1 === '非自立' && /^(名詞|代名詞|連体詞)$/.test(prev.pos)) return false;
     if (t.attachPrev) return false;
     // 「最高すぎる」「神すぎる」「天才すぎる」：名詞のあとの すぎる（度が過ぎる意味）は前に続ける（静かすぎる シズカスギル と同じ）
-    if (/^すぎ/.test(t.surface_form || '') && t.pos === '動詞' && prev.pos === '名詞' && !/^(数|接尾)$/.test(prev.pos_detail_1) && !prev.isNumber) return false;
+    if (/^すぎ/.test(t.surface_form || '') && t.pos === '動詞' && prev.pos === '名詞' && prev.pos_detail_1 !== '数' && !(prev.pos_detail_1 === '接尾' && /^(時|分|秒|日|年|月|歳|才|時間|時半|週|代|過ぎ)$/.test(prev.surface_form)) && !prev.isNumber) return false;
     // 「待っておったのじゃ」「わしじゃ」：文の中の じゃ（辞書が接続詞としたもの）は だ と同じで前に続ける。文の頭の じゃ（じゃあ行こう）は区切る
     if (/^じゃ[あぁー]?$/.test(t.surface_form || '') && t.pos === '接続詞' && prev.pos !== '記号' && !/^[\s　、。「『（]+$/.test(prev.surface_form || '')) return false;
     // 「黙れっつって」：っ のあとの つっ・つう（と言って を縮めた形）は続ける
