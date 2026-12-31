@@ -248,7 +248,7 @@
     // 4けた以上の数（「2025 名古屋市」の年）は番号にしない
     // 「1 Pa = 1 N/m²」「1 MPa」：数のあとが2字以上の単位なら量（番号にしない。1字の大文字は「2 A = B」の番号のことがあるのでそのまま）
     if ((m = /^[ 　]*(第?)([0-9０-９]+)[ 　]+(?=\S)(?![+\-−×÷=＝<>＜＞＋－/^√²³≦≧≤≥≠≒≈≡±∓∈∉⊂∪∩→a-zΩΩ℃°%％]|[kMmGμ][ΩΩ]|:[ 　]*[0-9A-Za-zα-ω(])/.exec(text)) && (m[1] || m[2].length <= 3)
-      && !(!m[1] && (m.u = UNIT_AFTER_RE.exec(text.slice(m[0].length))) && m.u[0].length >= 2)) return { kana: (m[1] ? 'ダイ' : '') + zen(m[2]), sep: '  ', rest: text.slice(m[0].length) };
+      && !(!m[1] && (m.u = UNIT_AFTER_RE.exec(text.slice(m[0].length))) && (m.u[0].length >= 2 || /^[A-Z][ 　]*[=＝][ 　]*[0-9]/.test(text.slice(m[0].length))))) return { kana: (m[1] ? 'ダイ' : '') + zen(m[2]), sep: '  ', rest: text.slice(m[0].length) };
     return null;
   }
   // ---------- 公式の点字データから学んだ分かち書き（js/spacing-data.js）----------
@@ -2441,6 +2441,7 @@
   const UNIT_FULL_RE = new RegExp('^(?=[^/·⋅²³⁻]*[/·⋅²³⁻])' + UNIT_EXPR + '$');
   // 「9.8 m/s²」の 9.8 は見出しの番号でなく量（数のあとが単位）
   const UNIT_AFTER_RE = new RegExp('^(?:' + UNIT_EXPR + ')(?![A-Za-z0-9])');
+  const UNIT_ANY_RE = new RegExp('^(?:' + UNIT_EXPR + '|kcal|kWh|ppm|dB|mL|dL|kL|ml|dl|kl|l|ℓ|atm|[kMGmμ]?Ω|℃|°)$');
   const SIMPLE_UNIT_RE = /^(?:km|kg|cm|mm|mg|ml|mL|dL|kL|kW|kWh|MW|Wh|Hz|kHz|MHz|GHz|kcal|cal|mol|hPa|kPa|MPa|Pa|dB|kJ|kN|mA|mV|kV|nm|ppm|mSv|Bq|eV|keV|MeV|m|g|s|N|J|W|V|A|K|L)$/;
   // 点字の単位（⠠⠚⠌⠦⠍⠕⠇⠄⠠⠅⠴）を字にする（読めなければ null）
   function unitFromCells(cells) {
@@ -2450,6 +2451,7 @@
       if (b === '⠘') { const d = { '⠁': '¹', '⠃': '²', '⠉': '³' }[B[k + 4]]; if (!d) return null; txt += '⁻' + d; k += 5; }
       else if (b === '⠠') { const L = REV_LETTER[B[k + 1]]; if (!L) return null; txt += L.toUpperCase(); k++; }
       else if (b === '⠨' && B[k + 1] === '⠺') { txt += 'Ω'; k++; }
+      else if (b === '⠙' && B[k + 1] === '⠠' && B[k + 2] === '⠉' && k + 3 === B.length) { txt += '℃'; k += 2; } // ℃ 外ｄ大ｃ
       else if (b === '⠈' && B[k + 1] === '⠍') { txt += 'μ'; k++; }
       else if (b === '⠌') txt += '/'; else if (b === '⠄') txt += '·'; else if (b === '⠣') txt += '²'; else if (b === '⠩') txt += '³';
       else if (b === '⠦') txt += '('; else if (b === '⠴') txt += ')';
@@ -2697,7 +2699,13 @@
       }
       // 単位を含む関係式は、数と単位をまとめて第1カッコ ⠶…⠶ でくくる（手引 第8章第4節 3V＝30Ω×0.1A ⠰⠶⠼⠉⠰⠠⠧⠶⠒⠒⠶⠼⠉⠚⠰⠨⠺⠶⠡…、
       // 点字教科書編集資料 算数・数学「単位を含む関係式の表記では，単位を含めて第１かっこでくくって表す」1カップ＝100ｌ ⠰⠶⠼⠁⠡⠂⠠⠭⠶⠒⠒⠶⠼⠁⠚⠚⠰⠇⠶）
-      for (let k = parts.length - 1; k > 0; k--) if (parts[k].unit && parts[k - 1].el !== undefined && parts[k - 1].el.startsWith(SIGN.NUM)) { parts[k - 1].el = '⠶' + parts[k - 1].el + parts[k].el + '⠶'; parts.splice(k, 1); }
+      for (let k = parts.length - 1; k > 0; k--) if (parts[k].unit && parts[k - 1].el !== undefined && parts[k - 1].el.startsWith(SIGN.NUM)) {
+        // 3.6 × 10⁶ J は 3.6 から（⠶⠼⠉⠂⠋⠡⠼⠁⠚⠘⠼⠋⠰⠠⠚⠶）
+        let f = k - 1;
+        if (f >= 2 && /^⠼⠁⠚⠘/.test(parts[f].el) && parts[f - 1].op === '⠡' && parts[f - 2].el !== undefined && parts[f - 2].el.startsWith(SIGN.NUM)) f -= 2;
+        const g = parts.slice(f, k + 1).map(p => p.el !== undefined ? p.el : p.op).join('');
+        parts.splice(f, k + 1 - f, { el: '⠶' + g + '⠶' }); k = f;
+      }
       return parts.map(p => p.el !== undefined ? p.el : p.op).join('');
     }
     let body = expr();
@@ -2903,15 +2911,19 @@
     }
     // 単位つきの数の計算（93.3 km + 100 km = 193.3 km、1 kcal = 4.184 kJ、2.0m×2.0m）は1つの式にして、単位は外字符で書く
     // （手引 第8章 理科：Ｖ＝８ｃｍ２×４ｃｍ＝３２ｃｍ３。式の中の単位は印 \ue0ee 単位 \ue0ed）
-    { const UX = '(?:[kMGm]?[ΩΩ]|' + UNIT_EXPR + '|kcal|kWh|ppm|dB|mL|dL|kL)';
-      const NU = '[0-9]+(?:[.．][0-9]+)?[ 　]?' + UX;
+    { const UX = '(?:[kMGm]?[ΩΩ]|℃|atm|kcal|kWh|ppm|dB|mL|dL|kL|' + UNIT_EXPR + ')';
+      // 数（10 の累乗の付いた 3.6 × 10⁶ も）＋単位
+      const NU = '[0-9]+(?:[.．][0-9]+)?(?:[ 　]*[×][ 　]*10[⁰¹²³⁴-⁹⁻]+)?[ 　]?' + UX;
       const CH = new RegExp('(?<![0-9A-Za-z.．])' + NU + '(?:[ 　]*[+＋×÷=＝≒<>≦≧−][ 　]*' + NU + ')+(?![0-9A-Za-z²³⁻ΩΩ])', 'g');
       let m2;
       while ((m2 = CH.exec(text))) {
-        const a = m2.index, b = a + m2[0].length;
+        let a = m2.index; const b = a + m2[0].length;
+        // 前の「v = 」「W = Fs = 」「ΔT = 」も同じ式（速度 v = 72 km/h = 20 m/s）
+        const pre = /(?:^|[^0-9A-Za-zα-ωΑ-Ω])((?:[A-Za-zα-ωΑ-ΩΔ][A-Za-z0-9α-ω]{0,3}[ 　]*[=＝][ 　]*)+)$/.exec(text.slice(Math.max(0, a - 40), a));
+        if (pre) a -= pre[1].length;
         if (spans.some(sp => !sp.unit && (sp.start < a || sp.end > b) && sp.start < b && a < sp.end)) continue; // ほかの式とまたがるものはそのまま
         const us = [];
-        const raw = m2[0].replace(new RegExp('([0-9])[ 　]?(' + UX + ')(?=$|[ 　]*[+＋×÷=＝≒<>≦≧−])', 'g'), (x, d, u) => { us.push(u); return d + '\ue0ee' + u.replace(/Ω/g, 'Ω') + '\ue0ed'; });
+        const raw = (pre ? pre[1] : '') + m2[0].replace(new RegExp('([0-9⁰¹²³⁴-⁹])[ 　]?(' + UX + ')(?=$|[ 　]*[+＋×÷=＝≒<>≦≧−])', 'g'), (x, d, u) => { us.push(u); return d + '\ue0ee' + u.replace(/Ω/g, 'Ω') + '\ue0ed'; });
         if (!us.length) continue;
         // 大文字1字の単位だけの式（3V = 2A）は文字の式のこともあるので、2字以上の単位か Ω のあるときだけ（3V = 30Ω × 0.1A：手引 第8章第4節）
         if (us.every(u => /^[A-Z]$/.test(u)) && !/[ 　]/.test(m2[0].replace(/[ 　]*[+＋×÷=＝≒<>≦≧−][ 　]*/g, ''))) continue;
@@ -3296,7 +3308,10 @@
         const j = w.indexOf('⠶', i + 1); const inner = w.slice(i + 1, j).join('');
         // 単位を含む関係式の数と単位（⠶⠼⠉⠰⠠⠧⠶ 3V。手引 第8章第4節）：数のあとに単位の印を付けて読む（書くときにまた ⠶ でくくる）
         const q = /^⠼([⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+(?:⠂[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+)?)⠰(.+)$/.exec(inner);
-        if (q) { const u = unitFromCells(q[2]); if (u && (UNIT_FULL_RE.test(u) || SIMPLE_UNIT_RE.test(u) || /^(?:[kMGmμ]?Ω|℃|°|[mdk]?l)$/.test(u))) { i = j + 1; return Array.from(q[1]).map(x => x === '⠂' ? '.' : REV_DIGIT[x]).join('') + '\ue0ee' + u + '\ue0ed'; } }
+        if (q) { const u = unitFromCells(q[2]); if (u && (UNIT_FULL_RE.test(u) || SIMPLE_UNIT_RE.test(u) || UNIT_ANY_RE.test(u))) { i = j + 1; return Array.from(q[1]).map(x => x === '⠂' ? '.' : REV_DIGIT[x]).join('') + '\ue0ee' + u + '\ue0ed'; } }
+        // 10 の累乗の付いた数と単位（⠶⠼⠉⠂⠋⠡⠼⠁⠚⠘⠼⠋⠰⠠⠚⠶ 3.6 × 10⁶ J）
+        const qe = /^⠼([⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+(?:⠂[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+)?)⠡⠼⠁⠚⠘⠼([⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+)⠰(.+)$/.exec(inner);
+        if (qe) { const u = unitFromCells(qe[3]); if (u && (UNIT_FULL_RE.test(u) || SIMPLE_UNIT_RE.test(u) || UNIT_ANY_RE.test(u))) { i = j + 1; const dg = x => Array.from(x).map(c => c === '⠂' ? '.' : REV_DIGIT[c]).join(''); return dg(qe[1]) + '×10' + Array.from(dg(qe[2])).map(x => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+x]).join('') + '\ue0ee' + u + '\ue0ed'; } }
         const qk = /^⠼([⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+(?:⠂[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+)?)([^⠰⠼⠀].*)$/.exec(inner);
         if (qk && !/[⠼⠰⠀]/.test(qk[2])) { const k = brailleToKana(qk[2]), kk = (typeof k === 'string' ? k : k.kana); if (/^[ァ-ヺー]+$/.test(kk)) { i = j + 1; return Array.from(qk[1]).map(x => x === '⠂' ? '.' : REV_DIGIT[x]).join('') + '\ue0ee' + kk + '\ue0ed'; } }
         // 語と単位（⠶でんあつ⠀⠰⠠⠧⠶ 電圧［V］）

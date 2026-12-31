@@ -88,11 +88,16 @@ function decode(cells) {
         let k = 1, d = '';
         while (k < inner.length && (DIG[inner[k]] || (inner[k] === '⠂' && DIG[inner[k + 1]]))) { d += inner[k] === '⠂' ? '.' : DIG[inner[k]]; k++; }
         const v = [d];
+        // 10 の累乗の付いた数（3.6 × 10⁶ J ⠶⠼⠉⠂⠋⠡⠼⠁⠚⠘⠼⠋⠰⠠⠚⠶）
+        if (inner[k] === '⠡' && inner[k + 1] === '⠼' && inner[k + 2] === '⠁' && inner[k + 3] === '⠚' && inner[k + 4] === '⠘' && inner[k + 5] === '⠼') {
+          k += 6; let e = ''; while (DIG[inner[k]]) e += DIG[inner[k++]]; v.push('×', '10', '^', e);
+        }
         if (d && inner[k] === '⠰') {
           k++; let ok = true;
           while (k < inner.length && ok) {
             if (inner[k] === '⠠' && LET[inner[k + 1]]) { v.push(LET[inner[k + 1]].toUpperCase()); k += 2; }
             else if (inner[k] === '⠨' && inner[k + 1] === '⠺') { v.push('Ω'); k += 2; }
+            else if (inner[k] === '⠙' && inner[k + 1] === '⠠' && inner[k + 2] === '⠉' && k + 3 === inner.length) { v.push('℃'); k += 3; } // ℃ 外ｄ大ｃ（手引 第8章第4節）
             else if (LET[inner[k]]) v.push(LET[inner[k++]]);
             else if (inner[k] === '⠌') { v.push('/'); k++; } else if (inner[k] === '⠄') { v.push('·'); k++; }
             else if (inner[k] === '⠣' || inner[k] === '⠩') { v.push('^', inner[k] === '⠣' ? '2' : '3'); k++; }
@@ -189,11 +194,14 @@ function printTokens(text) {
   // 上の横線の付いた字（Ā）は字＋横線、文字の前に書いた矢印（→a）と文字の上の矢印（a⃗）はベクトル：字＋矢印
   t = t.replace(/[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ]/g, c => c.normalize('NFD')).replace(/\u0305/g, '\u0304').replace(/(^|[ 　|(（,，=＝+＋\-−])→([A-Za-z]{1,2})(?![A-Za-z0-9(₀-₉])/g, '$1$2⃗');
   t = t.replace(/⋅/g, '·').replace(/∬/g, '∫∫').replace(/∭/g, '∫∫∫').replace(/\.\.\./g, '…').replace(/⋯/g, '…').replace(/≤/g, '≦').replace(/≥/g, '≧').replace(/∑/g, 'Σ');
+  // ことばの式の語（（デンアツ）・（デンアツ V））は1つの〈ことば〉（点字の第1カッコ ⠶…⠶）
+  t = t.replace(/[（(][^（）()]*[ァ-ヺ][^（）()]*[）)]/g, '〓');
   const r = [];
   const A = Array.from(t);
   for (let k = 0; k < A.length; k++) {
     const c = A[k];
     if (c === ' ') continue;
+    if (c === '〓') { r.push('〈ことば〉'); continue; }
     if (/[0-9]/.test(c)) { let d = c; while (k + 1 < A.length && (/[0-9]/.test(A[k + 1]) || (A[k + 1] === '.' && /[0-9]/.test(A[k + 2] || '')) || (A[k + 1] === ',' && /^[0-9]{3}(?![0-9])/.test(A.slice(k + 2, k + 6).join(''))))) { k++; if (A[k] !== ',') d += A[k]; } r.push(d); continue; }
     if (SUPC[c] !== undefined) { r.push('^'); let x = ''; while (SUPC[A[k]] !== undefined) x += SUPC[A[k++]]; k--; r.push(...(x.match(/[0-9]+|./g))); continue; }
     if (SUBC[c] !== undefined) { r.push('_'); let x = ''; while (SUBC[A[k]] !== undefined) x += SUBC[A[k++]]; k--; r.push(...(x.match(/[0-9]+|./g))); continue; }
