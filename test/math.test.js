@@ -247,6 +247,9 @@ const { getTokenizer, engine: E } = require('./harness');
     ['E[X]', '⠰⠠⠑⠠⠷⠠⠭⠾⠄', '期待値 E[X]'],
     ['p ⇒ q', '⠰⠏⠀⠒⠒⠕⠀⠰⠟', '⇒ は ⠒⠒⠕（対照表 41。写像の矢印 ⠒⠕ にしない）'],
     ['∀x P(x)', '⠰⠭⠀⠰⠠⠏⠦⠭⠴', 'P(x) を日本語のカッコにしない'],
+    ['∬_D f dxdy', '⠰⠮⠮⠰⠠⠙⠋⠙⠭⠙⠽', '二重積分は ⠮ を重ねる。dxdy は英単語でない'],
+    ['arg z = π/4', '⠰⠁⠗⠛⠵⠒⠒⠷⠈⠏⠌⠼⠙⠾', 'arg は関数の名前'],
+    ['ℤ/nℤ', '⠰⠷⠸⠠⠵⠌⠝⠸⠠⠵⠾', '剰余類の nℤ を分母の外に出さない'],
   ]) { const c = cells(src); assert.ok(c.endsWith(want), why + ': ' + c); n++; }
   for (const c of ['⠰⠛⠂⠋⠦⠭⠴⠒⠒⠛⠦⠋⠦⠭⠴⠴', '⠰⠈⠽⠂⠈⠋', '⠰⠙⠑⠞⠦⠘⠞⠠⠁⠴⠒⠒⠼⠚', '⠰⠳⠳⠁⠢⠃⠳⠳⠖⠖⠳⠳⠁⠳⠳⠢⠳⠳⠃⠳⠳', '⠰⠠⠑⠠⠷⠠⠭⠾⠄']) { const k = E.brailleToKana(c); assert.ok(/^⟮[^⟯]+⟯$/.test(k.replace(/\ue0f0/g, '')), '数式として読み戻す: ' + c + ' → ' + k); n++; }
   console.log(`math: all passed (${n})`);
