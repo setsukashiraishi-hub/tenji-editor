@@ -4304,7 +4304,7 @@
         if (pm && run.length > 3) { name = pm[1]; part = pm[2]; }
         // （の・を・に で始まる並び「のほか」は、あとに 議員・さん・氏 などか（ が続くときだけ名）
         const title = nxt && /^(議員|さん|氏|様|さま|先生|委員|会長|理事|選手|監督|代表|君|くん|ちゃん|（|\()/.test(nxt.surface_form);
-        if (name.length >= 2 && name.length <= 4 && /[こみえよのかなりほねきやゆ]$/.test(name) && !/^(さん|ちゃん|くん|さま|たち|ども|ら)/.test(name) && (!/^[のをにへとでが]/.test(name) || title) &&
+        if (name.length >= 2 && name.length <= 4 && /[こみえよのかなりほねきやゆ]$/.test(name) && !/^(さん|ちゃん|くん|さま|たち|ども|ら)/.test(name) && (!/^[のをにへとでがはもや]/.test(name) || title) &&
           (!nxt || /^[\p{Script=Han}（(、。「」・\s　]/u.test(nxt.surface_form) || part)) {
           const rd = toKatakana(name);
           const nt = [{ ...n, surface_form: name, basic_form: name, pos: '名詞', pos_detail_1: '固有名詞', pos_detail_2: '人名', pos_detail_3: '名', conjugated_type: '*', conjugated_form: '*', word_type: 'KNOWN', reading: rd, pronunciation: rd }];
@@ -6306,12 +6306,13 @@
     return false;
   }
   // 比べる言い方の述語（〜の方が 安い・利口だ・孤独だ・高かった）：形容詞の終わる形、形容動詞＋だ・です・な・で
-  function predAdj(n2, n3) {
+  function predAdj(n2, n3, n4) {
     if (!n2) return false;
     if (n2.pos === '形容詞' && n2.pos_detail_1 === '自立' && !/テ接続/.test(n2.conjugated_form || '') && !(/く$/.test(n2.surface_form) && n3 && n3.pos === '動詞')) return true;
     if (n2.pos === '名詞' && n2.pos_detail_1 === '形容動詞語幹' && n3 && /^(だ|です|な|だっ|でし|で|じゃ|。|なら|だろ|でしょ|とも|と|かも|だけ)$/.test(n3.surface_form)) return true;
     // 「夜の方が活動的」「こちらの方が効果的です」：名詞＋的 の述語
-    if (n2.pos === '名詞' && n3 && n3.surface_form === '的' && n3.pos_detail_1 === '接尾') return true;
+    // （「ひとり親の方が経済的に自立し」の 〜的に・〜的な は述語でない：人）
+    if (n2.pos === '名詞' && n3 && n3.surface_form === '的' && n3.pos_detail_1 === '接尾' && !(n4 && /^(に|な)$/.test(n4.surface_form))) return true;
     // 「濃いめの方が◎」：評価の印
     if (/^(?:[◎○◯]|ニジューマル)$/.test(n2.surface_form)) return true;
     return false;
@@ -6747,7 +6748,7 @@
       // （助詞が続く「雨水が下水管に流れ込む」は アマミズ：点字データ アマミズガ 41・ウスイガ 7）
       if (surf === '雨水' && /^(ます|桝|枡|管|タンク|貯留|浸透|排水|処理|幹線|ポンプ|流出|利用|対策)/.test(n1 ? n1.surface_form : '')) return R('ウスイ', 'アマミズ');
       // 「汚水と雨水を別々の管で流す分流式」「雨水は雨水管を経由して」：汚水 と並べた下水道のことば・雨水管 のある文の 雨水 も ウスイ（つくば市の広報の点字）
-      if (surf === '雨水' && /(汚水|分流式|合流式|雨水管)/.test(tokens.slice(Math.max(0, i - 6), i + 8).map(x => x.surface_form).join(''))) return R('ウスイ', 'アマミズ');
+      if (surf === '雨水' && /(汚水|分流式|合流式|雨水管|下水道)/.test(tokens.slice(Math.max(0, i - 6), i + 8).map(x => x.surface_form).join(''))) return R('ウスイ', 'アマミズ');
       // 「（全5回）木午前10：00」「月・木午後」：曜日の1字のあとが 午前・午後 なら曜日の読み（広報なごや区版の点字 モク ゴゼン）
       if (/^[月火水木金土日]$/.test(surf) && n1 && /^(午前|午後)$/.test(n1.surface_form) && (!p1 || p1.pos === '記号' || /^[\s　]+$/.test(p1.surface_form) || /^[・、）)]$/.test(p1.surface_form))) { t._wkDai = true; return R(WEEKDAY[surf], null, { brk: true }); }
       // 「普段は入れないところ」「同伴で入れるトイレ」：を のない文で、場所を言う語の前の 入れる・入れない は 入る の可能（ハイレル。広報なごやの点字）
@@ -7596,7 +7597,7 @@
     // 「その方が早い」のように比べるとき（ソノ ホーガ 205：45）と、方向の「〜の方へ」は ホー
     if (surf === '方' && p1 && p1.pos === '連体詞' && /^(あの|この|その|どの)$/.test(p1.surface_form) && n1) {
       const n2 = tokens[i + 2], n1s = n1.surface_form;
-      if (n1s === 'へ' || (n1s === 'が' && !(n2 && /^(いらっしゃ|おっしゃ|お見え|おいで|来|言|話|書|お書き|お話)/.test(n2.surface_form)) && (p1.surface_form !== 'あの' || predAdj(n2, tokens[i + 3]) || cmpAfterGa(n2, tokens[i + 3])))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'] };
+      if (n1s === 'へ' || (n1s === 'が' && !(n2 && /^(いらっしゃ|おっしゃ|お見え|おいで|来|言|話|書|お書き|お話)/.test(n2.surface_form)) && (p1.surface_form !== 'あの' || predAdj(n2, tokens[i + 3], tokens[i + 4]) || cmpAfterGa(n2, tokens[i + 3])))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'] };
       if (/^(は|の|に|を|も|と|から|が|で|には|にも|とは)$/.test(n1s)) return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'] };
     }
     // 「そういう方が多かった」「こういう方は」：そういう・こういう・ああいう・どういう のあとの 方 は、多い・少ない・いる・は・の などなら人（ひろしま県民だより ソー イウ カタガ）。
@@ -7707,7 +7708,7 @@
       // 比べる言い方（馬の方が利口だ、前者の方が安い、絵の方を選ぶ）はホー。人や団体のあとでは、より・ずっと などがあるときだけ
       const n3 = tokens[i + 3];
       const sent = tokens.slice(Math.max(0, i - 12), i).map(x => x.surface_form).join('');
-      const cmpP = n1 && /^(が|は|も)$/.test(n1.surface_form) && (predAdj(n2, n3) || cmpAfterGa(n2, n3));
+      const cmpP = n1 && /^(が|は|も)$/.test(n1.surface_form) && (predAdj(n2, n3, tokens[i + 4]) || cmpAfterGa(n2, n3));
       const choose = n1 && n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採|使|買)/.test(n2.surface_form);
       const orgX = org && p2s !== '人';
       // 「先生の方を見ながら」「子どもの方へ歩いて」：見る向き・動く向きは人のあとでも ホー。「君の方が叔母さんより」：あとに より があれば比べる ホー
@@ -7832,7 +7833,7 @@
         (n1 && n1.surface_form === 'が' && /^(多い|多く|多かっ|少ない|少なく|少なかっ|いる|い|いらっしゃ|おられ|おら)$/.test(n2.surface_form) && !/より|むしろ/.test(tokens.slice(Math.max(0, i - 10), i + 6).map(x => x.surface_form).join(''))));
       // 「〜を云う方は嫌いです」（は のあと）は人。は のときは より などで比べているときだけ ホー
       const cmpWa = n1 && n1.surface_form === 'は' && /より|ずっと|はるかに|むしろ/.test(tokens.slice(Math.max(0, i - 10), i + 6).map(x => x.surface_form).join(''));
-      if (!ppl && n1 && (((n1.surface_form === 'が' || cmpWa) && (predAdj(n2, tokens[i + 3]) || cmpAfterGa(n2, tokens[i + 3]))) || (n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採)/.test(n2.surface_form))) &&
+      if (!ppl && n1 && (((n1.surface_form === 'が' || cmpWa) && (predAdj(n2, tokens[i + 3], tokens[i + 4]) || cmpAfterGa(n2, tokens[i + 3]))) || (n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採)/.test(n2.surface_form))) &&
         !(p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || ''))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
       if (p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || '')) return { surface: p1.surface_form + '方', kana: 'カタ', options: ['カタ', 'ホー'] };
       return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'], brk: true };
@@ -7848,7 +7849,7 @@
         (n1 && /^(が|は|も)$/.test(n1.surface_form) && /^(大き|小さ|高|低|多|少な|長|短|早|遅|近|遠|重|軽|広|狭|強|弱|新し|古|安|濃|薄|太|細|明る|暗|うるさ|若|深|浅|厚|硬|固|速|大きかっ|小さかっ)い$/.test(p1.surface_form) &&
           ((p2 && /^(が|の)$/.test(p2.surface_form) && tokens[i - 3] && !/(者|人|方|さん|様|先生|男|女|子)$/.test(tokens[i - 3].surface_form) &&
             // 「重症化リスクの高い方が入院」「所得の低い方は」：人の性質（リスク・年齢・所得 など）の 高い・低い 方 は、あとに比べる述語（有利だ・よい）がなければ人（カタ。ひろしま県民だより）
-            !(/(リスク|可能性|危険性|必要性|必要度|年齢|年令|学年|介護度|等級|所得|収入|関心|意欲|意識|重症度|緊急性|優先度|支援度)$/.test(tokens[i - 3].surface_form) && !(n2 && (predAdj(n2, tokens[i + 3]) || cmpAfterGa(n2, tokens[i + 3]))))) || /より/.test(tokens.slice(Math.max(0, i - 10), i + 12).map(x => x.surface_form).join('')) ||
+            !(/(リスク|可能性|危険性|必要性|必要度|年齢|年令|学年|介護度|等級|所得|収入|関心|意欲|意識|重症度|緊急性|優先度|支援度)$/.test(tokens[i - 3].surface_form) && !(n2 && (predAdj(n2, tokens[i + 3], tokens[i + 4]) || cmpAfterGa(n2, tokens[i + 3]))))) || /より/.test(tokens.slice(Math.max(0, i - 10), i + 12).map(x => x.surface_form).join('')) ||
             // 「（新しい資格確認書が届いたら、）古い方は破棄する」：前が文の切れ目で、人を言う 若い などでないもの（若い方・お若い方 は人）
             (!/^若い$/.test(p1.surface_form) && (!p2 || /^[、。「」（）\s　]$/.test(p2.surface_form)) && n1.surface_form !== 'も'))) ||
         // 「県内の幹線網の中では遅い方であった」：〜い方である・〜い方だ（その傾向がある）
