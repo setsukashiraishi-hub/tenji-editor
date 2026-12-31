@@ -3909,6 +3909,31 @@
     tokens = dropRubyParens(splitMarks(tokens));
     const res = [];
     for (let i = 0; i < tokens.length; i++) {
+      // 「うわっ」「ふふっ」「えへへ」「きゃあああ」「えぇ」：前後が記号・文の切れ目のひらがなだけの短い並びで、小さい字・っ で終わるか
+      // 同じ字をくり返すものは、感動詞1語（ウワッ・フフッ・エヘヘ。ウ ワッ と区切ったり へ を エ と読んだりしない）
+      {
+        const isEdge = x => !x || x.pos === '記号' || /^[\s　、。！？!?…‥「」『』（）()―－〜～♪☆★♡♥]+$/.test(x.surface_form);
+        if (isEdge(res[res.length - 1]) && /^[ぁ-ゖ]+$/.test(tokens[i].surface_form)) {
+          let j = i, sf = '';
+          while (j < tokens.length && j < i + 5 && /^[ぁ-ゖー]+$/.test(tokens[j].surface_form)) { sf += tokens[j].surface_form; j++; }
+          const rep = /^(.)(\1)+[っッぁぃぅぇぉ]?$|^(..)(\3)+[っぁぃぅぇぉ]?$|^(.)(.)\6+[っ]?$/.test(sf) || /([あいうえおぁぃぅぇぉ])\1{1,}$/.test(sf);
+          if (j - i >= 2 && sf.length <= 7 && isEdge(tokens[j]) && (/[っぁぃぅぇぉゃゅょゎ]$/.test(sf) || rep) && !/^(です|ます|でした|ました|だった|でしょ|ません|ではない|じゃない|だよ|だね|かな|よね|ので|から|けど|のに|ても|でも|ってば|ったら|って|たっ|だっ|ちゃっ|しまっ|いっ|おっ|そうっ)$/.test(sf) && !tokens.slice(i, j).some(x => /^(動詞|形容詞|助動詞)$/.test(x.pos) && x.surface_form.length >= 2 && !/っ$/.test(x.surface_form))) {
+            const rd = toKatakana(sf);
+            res.push({ ...tokens[i], surface_form: sf, basic_form: sf, pos: '感動詞', pos_detail_1: '*', pos_detail_2: '*', conjugated_form: '*', reading: rd, pronunciation: rd, word_type: 'KNOWN' });
+            i = j - 1; continue;
+          }
+        }
+        // 「熱っ！」「寒っ」「怖っ」：形容詞の語幹の漢字1字＋っ（言いさし）は アツッ・サムッ
+        const KS = { '熱': 'アツ', '暑': 'アツ', '寒': 'サム', '痛': 'イタ', '怖': 'コワ', '恐': 'コワ', '臭': 'クサ', '重': 'オモ', '遅': 'オソ', '早': 'ハヤ', '速': 'ハヤ', '高': 'タカ', '安': 'ヤス', '甘': 'アマ', '辛': 'カラ', '苦': 'ニガ', '硬': 'カタ', '固': 'カタ', '軽': 'カル', '長': 'ナガ', '汚': 'キタナ', '細': 'ホソ', '狭': 'セマ', '広': 'ヒロ', '深': 'フカ', '浅': 'アサ', '暗': 'クラ', '眩': 'マブシ', '冷': 'ツメタ', '温': 'ヌル', '危': 'アブナ', '凄': 'スゴ', '酷': 'ヒド', '旨': 'ウマ', '美味': 'ウマ', '弱': 'ヨワ', '強': 'ツヨ', '近': 'チカ', '遠': 'トオ', '多': 'オオ', '少': 'スクナ', '薄': 'ウス', '厚': 'アツ', '黒': 'クロ', '白': 'シロ', '赤': 'アカ', '青': 'アオ', '暗': 'クラ', '狡': 'ズル', '可愛': 'カワイ' };
+        const m0 = /^([一-鿿]{1,2})っ$/.exec(tokens[i].surface_form || '');
+        const kz = m0 ? KS[m0[1]] : (KS[tokens[i].surface_form] && tokens[i + 1] && tokens[i + 1].surface_form === 'っ' ? KS[tokens[i].surface_form] : null);
+        if (kz && isEdge(res[res.length - 1]) && isEdge(tokens[m0 ? i + 1 : i + 2])) {
+          const sf = m0 ? tokens[i].surface_form : tokens[i].surface_form + 'っ';
+          res.push({ ...tokens[i], surface_form: sf, basic_form: sf, pos: '感動詞', pos_detail_1: '*', pos_detail_2: '*', conjugated_form: '*', reading: kz + 'ッ', pronunciation: kz + 'ッ', word_type: 'KNOWN' });
+          if (!m0) i++;
+          continue;
+        }
+      }
       // 「すげー」「まじかー」「かわいー」「すごーい」：ひらがなのあとの長音の印 ー は前の語に続ける（スゲー。スゲ ー と区切らない）
       if (tokens[i + 1] && /^ー+[ぁ-ゖ]{0,2}$/.test(tokens[i + 1].surface_form) && /[ぁ-ゖ]$/.test(tokens[i].surface_form || '') && tokens[i].pos !== '記号' &&
         !(tokens[i + 2] && /^ー/.test(tokens[i + 2].surface_form))) {
