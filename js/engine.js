@@ -7525,7 +7525,7 @@
         if (n1 && n1.surface_form === 'の' && n2t && FORMAL.test(n2t.surface_form)) return R('コノカン', 'コノアイダ');
         if (n1 && /^[、，]$/.test(n1.surface_form)) {
           let formal = false;
-          for (let k = i + 2; k < tokens.length && k < i + 25 && !/^[。．！？]$/.test(tokens[k].surface_form); k++) if (/^(協議|検討|審議|取組|取り組み|取り組ん|実施|推進|対応|整備|調整|事業|施策|議論|経緯|推移|状況|進め|重ね|努め|図っ|図り|行っ|行い|開催|要望|要請|改善|削減|増加|減少|推移|関係機関|国|県|市|町|当局|委員会|議会|本市|本県|本町)$/.test(tokens[k].surface_form)) { formal = true; break; }
+          for (let k = i + 2; k < tokens.length && k < i + 25 && !/^[。．！？]$/.test(tokens[k].surface_form); k++) if (/^(協議|検討|審議|取組|取り組み|取り組ん|実施|推進|対応|整備|調整|事業|施策|議論|経緯|推移|状況|進め|重ね|努め|図っ|図り|行っ|行い|開催|要望|要請|改善|削減|増加|減少|推移|関係機関|国|県|市|町|当局|委員会|議会|本市|本県|本町|活動|なさ|なされ|編集|改訂|発行|刊行|実現|貢献|尽力|発展|設立|発足|継続|展開|変遷|先人|責任者|会長|理事長)$/.test(tokens[k].surface_form)) { formal = true; break; }
           if (formal) return R('コノカン', 'コノアイダ');
         }
         if (!(n1 && /^(に|から|まで)$/.test(n1.surface_form))) return R('コノアイダ', 'コノカン');
