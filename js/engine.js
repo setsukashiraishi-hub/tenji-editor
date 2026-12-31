@@ -3909,6 +3909,7 @@
     tokens = dropRubyParens(splitMarks(tokens));
     const res = [];
     for (let i = 0; i < tokens.length; i++) {
+      if (/^(あと|後)$/.test(tokens[i].surface_form) && tokens[i].pos === '名詞' && res.length && /^(この|その|あの)$/.test(res[res.length - 1].surface_form) && tokens[i + 1] && tokens[i + 1].pos === '名詞') { res.push({ ...tokens[i], afterKono: true }); continue; }
       // 「うわっ」「ふふっ」「えへへ」「きゃあああ」「えぇ」：前後が記号・文の切れ目のひらがなだけの短い並びで、小さい字・っ で終わるか
       // 同じ字をくり返すものは、感動詞1語（ウワッ・フフッ・エヘヘ。ウ ワッ と区切ったり へ を エ と読んだりしない）
       {
@@ -4627,6 +4628,8 @@
     if (/[#＃]$/.test(prev.surface_form || '') && /^[0-9０-９]/.test(t.surface_form || '')) return false;
     // およそ 3分の1：およそ のあとは区切る（数の接頭詞でも）
     if (prev.surface_form === 'およそ' && prev.pos === '接頭詞' && /^(三分|半分|[一二三四五六七八九十百千]分)/.test((t.surface_form || '') + (ctx.nextSurf || ''))) return true;
+    // 「このあと会議」「そのあとランチ」：この・その・あの＋あと のあとの名詞は区切る（コノ アト カイギ。後片付け アトカタヅケ のような1語ではない）
+    if (prev.afterKono && t.pos === '名詞' && !['接尾', '非自立'].includes(t.pos_detail_1)) return true;
     if (prev.numPrefix) return false; // 数十・何十（スー10、ナン10）
     if (ctx.attachNext) return false;
     if (t.approxSep || prev.approxSep) return false; // 概数（2・3ニチ）
