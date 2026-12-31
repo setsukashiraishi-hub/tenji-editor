@@ -193,7 +193,7 @@
     }
     let kana = text, unresolved = [], checks = [], foreign = [];
     if (state.tokenizer) {
-      const r = E.sumijiToKana(text, t => state.tokenizer.tokenize(t), { fallback: readByChar });
+      const r = E.sumijiToKana(text, t => state.tokenizer.tokenize(t), { fallback: readByChar, kyu: !!state.kyuDoc });
       kana = r.kana; unresolved = r.unresolved; checks = r.checks; foreign = r.foreign || [];
     }
     const b = E.kanaToBraille(kana);
@@ -205,7 +205,7 @@
   const lineCache = new Map();
   let lineCacheKey = '';
   function cachedConvert(text) {
-    const key = [E.configVersion ? E.configVersion() : '', state.tokenizer ? 1 : 0, state.lang || 'ja'].join('|');
+    const key = [E.configVersion ? E.configVersion() : '', state.tokenizer ? 1 : 0, state.lang || 'ja', state.kyuDoc ? 1 : 0].join('|');
     if (key !== lineCacheKey) { lineCache.clear(); lineCacheKey = key; }
     let c = lineCache.get(text);
     if (!c) {
@@ -242,6 +242,8 @@
     const old = new Map();
     (oldRows || []).forEach(r => { if (r.edited && r.src !== undefined) old.set(r.src, r); });
     if (!text.trim()) return null; // 何も入っていないときは行を作らない
+    // 旧仮名の文書（青空文庫の旧仮名の作品など）：旧仮名とはっきり分かる行が 3 行以上で、文のある行の 2 割以上なら、印のない行も旧仮名として直す
+    if (E.kyuDocScore) { const ls = text.split('\n').filter(l => /[ぁ-ゖ]/.test(l)); const n = E.kyuDocScore(text); state.kyuDoc = n >= 3 && n >= ls.length * 0.2; }
     return { lines: text.replace(/\r/g, '').split('\n'), one: src => {
       const type = state.typeMap.get(src) || autoType(src);
       const keep = old.get(src);
