@@ -42,7 +42,7 @@ const COUNTER = /^[年次丁か所ヶケ時歳人周回台枚球泊軒体話分�
   const out = []; const why = {};
   const skip = (k, w) => { why[k] = (why[k] || 0) + 1; };
   for (const [cost, surf, eng, mz, br] of rows) {
-    if (COUNTER.test(surf)) {
+    if (COUNTER.test(surf) && !process.env.NOCOUNTER) {
       const o = E.sumijiToKana('3' + surf, x => tk.tokenize(x), {}).kana.replace(/^3/, '');
       const segs0 = seg(surf, mz);
       const want = segs0 ? segs0.map(x => x.r[0] === '\u0001' ? x.r.slice(1) : lexPron(x.r)).join('') : lexPron(mz);

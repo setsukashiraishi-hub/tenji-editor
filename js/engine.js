@@ -4366,6 +4366,7 @@
       for (const n of [5, 4, 3, 2]) {
         const w = tokens.slice(i, i + n).map(x => x.surface_form).join('');
         if (i + n <= tokens.length && WORD_READ[w]) {
+          if (NUM_GUARD.has(w) && res.length && res[res.length - 1].pos_detail_1 === '数') continue;
           // 「っていう」は って（助詞。前の語に続ける）＋ いう に分ける（断わろうっていう コトワローッテ イウ）
           if (w === 'っていう') {
             res.push({ surface_form: 'って', pos: '助詞', pos_detail_1: '格助詞', pos_detail_2: '引用', reading: 'ッテ', pronunciation: 'ッテ', basic_form: 'って' });
@@ -4523,7 +4524,7 @@
     if (surf === '済' && prev && prev.pos === '名詞') return { kana: 'ズミ' };
     if (surf === '歯茎' && ((next && /^(音|破裂|摩擦|鼻音|ふるえ|側面|接近|硬|閉鎖|吸着|弾音|破擦|接近音)/.test(next.surface_form)) || (prev && /^(後部|有声|無声|前部)$/.test(prev.surface_form)))) return { kana: 'シケイ' };
     if (t.wdr) return { kana: t.wdr }; // 前後で決めた読み（何人も）
-    if (WORD_READ[surf]) return { kana: WORD_READ[surf] };
+    if (WORD_READ[surf] && !(NUM_GUARD.has(surf) && prev && prev.pos_detail_1 === '数')) return { kana: WORD_READ[surf] };
     // カタカナで書いてある語は、書いてあるとおり（ボウル → ボウル。辞書の発音 ボール にしない）
     if (/^[ァ-ヺ][ァ-ヺー]*$/.test(surf) && t.pos !== '助動詞') return { kana: surf.replace(/ヮ/g, 'ワ') };
     const R = t.reading && t.reading !== '*' ? t.reading : null;
@@ -5179,7 +5180,7 @@
     if ((/^後/.test(m[1]) || !/^(仁徳|文武|花山|冷泉|村上|白河|堀河|鳥羽|近衛|一条|二条|三条|四条|六条|高倉|亀山|伏見|花園|東山|中御門|桜町|桃園|明治|大正|昭和|平城|嵯峨|宇多|朱雀|光明|開化|安寧|安康|清和|醍醐|円融|反正|皇極|天武|元正)$/.test(m[1])) && !Object.prototype.hasOwnProperty.call(WORD_READ, m[1])) WORD_READ[m[1]] = m[2];
   }
   // 動詞の活用した形（苛つい・紐付け）：まとめた語も動詞のまま（あとの名詞と続けない）
-  const VERB_FORMS = new Set();
+  const VERB_FORMS = new Set(), NUM_GUARD = new Set();
   // 今の文章の語の読み（js/word-modern.js：Mozc と SudachiDict の辞書で読みが同じなのに、エディタの読みが違った語）。
   // 上の表にある語は上の表のまま
   (() => {
@@ -5190,6 +5191,8 @@
       if (Object.prototype.hasOwnProperty.call(WORD_READ, f[0])) continue;
       WORD_READ[f[0]] = f[1];
       if (f[2] === 'v') VERB_FORMS.add(f[0]);
+      // 助数詞の字で始まる語（日払い・月初・人食い）は、数のすぐあとでは使わない（15日払い ジューゴニチ バライ、3日朝 ミッカ アサ）
+      if (/^[年次丁時歳人周回台枚球泊軒体話分位号巻作曲列個本匹頭羽杯着足冊部度階番品点種色輪名組戦局勝敗期代等級段層社校店件通便発隻艘基機両棟戸室席票首句行字画線条項章節款円万億兆倍割日月週秒世]/.test(f[0])) NUM_GUARD.add(f[0]);
     }
   })();
   // 読みが割れる語（候補を出して、点訳者に選んでもらう）
