@@ -389,6 +389,15 @@ const { getTokenizer, engine: E } = require('./harness');
     const c = cells(src); assert.ok(c.includes(want), src + ': ' + c); n++;
     const k = E.brailleToKana(c); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, c, '往復 ' + src);
   }
+  // $ で囲まない LaTeX のコマンド（ウィキペディアの文）：\lambda_n・\log・\phi・\approx・\not =
+  assert.ok(cells('一般ディリクレ級数で\\lambda_n = nである場合').includes('⠀⠰⠈⠇⠰⠝⠒⠒⠝⠀⠐⠟⠀'), '\\lambda_n'); n++;
+  assert.ok(cells('x \\not = H(m\')なので').startsWith('⠰⠭⠨⠒⠠⠓⠦⠍⠤⠴⠀'), '\\not ='); n++;
+  assert.ok(cells('t = -\\log x で置換積分した').startsWith('⠰⠞⠒⠒⠔⠇⠕⠛⠭⠀'), '\\log'); n++;
+  // 1字の文字のダッシュ（点 A′・直線 l′）は式。英語の短縮形（don't）は外国語の語
+  for (const [src, want] of [["点A'と点B'を結ぶ", '⠰⠠⠁⠤⠀⠞⠀'], ["直線l'に平行", '⠰⠇⠤⠀⠇⠀'], ["it's 大事", '⠦⠊⠞⠄⠎⠴⠀'], ["don't です", '⠦⠙⠕⠝⠄⠞⠴⠀']]) {
+    const c = cells(src); assert.ok(c.includes(want), src + ': ' + c); n++;
+    const k = E.brailleToKana(c); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, c, '往復 ' + src);
+  }
   // lim の分数（lim のあとの式だけが分子：lim_{x→0} sin x / x）
   assert.ok(cells('lim_{x→0} sin x / x = 1').includes('⠴⠷⠎⠊⠝⠭⠌⠭⠾⠒⠒⠼⠁'), 'lim のあとの分数'); n++;
   // イオンの電荷（手引 第8章 理科 H₂SO₄ → 2H⁺ + SO₄²⁻：⠄ のあとに ⠢（＋）・⠔（－）を価数だけ並べる）を読み戻す

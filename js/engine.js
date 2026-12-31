@@ -617,13 +617,15 @@
   }
   function texMath(line) {
     if (!/\$|\\[A-Za-z(\[]/.test(line)) return line;
+    // \not = ・\not \in（否定の斜線）は ≠・∉
+    line = line.replace(/\\not\s*=/g, '≠').replace(/\\not\s*\\in(?![A-Za-z])/g, '∉').replace(/\\not\s*\\subset(?![A-Za-z])/g, '⊄');
     // LaTeX の式の中の - はマイナス記号。項の頭の -x（場合分けの行の頭・カッコや = のあと）は数学のマイナス − にして、ハイフンと区別する
     const neg = x => x.replace(/(^|[(,=\s])-(?=[0-9A-Za-zα-ω(√])/g, '$1−');
     // （$…$ の中は、短い式（$n$・$a - b$）も式として書く：印 \ue0f1 … \ue0f2 で囲み、数式の範囲を探すところで必ず式にする）
     let s = line.replace(/\$\$([^$]+)\$\$|\\\(([^]*?)\\\)|\\\[([^]*?)\\\]/g, (m, a, b, c) => ' \ue0f1' + neg(texToLinear(a || b || c).trim()) + '\ue0f2 ');
     s = s.replace(/\$([^$\n]+)\$/g, (m, a) => /[ぁ-ゖァ-ヺ一-鿿]/.test(a.replace(/\\(?:text|mbox|mathrm)\{[^{}]*\}/g, '')) || !/[\\^_=+<>]|[A-Za-z]|^\s*[-−][0-9]/.test(a) ? m : '\ue0f1' + neg(texToLinear(a).trim()) + '\ue0f2');
     // $ で囲んでいない \frac{1}{2}・\sqrt{2}・\alpha（コマンドのまとまり）
-    s = s.replace(/(?:[0-9A-Za-z^_{}()+\-=<>.,| ]*\\(?:[dt]?frac|sqrt|binom|alpha|beta|gamma|delta|theta|lambda|mu|pi|sigma|omega|times|div|pm|le|leq|ge|geq|neq|infty|int|sum|cdots|ldots|in|subset|cup|cap)\b[0-9A-Za-z^_{}()+\-=<>.,|\\ ]*)+/g, m => /\\/.test(m) ? texToLinear(m) : m);
+    s = s.replace(/(?:[0-9A-Za-z^_{}()+\-=<>.,| ]*\\(?:[dt]?frac|sqrt|binom|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|times|div|pm|mp|cdot|le|leq|ge|geq|neq|ne|not|approx|simeq|sim|equiv|infty|int|sum|prod|lim|log|ln|exp|sin|cos|tan|partial|nabla|cdots|ldots|in|notin|subset|subseteq|cup|cap|to|rightarrow|forall|exists|emptyset)(?![A-Za-z])[0-9A-Za-z^_{}()+\-=<>.,|\\ ]*)+/g, m => /\\/.test(m) ? texToLinear(m) : m);
     return s;
   }
   // ルビ（base《rb》）を辞書の読みと比べる。同じなら ''（ルビを外す）、前後の語が辞書の読みと同じなら、違う部分だけの ｜語《読み》 の形、
@@ -2002,7 +2004,7 @@
     if (letters.length >= 4) return true;
     return EN_SHORT.has(letters.toLowerCase());
   }
-  const EN_WORD_RE = new RegExp(`(?<![${LAT}0-9⟪'’\\-.])[${LAT}](?:[${LAT}'’\\-]*[${LAT}])?(?![${LAT}0-9'’\\-]|\\.[${LAT}0-9])`, 'gu');
+  const EN_WORD_RE = new RegExp(`(?<![${LAT}0-9⟪'’ʼ\\-.])[${LAT}](?:[${LAT}'’ʼ\\-]*[${LAT}])?(?![${LAT}0-9'’ʼ\\-]|\\.[${LAT}0-9])`, 'gu');
   const isUpperL = ch => ch !== ch.toLowerCase() && ch === ch.toUpperCase();
   const isLowerL = ch => ch !== ch.toUpperCase() && ch === ch.toLowerCase();
   const isEnLetter = ch => /\p{L}/u.test(ch) && (isUpperL(ch) || isLowerL(ch));
@@ -2930,6 +2932,9 @@
         for (let k = spans.length - 1; k >= 0; k--) if (spans[k].start < b && a < spans[k].end) spans.splice(k, 1);
         spans.push({ start: a, end: b, raw });
       } }
+    // 点 A'・直線 l'・メッセージ m'（1字の文字のダッシュ）：日本語が続くときは式（A′ ⠰⠠⠁⠤）。英語のアポストロフィ（don't・I'm）は字が続くので除く
+    { const PR = /(?<![A-Za-z0-9'’′])([A-Za-z])(['’′]{1,2}|″)(?=[ぁ-ゖァ-ヺ一-鿿々、。，．,)）」』 　]|$)/g; let mp;
+      while ((mp = PR.exec(text))) if (!spans.some(sp => sp.start < mp.index + mp[0].length && mp.index < sp.end)) spans.push({ start: mp.index, end: mp.index + mp[0].length, raw: mp[1] + mp[2].replace(/['’]/g, '′') }); }
     spans.sort((a, b) => a.start - b.start);
     // 式のすぐあとの単位（g = 9.8 m/s²・R = 8.31 J/(mol·K)・F = 2.0 N）は式の中の単位にする（単位を含む関係式。手引 第8章第4節）
     for (let k = 0; k + 1 < spans.length; k++) {
@@ -3508,6 +3513,8 @@
     // 「2a²+ab」：数のあとの外字符＋a〜j の文字に、累乗・演算記号が続く
     if (/^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠰[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚](?:[⠁-⠵]*)(?:[⠣⠩]|⠘⠼|[⠢⠔⠡](?:⠼|[⠁-⠵])|⠒⠒|⠌⠌)/.test(t)) return true;
     // 「a·b」「x²·x」：外字符で始まる語の中の、文字のあとの ⠄（かけ算・内積の点）。は（⠄）なら あとを区切る
+    // （英語の短縮形 don't・it's・we're・I'll の アポストロフィ ⠄ は除く：2字以上の語のあとの t・s・m・d・ll・re・ve で終わる語）
+    if (/^⠰(?:⠠?[⠁-⠵]){2,}⠄(?:⠞|⠎|⠍|⠙|⠇⠇|⠗⠑|⠧⠑)$/.test(t) || /^⠰⠠⠊⠄(?:⠍|⠇⠇|⠙|⠧⠑)$/.test(t)) return false;
     if (/^⠰[^⠀]*[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵⠣⠩⠴⠾⠕]⠄(?:[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]|⠠[⠁-⠵]|⠦|⠷)/.test(t) && /⠒⠒|⠄[⠁-⠵][^⠀]*$/.test(t)) return true;
     // 「3 = x」「2 : 3 = x : 12」：数で始まり、等号・比の記号のあとに x・y・z が続く（仮名の文に 数＋⠒⠒＋フ の形はまずない）
     if (/^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠂⠄]+(?:⠐⠂⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠂⠄]+)?(?:⠒⠒|⠐⠂)(?:[⠭⠽⠵]|⠰[⠁-⠵])/.test(t)) return true;
@@ -3894,6 +3901,8 @@
             break; // 数字のあとは仮名（H17ネン）
           }
           if (d === '⠲') { word += '.'; j++; continue; }
+          // 英語の短縮形のアポストロフィ（don't ⠰⠙⠕⠝⠄⠞・we're・I'll）：英字の語のあとの ⠄ に t・s・m・d・ll・re・ve が続いて語が終わるとき
+          if (d === '⠄' && /[A-Za-z]$/.test(word) && /^(?:⠞|⠎|⠍|⠙|⠇⠇|⠗⠑|⠧⠑)(?:⠀|$|⠲|⠂|⠰⠀|⠖)/.test(s.slice(j + 1, j + 5).join(''))) { word += "'"; j++; continue; }
           if (REV_LETTER[d]) {
             const ch = REV_LETTER[d];
             word += (capAll || capNext) ? ch.toUpperCase() : ch;
