@@ -89,7 +89,11 @@ function decode(cells) {
       if (c === '⠰' && (w[i + 1] === '⠼' || w[i + 1] === '⠦' || (w[i + 1] === '⠠' && LET[w[i + 2]]) || (LET[w[i + 1]] && !(endNum && 'abcdefghij'.includes(LET[w[i + 1]])))) && e && e.t !== 'num') { i++; const x = element(false); r = r.concat(['_'], flat(x)); continue; }
       if (c === '⠤') { r = r.concat(['′']); i++; endNum = false; continue; }
       if (c === '⠈' && w[i + 1] === '⠒' && w[i + 2] === '⠕') { r = r.concat(['⃗']); i += 3; endNum = false; continue; } // ベクトルの矢印（『複素数30講』：ベクトル OP→ ⠰⠠⠠⠕⠏⠈⠒⠕）
-      if (c === '⠈' && w[i + 1] === '⠒') { r = r.concat(['̄']); i += 2; endNum = false; continue; } // 上の横線（共役 z̄）
+      // 文字の上の記号（筑波技短テクノレポート No.8 の表、1981年の記号）：上の横線 ⠈⠉（『複素数30講』の共役 ᾱ）、上の波線 ⠈⠒、ハット ⠈⠓、上の点 ⠈⠄
+      if (c === '⠈' && w[i + 1] === '⠉') { r = r.concat(['\u0304']); i += 2; endNum = false; continue; }
+      if (c === '⠈' && w[i + 1] === '⠒') { r = r.concat(['\u0303']); i += 2; endNum = false; continue; }
+      if (c === '⠈' && w[i + 1] === '⠓') { r = r.concat(['\u0302']); i += 2; endNum = false; continue; }
+      if (c === '⠈' && w[i + 1] === '⠄') { r = r.concat(['\u0307']); i += 2; endNum = false; continue; }
       return r;
     }
     return r;
@@ -130,7 +134,7 @@ function printTokens(text) {
     .replace(/(?<![A-Za-z0-9])([₀-₉ₙₖᵣₘ]+)([CPH])([₀-₉ₙₖᵣₘ]+)/g, (m, a, k, b) => k + '(' + Array.from(a).map(c => SUBC[c]).join('') + ',' + Array.from(b).map(c => SUBC[c]).join('') + ')')
     .replace(/(?<![A-Za-z0-9.])([0-9]+|[nmk])([CP])([0-9]+|[rk])(?![A-Za-z0-9])/g, '$2($1,$3)');
   // 上の横線の付いた字（Ā）は字＋横線、文字の前に書いた矢印（→a）と文字の上の矢印（a⃗）はベクトル：字＋矢印
-  t = t.replace(/[ĀāĒēĪīŌōŪūȲȳ]/g, c => c.normalize('NFD')).replace(/(^|[ 　|(（,，=＝+＋\-−])→([A-Za-z]{1,2})(?![A-Za-z0-9(₀-₉])/g, '$1$2⃗');
+  t = t.replace(/[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏᾱŶŷ]/g, c => c.normalize('NFD')).replace(/\u0305/g, '\u0304').replace(/(^|[ 　|(（,，=＝+＋\-−])→([A-Za-z]{1,2})(?![A-Za-z0-9(₀-₉])/g, '$1$2⃗');
   t = t.replace(/⋅/g, '·').replace(/∬/g, '∫∫').replace(/∭/g, '∫∫∫').replace(/\.\.\./g, '…').replace(/⋯/g, '…').replace(/≤/g, '≦').replace(/≥/g, '≧').replace(/∑/g, 'Σ');
   const r = [];
   const A = Array.from(t);
