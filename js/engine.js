@@ -3919,7 +3919,7 @@
           while (j < tokens.length && j < i + 5 && /^[ぁ-ゖー]+$/.test(tokens[j].surface_form)) { sf += tokens[j].surface_form; j++; }
           const rep = /^(.)(\1)+[っッぁぃぅぇぉ]?$|^(..)(\3)+[っぁぃぅぇぉ]?$|^(.)(.)\6+[っ]?$/.test(sf) || /([あいうえおぁぃぅぇぉ])\1{1,}$/.test(sf);
           if (j - i >= 2 && sf.length <= 7 && isEdge(tokens[j]) && (/[っぁぃぅぇぉゎ]$/.test(sf) || rep) && !/^(です|ます|でした|ました|だった|でしょ|ません|ではない|じゃない|だよ|だね|かな|よね|ので|から|けど|のに|ても|でも|ってば|ったら|って|たっ|だっ|ちゃっ|しまっ|いっ|おっ|そうっ)$/.test(sf) && !tokens.slice(i, j).some(x => /^(動詞|形容詞|助動詞)$/.test(x.pos) && x.surface_form.length >= 2 && !/っ$/.test(x.surface_form))) {
-            const rd = toKatakana(sf);
+            const rd = toKatakana(sf).replace(/([オコゴソゾトドノホボポモヨロョォ])ウ/g, '$1ー').replace(/([クグスズツヌフブプムユルュゥ])ウ/g, '$1ー');
             res.push({ ...tokens[i], surface_form: sf, basic_form: sf, pos: '感動詞', pos_detail_1: '*', pos_detail_2: '*', conjugated_form: '*', reading: rd, pronunciation: rd, word_type: 'KNOWN' });
             i = j - 1; continue;
           }
