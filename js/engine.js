@@ -2230,7 +2230,7 @@
     if (els.some((e, k) => k && e === els[k - 1]) && !/[₀-₉⁺⁻]/.test(body)) return false; // 同じ元素が続く F6F（飛行機の型番）は化学式にしない
     if (/^[A-GI-MO-Z]2[A-Z]$/.test(body)) return false; // V2H・B2C（〜 to 〜 の略）は化学式にしない（H2O・H2S・N2O は化学式）
     // 「NaCl水溶液」「HClを加える」「NaOH」：数のない式でも、2つ以上の元素記号で、2字の元素記号（Na・Cl）を含むものは化学式（手引の理科：化学式は化学式の点字で書く）
-    if (els.length >= 2 && els.length <= 4 && els.some(e => e.length === 2) && /^(?:[A-Z][a-z]?)+$/.test(body) && !/^(HeLa|NaN|LiPo|BiCo|ScAn|InSb)$/.test(body)) return true;
+    if (els.length >= 2 && els.length <= 4 && els.some(e => e.length === 2) && /^(?:[A-Z][a-z]?)+$/.test(body) && !/^(HeLa|NaN|LiPo|BiCo|ScAn|InSb)$/.test(body) && !/^[A-Z]{2,}s$/.test(body)) return true; // PCs・ICs（英語の複数）は除く
     return /[₀-₉⁺⁻]/.test(body) || (els.length >= 2 && /[A-Za-z)][0-9]/.test(body)); // H₂O・CO2・H2SO4・Na⁺（A4・B5 は化学式にしない）
   };
   function chemBraille(raw) {
