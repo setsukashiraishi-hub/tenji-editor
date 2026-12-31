@@ -393,6 +393,8 @@ const { getTokenizer, engine: E } = require('./harness');
   assert.ok(cells('一般ディリクレ級数で\\lambda_n = nである場合').includes('⠀⠰⠈⠇⠰⠝⠒⠒⠝⠀⠐⠟⠀'), '\\lambda_n'); n++;
   assert.ok(cells('x \\not = H(m\')なので').startsWith('⠰⠭⠨⠒⠠⠓⠦⠍⠤⠴⠀'), '\\not ='); n++;
   assert.ok(cells('t = -\\log x で置換積分した').startsWith('⠰⠞⠒⠒⠔⠇⠕⠛⠭⠀'), '\\log'); n++;
+  // 循環小数 0.999… = 1（… のあとの等号も式）
+  assert.ok(cells('0.999… = 1 は正しい。').startsWith('⠼⠚⠂⠊⠊⠊⠂⠂⠂⠒⠒⠼⠁⠀'), '0.999… = 1'); n++;
   // 母音のない文字の積（xyx・xyz）と abc は英単語でなく式（擬逆行列 xyx = x）
   eq(cells('xyx = x'), '⠰⠭⠽⠭⠒⠒⠭', 'xyx = x'); eq(cells('abc = 6'), '⠰⠁⠃⠉⠒⠒⠼⠋', 'abc = 6');
   assert.ok(!/⠒⠒/.test(cells('set = 3')), 'set は英単語'); n++;
