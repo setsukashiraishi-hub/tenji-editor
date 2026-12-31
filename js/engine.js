@@ -7589,7 +7589,7 @@
       if ((a1 && a1.surface_form === '・' && a2 && /^高/.test(a2.surface_form)) || (b1 && b1.surface_form === '・' && b2 && /^(小|中|小学)$/.test(b2.surface_form))) return { surface: '中', kana: 'チュー', options: ['チュー', 'ナカ'] };
     }
     // 人名や学位のあとの 博士 はハクシ（那珂通世博士 ナカ ミチヨ ハクシ、文学博士、博士課程。日本点字委員会：ハクシ 205・ハカセ 1）。ふだんはハカセ
-    if (surf === '博士' && t.pos === '名詞' && ((p1 && (p1.pos_detail_2 === '人名' || p1.nameWord || /学$/.test(p1.surface_form))) || (n1 && /^(課程|号|論文|研究員|前期|後期|学位)/.test(n1.surface_form)))) return { surface: '博士', kana: 'ハクシ', options: ['ハクシ', 'ハカセ'] };
+    if (surf === '博士' && t.pos === '名詞' && ((p1 && (p1.pos_detail_2 === '人名' || p1.nameWord || /学$/.test(p1.surface_form) || (/^[ァ-ヺー]{2,}$/.test(p1.surface_form) && !/^(お天気|クイズ|ゲーム|カブトムシ|クワガタ|ロボット|キノコ|サカナ|ムシ|コンピューター|ラーメン)$/.test(p1.surface_form)))) || (n1 && /^(課程|号|論文|研究員|前期|後期|学位)/.test(n1.surface_form)))) return { surface: '博士', kana: 'ハクシ', options: ['ハクシ', 'ハカセ'] };
     // 動詞のあとの「方」は人（希望する方は → キボー スル カタワ）
     if (surf === '方' && p1 && (p1.pos === '動詞' || p1.pos === '助動詞') && (t.pos_detail_1 === '非自立' || t.pos_detail_1 === '接尾')) {
       // 「読み方」（動詞の連用形＋方）は続けてカタ。「行ける方」「していない方」（人）は区切ってカタ。「した方がよい」（比べる）はホー
