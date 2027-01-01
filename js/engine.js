@@ -3409,7 +3409,9 @@
       // 1語でも、英単語なら外国語引用符（略語・単位は外字符のまま）
       .split(/(⟪[^⟫]*⟫)/).map((q, j) => j % 2 ? q : q.replace(EN_WORD_RE, w => enQuoteWord(w) ? '⟪' + w + '⟫' : w)).join('')).join('');
     // 前の行から続くアドレスの印 ↪ は、記号の読み替えで矢印にならないように先に置き換える
-    const s = Array.from(normalizeInput(toKatakana(normalizeChars(line.replace(/⟬↪/g, '⟬\ue0f2').replace(/⟪↪/g, '⟪\ue0f3').replace(/↩⟫/g, '\ue0f4⟫')))));
+    // 式の中の太字の大文字（𝐕：点字 ⠸⠠⠧ から読んだもの）は、文字をそろえる直しで V にしない（\ue0c1＋字 にして、あとで戻す）
+    const bold = x => x.replace(/⟮[^⟯]*⟯/g, m => m.replace(/[\u{1d400}-\u{1d419}]/gu, c => '\ue0c1' + String.fromCharCode(0x41 + c.codePointAt(0) - 0x1d400)));
+    const s = Array.from(normalizeInput(toKatakana(normalizeChars(bold(line).replace(/⟬↪/g, '⟬\ue0f2').replace(/⟪↪/g, '⟪\ue0f3').replace(/↩⟫/g, '\ue0f4⟫')))).replace(/\ue0c1([A-Z])/g, (m, c) => String.fromCodePoint(0x1d400 + c.charCodeAt(0) - 0x41)));
     let out = '';
     const unknown = [];
     const bad = []; // 変換できなかった文字の、点字列での位置
