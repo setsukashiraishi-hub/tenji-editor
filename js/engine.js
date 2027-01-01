@@ -2917,7 +2917,8 @@
       }
       // 大文字が2字以上続くとき（図形の点の名前 AB・BC など）は二重大文字符 ⠠⠠（数学検定の点字：BC=4 ⠰⠠⠠⠃⠉⠒⠒⠼⠙。⠠⠠ 440：1字ずつ ⠠ 2）。
       // 1字の大文字の項がある式（V=RI、A²+AB=D²）は文字の積なので1字ずつ ⠠（文部科学省の手引：V=RI ⠰⠠⠧⠒⠒⠠⠗⠠⠊）
-      if (/[A-Z]/.test(c) && /[A-Z]/.test(s[i + 1] || '') && !capVars) {
+      // （2点の名前のベクトル OP⃗ は、文字の積の式でも ⠠⠠⠕⠏⠈⠒⠕。『線形代数30講』の点字）
+      if (/[A-Z]/.test(c) && /[A-Z]/.test(s[i + 1] || '') && (!capVars || (() => { let j = i; while (j < s.length && /[A-Z]/.test(s[j])) j++; return j - i === 2 && /^[\u20d7\u20d1]$/.test(s[j] || ''); })())) {
         let j = i; while (j < s.length && /[A-Z]/.test(s[j])) j++;
         if (!/[a-z]/.test(s[j] || '')) {
           const run = s.slice(i, j).join('').toLowerCase(); i = j; last = 'let';
