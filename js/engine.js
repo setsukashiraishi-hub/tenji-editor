@@ -787,6 +787,7 @@
       RUBY_MAP = opts && opts.rubyMap || null; RUBY_KEYS = []; PAREN_PAIRS = [];
       if (RUBY_MAP && typeof tokenize === 'function') {
         for (const [base, rb0] of RUBY_MAP) {
+          if (base[0] === '\u0003') continue;
           if (base[0] === '\u0001') { const [b, F] = base.slice(1).split('\u0002'); if (parenPairOk(b, rb0, tokenize)) PAREN_PAIRS.push([b, rb0, F || '']); continue; }
           const nr = rubyNarrow(base, rb0, tokenize, true);
           if (nr) RUBY_KEYS.push([base, new RegExp('(?<![|｜])' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![一-鿿々〆ヶ]*《)', 'g'), nr]);
@@ -1415,6 +1416,8 @@
     // かっこの読みがな（富岡宜喜(とみおかのぶき)）：同じ文書のほかの所にも出る名前は、そこにも同じ読みがなを付ける（\u0001 を頭に付けたキーで渡す）
     for (const [b, rb, F] of parenRubyPairs(T)) { const k = '\u0001' + b + '\u0002' + F; if (bad.has(k)) continue; const r0 = m.get(k); if (r0 !== undefined && r0 !== rb) { m.delete(k); bad.add(k); } else m.set(k, rb); }
     // 送り仮名が続く語（思《おも》う）は語の一部なので集めない（あとが ひらがな で、助詞でない）
+    // 行列の文書（線形代数の本）：ほかの行の AX=XA も行列の積（大文字を1字ずつ。『線形代数30講』の点字）。\u0003 のキーで渡す
+    if ((T.match(/行列|固有値|固有ベクトル|線形写像|線型写像|一次変換|線形変換|線型変換/g) || []).length >= 3) m.set('\u0003matrix', '1');
     return m;
   }
   function modernizeKana(s, full) {
@@ -3308,7 +3311,7 @@
       if (/^,[ 　]*$/.test(text.slice(a.end, b.start))) { a.raw += ','; a.end += 1; }
     }
     // 行列の文（行列 A, B について AB ≠ BA）：大文字の並びは文字の積なので1字ずつ大文字符（『線形代数30講』：⠰⠠⠁⠠⠃⠨⠒⠠⠃⠠⠁）。印 \ue0f5 を付ける
-    if (/行列|固有値|固有ベクトル|線形写像|線型写像|一次変換|線形変換|線型変換/.test(text)) for (const sp of spans) if (!sp.unit && !sp.chem && /[A-Z]{2}/.test(sp.raw)) sp.raw = '\ue0f5' + sp.raw;
+    if (/行列|固有値|固有ベクトル|線形写像|線型写像|一次変換|線形変換|線型変換/.test(text) || (RUBY_MAP && RUBY_MAP.get('\u0003matrix'))) for (const sp of spans) if (!sp.unit && !sp.chem && /[A-Z]{2}/.test(sp.raw)) sp.raw = '\ue0f5' + sp.raw;
     return spans;
   }
 
