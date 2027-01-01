@@ -747,7 +747,7 @@
       RUBY_MAP = opts && opts.rubyMap || null; RUBY_KEYS = []; PAREN_PAIRS = [];
       if (RUBY_MAP && typeof tokenize === 'function') {
         for (const [base, rb0] of RUBY_MAP) {
-          if (base[0] === '\u0001') { const [b, F] = base.slice(1).split('\u0002'); PAREN_PAIRS.push([b, rb0, F || '']); continue; }
+          if (base[0] === '\u0001') { const [b, F] = base.slice(1).split('\u0002'); if (parenPairOk(b, rb0, tokenize)) PAREN_PAIRS.push([b, rb0, F || '']); continue; }
           const nr = rubyNarrow(base, rb0, tokenize, true);
           if (nr) RUBY_KEYS.push([base, new RegExp('(?<![|｜])' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![一-鿿々〆ヶ]*《)', 'g'), nr]);
         }
@@ -758,7 +758,7 @@
     // 送り仮名が続く1字のルビ（落《お》として）は、ルビを外して送り仮名ごと読む。残すルビは ｜親字《読み》 の形にして、外した親字をあとのルビの親字に含めない
     if (typeof tokenize === 'function' && /《/.test(text)) text = rubyPrepass(String(text), tokenize);
     // 「富岡宜喜(とみおかのぶき)が対応します。…富岡宜喜相談員」：かっこの読みがなの付いた名前は、同じ文のあとの読みがなのない所も同じ読み
-    if (/[（(][ぁ-ゖー]{2,24}[）)]/.test(text)) { const pp = parenRubyPairs(String(text)); if (pp.length) text = parenRubyCarry(String(text), pp); }
+    if (/[（(][ぁ-ゖー]{2,24}[）)]/.test(text)) { const pp = parenRubyPairs(String(text)).filter(([X, rb]) => parenPairOk(X, rb, tokenize)); if (pp.length) text = parenRubyCarry(String(text), pp); }
     if (!noLabel) text = texMath(String(text || ''));
     if (!noLabel && /[０-９ａ-ｚＡ-Ｚ]/.test(text)) text = fwMath(text);
     // PDF からコピーした文字の「部首」の字（⾒・⽂ など）や互換漢字は、ふつうの漢字にする（意⾒書 → 意見書）
@@ -1317,6 +1317,8 @@
     const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     for (const x of T.matchAll(/([一-鿿々〆ヶ]{2,16})[（(]([ぁ-ゖー]{2,24})[）)]([一-鿿々〆ヶ]{0,6})/g)) {
       const K = x[1], rb = x[2];
+      // 読みがなでない ひらがなの語句（契約締結（なりすましなど））は使わない：など・する・こと などを含むもの
+      if (/など|なども|とか|する|して|した|こと|ため|から|まで|ます|です|ない|もの|よう|られ|せる|たち/.test(rb)) continue;
       let done = false;
       for (let L = Math.min(K.length, 8); L >= 3 && !done; L--) {
         const X = K.slice(-L);
@@ -1330,6 +1332,17 @@
       }
     }
     return out;
+  }
+  // かっこの読みがなが、その語の読みらしいか（頭か終わりの音が、辞書の読みと同じ。清音・濁音は同じと見る）。「対象者（こども）」のような言いかえは使わない
+  function parenPairOk(X, rb, tokenize) {
+    if (typeof tokenize !== 'function') return true;
+    let tk = null; try { tk = tokenize(X); } catch (e) { tk = null; }
+    if (!tk || !tk.length) return true;
+    const R = tk.map(t => t.reading && t.reading !== '*' ? t.reading : '').join('');
+    if (!R) return true;
+    const uv = c => String(c || '').normalize('NFD').replace(/[\u3099\u309a]/g, '');
+    const K = rb.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+    return uv(R[0]) === uv(K[0]) || uv(R[R.length - 1]) === uv(K[K.length - 1]);
   }
   function parenRubyCarry(line, pairs) {
     const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1452,13 +1465,15 @@
     // （手引 第6章 テラダ□トラヒコ□チョ・タケヒサ□ユメジ□エ。点字 カスガ ミカゲ チョ、イイダ リョースケ ヤク、マサタカ ホカ ヤク）。
     // 名字と名前のあいだの全角の空白はそのまま（日視連点字図書館ニュースの点字 ワダ□□ヒデキ□□チョ）
     const AUTH_SUF = '編著|監修|監訳|編訳|訳注|原作|作画|脚本|共著|写真|著|訳|編|絵|画|作|選';
-    if (/[著訳編修絵画作選真冊分]/.test(line)) {
+    // （PDF から1字ずつ空白をはさんで取れた文「を 営 む こ と が 著 し く」は除く）
+    if (/[著訳編修絵画作選真冊分]/.test(line) && !/(?:(?:^|[ 　])[^ 　][ 　]){6}/.test(line)) {
       const AEND = '(?=[ 　]|$|[、，,。（(／/・]|[0-9０-９])';
-      line = line.replace(new RegExp('(?<![一-鿿々ぁ-ゖァ-ヺー])([一-鿿々]{1,4}[ 　][一-鿿々ぁ-ゖァ-ヺー]{1,6}?(?:ほか|他)?)(' + AUTH_SUF + ')' + AEND, 'g'), '$1 $2')
+      // （「礼　編著」の 編 は名前でない：名前の終わりの字と 著・訳 で2字の 編著・共著・監訳 になるときは分けない）
+      line = line.replace(new RegExp('(?<![一-鿿々ぁ-ゖァ-ヺー])([一-鿿々]{1,4}[ 　][一-鿿々ぁ-ゖァ-ヺー]{1,6}?(?:ほか|他)?)(' + AUTH_SUF + ')' + AEND, 'g'), (m, a, d) => /^(?:編著|監修|監訳|編訳|訳注|原作|作画|共著|訳著)$/.test(a.slice(-1) + d) ? m : a + ' ' + d)
         .replace(new RegExp('((?:^|[ 　])[ァ-ヺー][ァ-ヺー・＝=]*[ァ-ヺー](?:ほか|他)?)(' + AUTH_SUF + ')' + AEND, 'g'), '$1 $2')
         .replace(/(ほか|他)(?=[ 　](?:編著|監修|監訳|編訳|共著|著|訳|編)(?:[ 　]|$))/g, '$1');
       // 目録の行（人名＋著・訳 のあとに空白、◯冊、◯時間◯分）：書名のあとの巻の 上・中・下 は ジョー・チュー・ゲ（点字図書館の目録：ジョー 6・ゲ 7）
-      if (new RegExp('[ 　](?:' + AUTH_SUF + ')(?:[ 　]|$)|[0-9０-９]+冊|[0-9０-９]+時間[0-9０-９]+分').test(line))
+      if (new RegExp('[一-鿿々ァ-ヺーぁ-ゖ]{2}[ 　](?:' + AUTH_SUF + ')(?:[ 　]|$)|[0-9０-９]+冊|[0-9０-９]+時間[0-9０-９]+分').test(line))
         line = line.replace(/(?<=[^ 　][ 　]+)(上|中|下)(?=[ 　]|$)/g, m => ({ 上: 'ジョー', 中: 'チュー', 下: 'ゲ' })[m]);
     }
     // 青空文庫・ネット小説のルビの書き方（|魔法《マジック》、漢字《かんじ》）：ルビの読みで書く（点訳はルビの読みを使う）。
