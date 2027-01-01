@@ -5808,7 +5808,8 @@
       if (!ok && span.length >= 2) {
         const hiraOnly = x => !!x && /^[ぁ-ゖー]+$/.test(x.surface_form || '');
         const pvx = out[out.length - 1], nxx = tokens[best + 1];
-        if (bestS.length >= 4 && !hiraOnly(pvx) && !hiraOnly(nxx) && !/^(助詞|助動詞)$/.test(span[0].pos)) ok = true;
+        // （名詞で始まり、動詞・助動詞・形容詞をふくまない並びだけ：どう｜した、し｜ながら、そう｜だ｜し はまとめない）
+        if (bestS.length >= 4 && !hiraOnly(pvx) && !hiraOnly(nxx) && /^(名詞|接頭詞)$/.test(span[0].pos) && !span.some(t => /^(動詞|助動詞|形容詞)$/.test(t.pos))) ok = true;
         else if (pvx && pvx.surface_form === 'の' && span[0].surface_form === 'と' && span[0].pos_detail_1 === '並立助詞' && bestS.length >= 3 && !hiraOnly(nxx) && span.slice(1).every(t => t.pos === '名詞')) ok = true;
       }
       if (!ok) continue;
@@ -6791,7 +6792,9 @@
     if (!prev) return false;
     if (t.surface_form === '一押し' && /^(あと|もう|後)$/.test(prev.surface_form || '')) return true; // あと 一押し（アト ヒトオシ）
     // 「元県点字図書館館長」「元職場の」「元ひめゆり学徒」：以前の、の意味の 元（モト）のあとは区切る（点字データ モト ケン、モト ショクバノ、モト カイコーシキヲ 19：元町 などの名前を除いて 0）
-    if (prev.surface_form === '元' && prev.pos === '接頭詞' && (prev.reading === 'モト' || prev.pronunciation === 'モト') && (t.pos === '名詞' || t.pos === '接頭詞' || (t.pos === '動詞' && /^[ぁ-ゖ]+$/.test(t.surface_form || ''))) && !/^(接尾|代名詞|数|非自立|固有名詞)$/.test(t.pos_detail_1) && !/^[ァ-ヺー]{1,2}$/.test(t.surface_form || '')) return true;
+    // （元通り・元々 は1語。「元助が」のように1字の漢字のあとが助詞なら名前。の で始まる ひらがな（元のべか舟 の のべ）は区切らない）
+    if (prev.surface_form === '元' && prev.pos === '接頭詞' && (prev.reading === 'モト' || prev.pronunciation === 'モト') && (t.pos === '名詞' || t.pos === '接頭詞' || (t.pos === '動詞' && /^[ぁ-ゖ]+$/.test(t.surface_form || ''))) && !/^(接尾|代名詞|数|非自立|固有名詞)$/.test(t.pos_detail_1) && !/^[ァ-ヺー]{1,2}$/.test(t.surface_form || '') &&
+      !/^(通り|通|どおり|々|来|より|栓)$/.test(t.surface_form || '') && !/^の/.test(t.surface_form || '') && !(/^[一-鿿]$/.test(t.surface_form || '') && /^(が|は|を|に|の|から|も|と|へ|で|や)$/.test(ctx.nextSurf || ''))) return true;
     // 名前のあとの 他（ホカ）と、他（ホカ）のあとの数は区切る（日視連の目録の点字 モリスン ホカ、ホカ 2ヘン）
     if (t.surface_form === '他' && (/^[ァ-ヺー]{2,}$/.test(prev.surface_form || '') || prev.pos_detail_2 === '人名' || prev.nameWord) && (!ctx.nextSurf || /^(?:[―－—）)」』、。・ 　]|[0-9０-９〇一二三四五六七八九十]+$)/.test(ctx.nextSurf))) return true;
     if (prev.surface_form === '他' && !(ctx.pp && /^(その|この)$/.test(ctx.pp.surface_form)) && (t.pos_detail_1 === '数' || t.isNumber) && (!ctx.nextSurf || /^(編|篇|作|作品|冊|名|人|点|件|曲|話)/.test(ctx.nextSurf))) return true;
