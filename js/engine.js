@@ -603,7 +603,8 @@
   function texToLinear(src) {
     let i = 0;
     // 左下の添え字 {}_nC_r・{}_{10}C_{3}（組合せ・順列）：前の空の {} を取り、添え字の小さい字にする（ₙCᵣ と同じ。点字 ⠠⠉⠦⠝⠂⠀⠗⠴）
-    const t = String(src).replace(/\{\s*\}_(?:\{([0-9a-z]+)\}|([0-9a-z]))\s*([CPH])_(?:\{([0-9a-z]+)\}|([0-9a-z]))/g, (m, a, b, c, d, e) => { const L = toSub(a || b), R = toSub(d || e); return L && R ? L + c + R : m; })
+    // （{} のない $_5C_2$ も同じ：式の頭・演算記号のあとの _n＋C・P・H）
+    const t = String(src).replace(/(?<![A-Za-z0-9}\])])_(?=(?:\{[0-9a-z]+\}|[0-9a-z])\s*[CPH]_)/g, '{}_').replace(/\{\s*\}_(?:\{([0-9a-z]+)\}|([0-9a-z]))\s*([CPH])_(?:\{([0-9a-z]+)\}|([0-9a-z]))/g, (m, a, b, c, d, e) => { const L = toSub(a || b), R = toSub(d || e); return L && R ? L + c + R : m; })
       .replace(/\{\s*\}_(?:\{([0-9a-z]+)\}|([0-9a-z]))/g, (m, a, b) => toSub(a || b) || m);
     const group = () => { // { … } か1字
       while (t[i] === ' ') i++;
@@ -619,7 +620,7 @@
       const m = /^\\([A-Za-z]+|.)/.exec(t.slice(i)); i += m[0].length; const cmd = m[1];
       // 分数のすぐあとに文字・数・カッコ・根号が続くとき（\frac{1}{2}x・\frac{1}{2}(a+b)h・\frac{d}{dx}f(x)）は、空白で分数を閉じる
       // （1/2x と書くと分母が 2x になる。点字は ⠷⠼⠁⠌⠼⠃⠾⠭：手引 第8章第3節「分数囲み記号」）
-      if (/^[dt]?frac$/.test(cmd)) { const a = group(), b = group(); out += (simple(a) ? a : '(' + a + ')') + '/' + (simple(b) ? b : '(' + b + ')'); if (/^\s*(?:[0-9A-Za-zα-ωΑ-Ω({√]|\\(?![,;:! ]|quad|qquad|right|cdot|times|div|pm|mp|le|leq|ge|geq|ne|neq|to|in|cdots|ldots|dots|approx|equiv|end))/.test(t.slice(i))) out += ' '; continue; }
+      if (/^[dt]?frac$/.test(cmd)) { const a = group(), b = group(); out += (simple(a) ? a : '(' + a + ')') + '/' + (simple(b) ? b : '(' + b + ')'); if (/^\s*(?:[0-9A-Za-zα-ωΑ-Ω({√]|\\(?![,;:! ]|(?:quad|qquad|right|cdot|times|div|pm|mp|le|leq|ge|geq|ne|neq|to|in|cdots|ldots|dots|approx|equiv|end)(?![A-Za-z])))/.test(t.slice(i))) out += ' '; continue; }
       // 場合分けの { と、そろえて書いた式（cases・aligned）：行を「,」でつないで1行の式にする（点字では2次元のカッコを書かず、行ごとの式を並べる）
       // 行列（pmatrix・bmatrix・matrix・vmatrix）：点字の本は2次元に書くが、1行の式では行ごとの組を並べる（((1, 2), (3, 4))）。行列式 vmatrix は det(…)
       if (cmd === 'begin') { const nm = /^\{([pbvBV]?matrix|smallmatrix)\}/.exec(t.slice(i)); if (nm) { i += nm[0].length; const endTag = '\\end{' + nm[1] + '}'; let j = t.indexOf(endTag, i); if (j < 0) j = t.length; const rows = t.slice(i, j).split(/\\\\/).map(r => r.split('&').map(c => conv(c).replace(/[ 　]+/g, ' ').trim()).filter(c => c !== '')).filter(r => r.length); const body = '(' + rows.map(r => '(' + r.join(', ') + ')').join(', ') + ')'; out += /^[vV]matrix$/.test(nm[1]) && !/det\s*$/.test(out) ? 'det' + body : body; i = Math.min(t.length, j + endTag.length); continue; } }
@@ -902,7 +903,8 @@
         // 内積「a⃗・b⃗＝0」「内積a・b＝0」：文字（ベクトル）のあいだの全角の中点は、式の点 ·（⠄）。ベクトルの矢印があるか、あとに等号などが続くか、内積のあと
         .replace(/(?<![A-Za-z])([A-Za-z]\u20d7?)・([A-Za-z]\u20d7?)(?![A-Za-z・])/g, (m, a, b, off, str) => /\u20d7/.test(m) || /^[ 　]*[=＝<>＜＞≦≧≠+＋−]/.test(str.slice(off + m.length)) || /内積[ 　]*$/.test(str.slice(Math.max(0, off - 4), off)) ? a + '·' + b : m)
         // キーボードで書いた比べる記号・矢印（-1 <= x <= 1・x>=0・f:R->R・a != b・p => q）は、数式の記号（≦ ≧ → ≠ ⇒ ⇔）にする（数や文字のあいだだけ）
-        .replace(/(?<=[0-9A-Za-zα-ωΑ-Ω)\]}′²³ ])[ ]*(<=>|<->|<=|>=|!=|=>|->)[ ]*(?=[−\-]?[0-9A-Za-zα-ωΑ-Ω(\[{√ℝℕℤℚℂ])/g, (m, o) => ' ' + ({ '<=>': '⇔', '<->': '↔', '<=': '≦', '>=': '≧', '!=': '≠', '=>': '⇒', '->': '→' })[o] + ' ')
+        // （「n!=n(n−1)!」「0!=1」の ! は階乗：空白のない != は ≠ にしない）
+        .replace(/(?<=[0-9A-Za-zα-ωΑ-Ω)\]}′²³ ])[ ]*(<=>|<->|<=|>=|!=|=>|->)[ ]*(?=[−\-]?[0-9A-Za-zα-ωΑ-Ω(\[{√ℝℕℤℚℂ])/g, (m, o) => o === '!=' && !/^ /.test(m) ? m : ' ' + ({ '<=>': '⇔', '<->': '↔', '<=': '≦', '>=': '≧', '!=': '≠', '=>': '⇒', '->': '→' })[o] + ' ')
         // 「xの値は-2である」「-7の絶対値」：半角の - と数だけの負の数（文の頭・助詞や空白のあと）は、数学のマイナス −（つなぎ符にしない）
         .replace(/(?<=^|[ 　、。（(「はがをにでともや])-(?=[0-9]+(?:\.[0-9]+)?(?:[ 　]*[<>≦≧=＝]|[のはがをにでとも、。）)]|である|です|$))/g, '−')
         // 「a-bi」「3-2i」「x-yの値」：1字の文字や虚数のあいだの半角の - は引き算（範囲の [a-z] は除く）
@@ -3197,7 +3199,8 @@
       const negT = /^−[0-9]*[a-zα-ω][²³]?$/.test(t);
       // 「最小値は−1」「傾きが−2」：数学のことばのあとの負の数も式
       // （「−7の絶対値」「−3の2乗」：あとに 絶対値・平方根・逆数・乗 などが続く負の数も）
-      const negN = /^−[0-9]+(?:\.[0-9]+)?$/.test(t) && (/(?:最小値|最大値|値|解|答え|傾き|切片|係数|極小値|極大値)[はがをも][ 　]*$/.test(text.slice(Math.max(0, start - 8), start)) ||
+      // （「行列式は −2 である」「内積は −1」「和は −5」：数学の量の名前のあとの負の数も式）
+      const negN = /^−[0-9]+(?:\.[0-9]+)?$/.test(t) && (/(?:最小値|最大値|値|解|答え|傾き|切片|係数|極小値|極大値|行列式|判別式|定数項|内積|外積|和|差|積|商|平均|期待値|極限|座標|実部|虚部|指数|次数|余り|剰余|増減|変化量|増分)[はがをも][ 　]*$/.test(text.slice(Math.max(0, start - 8), start)) ||
         /^[ 　]*の?(?:絶対値|平方根|逆数|[2-9２-９二三]乗|倍数|約数|符号)/.test(text.slice(end, end + 6)));
       const trans = /[A-Z]ᵀ|ᵗ[A-Z]/.test(t); // 転置行列 Aᵀ・ᵗA
       const comp = /[A-Za-zα-ωΑ-Ω)][ 　]*∘[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t); // 写像の合成 g∘f・ψ∘φ
