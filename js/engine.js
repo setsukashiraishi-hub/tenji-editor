@@ -5910,6 +5910,15 @@
     }
     const res = [];
     for (let i = 0; i < tokens.length; i++) {
+      // 「それから紙で」「書きに関しては」：接続詞のあと・文の頭の 紙・書き は、接尾語（シ・ガキ）でなく カミ・カキ（全視情協の報告書の点字）
+      if ((tokens[i].surface_form === '紙' || tokens[i].surface_form === '書き') && tokens[i].pos_detail_1 === '接尾' && (!res.length || /^(接続詞|記号|感動詞)$/.test(res[res.length - 1].pos))) {
+        const rd = tokens[i].surface_form === '紙' ? 'カミ' : 'カキ';
+        res.push({ ...tokens[i], pos_detail_1: '一般', reading: rd, pronunciation: rd }); continue;
+      }
+      // 「今高3の生徒」：高＋学年の数（高1〜高3）は 高校の コー（コー3）
+      if (tokens[i].surface_form === '高' && tokens[i].pos_detail_1 === '接尾' && tokens[i + 1] && /^[1-3１-３]$/.test(tokens[i + 1].surface_form || '') && !(res.length && res[res.length - 1].isNumber)) {
+        res.push({ ...tokens[i], pos: '接頭詞', pos_detail_1: '名詞接続', reading: 'コウ', pronunciation: 'コー' }); continue;
+      }
       // 「障害者差別解消法って知っていますか」：名詞のあとの 法っ＋て（辞書は 法る ノットル）は、法律の 法（ホー）＋って（内閣府のリーフレットの点字 カイショーホーッテ）
       if (tokens[i].basic_form === '法る' && tokens[i].surface_form === '法っ' && res.length && res[res.length - 1].pos === '名詞' && tokens[i + 1] && tokens[i + 1].surface_form === 'て') {
         res.push({ ...tokens[i], surface_form: '法', basic_form: '法', pos: '名詞', pos_detail_1: '接尾', pos_detail_2: '一般', conjugated_type: '*', conjugated_form: '*', reading: 'ホウ', pronunciation: 'ホー' },
