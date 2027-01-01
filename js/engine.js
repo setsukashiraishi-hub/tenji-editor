@@ -5959,9 +5959,10 @@
       // 時刻の語でない名詞が続くときは イツ（夏目漱石『それから』の点字）。小説の文書の 何時に・何時から も イツ。今何時・何時頃・何時発 は ナンジ
       if (tokens[i].surface_form === '何' && tokens[i + 1] && tokens[i + 1].surface_form === '時' && tokens[i + 1].reading === 'ジ' && !(res.length && /^(今|いま|毎朝|毎晩|明朝|明晩|午前|午後|朝|夜|夕方|昼)$/.test(res[res.length - 1].surface_form))) {
         const nx = tokens[i + 2], nx2 = tokens[i + 3];
-        const itsu = !!nx && (nx.pos === '動詞' || nx.pos === '副詞' || nx.surface_form === '、' || (nx.surface_form === 'と' && nx2 && /^(なく|無く|は|も)$/.test(nx2.surface_form)) ||
+        // （「何時起きですか」：連用形の名詞（〜起き・〜寝）＋です は時刻の ナンジ）
+        const itsu = !!nx && ((nx.pos === '動詞' && !(/^連用/.test(nx.conjugated_form || '') && nx2 && /^(です|でし|だ|だっ|の|に)$/.test(nx2.surface_form))) || nx.pos === '副詞' || nx.surface_form === '、' || (nx.surface_form === 'と' && nx2 && /^(なく|無く|は|も)$/.test(nx2.surface_form)) ||
           (nx.surface_form === 'に' && nx2 && /^(ない|無い|なく|無く|なっ|なる|なれ|なら)$/.test(nx2.surface_form)) ||
-          (nx.pos === '名詞' && nx.pos_detail_1 !== '接尾' && nx.pos_detail_1 !== '数' && !/^(頃|ごろ|過ぎ|すぎ|半|間|発|着|分|ちょうど|丁度|開始|開演|開場|集合|出発|到着|閉店|開店|以降|以前|前|後|現在|時点|終了|まで|スタート|開館|閉館|受付|予定|便)$/.test(nx.surface_form)) ||
+          (nx.pos === '名詞' && nx.pos_detail_1 !== '接尾' && nx.pos_detail_1 !== '数' && !/^(頃|ごろ|過ぎ|すぎ|半|間|発|着|分|ちょうど|丁度|開始|開演|開場|集合|出発|到着|閉店|開店|以降|以前|前|後|現在|時点|終了|まで|スタート|開館|閉館|受付|予定|便|起き|寝|就寝|起床|上がり|あがり|終わり|始まり|閉め|開き|出|入り|帰り|頃合い)$/.test(nx.surface_form)) ||
           (litDoc() && /^(に|から)$/.test(nx.surface_form)));
         if (itsu) { res.push({ ...tokens[i], surface_form: '何時', basic_form: '何時', pos: '名詞', pos_detail_1: '副詞可能', pos_detail_2: '*', reading: 'イツ', pronunciation: 'イツ' }); i++; continue; }
       }
@@ -7916,7 +7917,8 @@
       // 「家中が力を合わせて」「家中の電灯」：うちじゅうの 家中 は イエジュー（藩の 家中 は カチュー）
       if (surf === '家中' && n1 && /^(が|の|を|に|で)$/.test(n1.surface_form) && !(p1 && p1.surface_form === 'の' && p2 && ((p2.surface_form === '家' && p2.pos_detail_1 === '接尾') || (/.家$/.test(p2.surface_form) && p2.surface_form.length >= 2 && p2.surface_form !== '自家' && p2.surface_form !== '実家' && p2.surface_form !== '一家'))) && !/(藩|家老|侍|武士|殿|城|大名|士|御家|主君|奉公|家臣|重臣|御用|浪人|老臣|主家|お家)/.test(tokens.slice(Math.max(0, i - 10), i + 8).map(x => x.surface_form).join(''))) return R('イエジュー', 'カチュー');
       // 「彼の人」「彼の二人」「彼の衆」：彼の＋人・衆 は かの・あの の意味（振り仮名注釈コーパス 彼の人 かの 17・あの 16：かれ 6、彼の衆 あの 7：かの 1）
-      if (surf === '彼' && t.pos === '名詞' && n1 && n1.surface_form === 'の' && /^(人|二人|衆|連中|人々)$/.test(n2s) && !(tokens[i + 3] && /^(生|柄|格|間|物|影)/.test(tokens[i + 3].surface_form))) return R(/^(衆|連中)$/.test(n2s) ? 'ア' : 'カ', 'カレ');
+      // （「彼の人の扱い方」：彼の 人の〜 は かれの のまま）
+      if (surf === '彼' && t.pos === '名詞' && n1 && n1.surface_form === 'の' && /^(人|二人|衆|連中|人々)$/.test(n2s) && !(tokens[i + 3] && /^(生|柄|格|間|物|影|の)/.test(tokens[i + 3].surface_form))) return R(/^(衆|連中)$/.test(n2s) ? 'ア' : 'カ', 'カレ');
       // 小説の文書の「未だ眠らなかった」「未だ来ない」：未だ は マダ（振り仮名注釈コーパス マダ 555：イマダ 405）。未だに・未だかつて は イマダ
       if (surf === '未だ' && litDoc() && !(n1 && /^(に|かつて|嘗て|曾て|曽て)$/.test(n1.surface_form))) return R('マダ', 'イマダ');
       // 「何時発ですか」「何時頃」：時刻の 何時 は ナンジ
