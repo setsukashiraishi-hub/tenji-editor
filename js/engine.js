@@ -799,6 +799,8 @@
   }
   function sumijiToKana(text, tokenize, opts, noLabel) {
     text = decodeHtmlEntities(String(text));
+    // 顔文字（(^_^)・(´・ω・｀)・＼(^o^)／・(>_<)・m(_ _)m）：中の記号を1字ずつ読まず（ω をオメガ、^ を式と読まない）、まとめて「顔文字」の印にする
+    if (/[(（]/.test(text) && KAO_HINT.test(text)) text = text.replace(KAOMOJI_RE, m => KAO_EYES.test(m) ? '\ue0c2' : m);
     // 「校長・佐藤一郎」：肩書きと人名のあいだの中点は書かず、二マスあける（手引 第6章 コーチョー□□サトー□イチロー。点字データ カイチョー＋二マス 122：66）
     if (text.includes('・')) { const TT = '校長|教頭|副会長|会長|副理事長|理事長|代表理事|理事|副社長|社長|部長|課長|係長|副委員長|委員長|副市長|市長|町長|村長|区長|副知事|知事|副議長|議長|准教授|教授|講師|教諭|代表|監事|所長|館長|院長|園長|事務局長|局長|室長|主任|総裁|総長|学長|塾長|顧問|相談役|幹事|委員|会計|書記|職員|部員|会員';
       text = text.replace(new RegExp('(' + TT + ')・(?=([一-龯々]{2,6})(?:$|[、。，．（(「 　]|氏|さん|様|先生|君|が|は|の|を|に|と|も|で))', 'g'), (m, a, nm) => {
@@ -1404,6 +1406,10 @@
   let KYU_DOC = false; // 文書全体が旧仮名のとき（sumijiToKana の opts.kyu）：旧仮名の印のない行も直す
   let RUBY_MAP = null, RUBY_KEYS = [], PAREN_PAIRS = []; // 文書のほかの所のルビ（sumijiToKana の opts.rubyMap）
   let CUR_TOKENIZE = null; // sumijiToKana に渡された辞書（prepareSumiji の中で語かどうかを確かめる）
+  // 顔文字：かっこの中が目・口などの記号だけのもの（腕の ＼ ／ ヽ ノ m もいっしょ）
+  const KAO_HINT = /[\^＾´｀`ﾟ゜◕≧≦;；・･ω∀Дд>＞<＜TＴ_＿]/;
+  const KAOMOJI_RE = /[＼\\ヽヾ┐٩ᕦｍm]?[(（][\^＾´｀`ﾟ゜・･◕≧≦>＞<＜;；∩⊃ωω∀ДдεзЗ∇▽△◇○◯oOxXTＴvw＊*@￣_＿ー\-~〜ｪェ、。,.'"∂ノﾉ艸ヮ 　‿◡ᴗ|’‘”“]{2,14}[)）][／/ﾉノ┌۶ᕤｍm]?/g;
+  const KAO_EYES = /[\^＾´｀`ﾟ゜◕≧≦;；]|[・･][ω∀Дд_＿ーεз▽∇][・･]|[>＞][_＿ー・ω]?[<＜]|[TＴ][_＿▽][TＴ]|[xX][_＿][xX]|[(（][_＿][ 　][_＿][)）]/;
   // 「作品 絵画、」「内容 企画・営業」：名前の終わりの1字と 画・作・編 などが辞書の1語（絵画・企画・名作・長編）になるときは、名前＋著・訳 でない
   function authWord(ch, d) {
     if (!CUR_TOKENIZE) return false;
@@ -2072,6 +2078,7 @@
     for (let i = 0; i < cs.length; i++) {
       const c = cs[i];
       // 絵文字の並び（👨\u200d👩\u200d👧・🇯🇵・❤\ufe0f\u200d🔥 など）
+      if (c === '\ue0c2') { out += symText('d', 'カオモジ', '(^_^)'); prevMark = ''; continue; } // 顔文字（sumijiToKana で印にしたもの）
       const sq = SYMSEQ.size ? symSeqAt(cs, i) : null;
       if (sq) { out += symText(sq.kind, sq.val, sq.text); i += sq.len - 1; prevMark = ''; continue; }
       if (c === '\u200d' || c === '\ufe0f' || c === '\ufe0e' || (c >= '\u{1f3fb}' && c <= '\u{1f3ff}') || (c >= '\u{e0020}' && c <= '\u{e007f}')) continue;
