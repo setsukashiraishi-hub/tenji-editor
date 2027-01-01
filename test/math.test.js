@@ -417,7 +417,7 @@ const { getTokenizer, engine: E } = require('./harness');
     eq(cells(src), want, '化学反応式 ' + src); const k = E.brailleToKana(want); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, want, '化学反応式の往復 ' + src);
   }
   // 手引 第8章第4節：示性式の二重結合・遺伝子の記号・経度緯度と方角・単位カッコ・化学物質名の数
-  const rd8 = b => { const k = E.brailleToKana(b); return (typeof k === 'string' ? k : k.kana).replace(/[⟮⟯\ue0f0\ue0ed\ue0ee]/g, ''); };
+  const rd8 = (b, st) => { const k = E.brailleToKana(b, st); return (typeof k === 'string' ? k : k.kana).replace(/[⟮⟯\ue0f0\ue0ed\ue0ee]/g, ''); };
   eq(cells('CH₂=CH₂'), '⠰⠠⠉⠓⠆⠐⠣⠉⠓⠆', '示性式の二重結合'); eq(rd8('⠰⠠⠉⠓⠆⠐⠣⠉⠓⠆'), 'CH₂=CH₂', '二重結合の読み');
   eq(rd8(cells('2H₂+O₂=2H₂O')), '2H₂ + O₂ = 2H₂O', '＝ の反応式の読み');
   eq(rd8(cells('エチレン（C₂H₄）')), 'エチレン（C₂H₄）', 'カッコの中の化学式のあとの ⠶');
@@ -434,6 +434,12 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(rd8('⠣⠐⠟⠀⠼⠁⠚⠐⠶⠅⠛⠶⠂⠀⠐⠟⠹⠲'), 'キデ 10kg デス。', '単位カッコの量の読み');
   eq(cells('四塩化炭素'), '⠼⠙⠤⠋⠴⠡⠀⠕⠴⠺', '化学物質名の数'); eq(cells('五酸化二リン'), '⠼⠑⠱⠴⠡⠀⠼⠃⠤⠓⠴', '化学物質名の数 2');
   eq(cells('塩化ナトリウム'), '⠋⠴⠡⠀⠅⠞⠓⠉⠽', '塩化 ナトリウム');
+  eq(cells('磁石のN極'), '⠐⠳⠈⠱⠩⠎⠀⠰⠠⠝⠀⠈⠪⠩', 'N極は1マスあける（手引）');
+  { // 化学反応式の行移し：行末に式継続符 ⠠、次の行は記号から（手引の例そのまま）
+    const L = E.wrapCells('⠀⠀' + cells('H₂SO₄+Ba(OH)₂→BaSO₄+2H₂O'), 24);
+    eq(JSON.stringify(L), JSON.stringify(['⠀⠀⠰⠠⠓⠆⠎⠕⠲⠀⠢⠀⠃⠁⠣⠕⠓⠜⠆⠠', '⠒⠕⠀⠃⠁⠎⠕⠲⠀⠢⠀⠼⠃⠠⠓⠆⠕']), '化学反応式の行移し');
+    const st = {}; eq(L.map(l => rd8(l, st)).join('/').trim(), 'H₂SO₄ + Ba(OH)₂⠠/→ BaSO₄ + 2H₂O', '行移しした反応式の読み');
+  }
   // 空欄記号 ⠸⠭⠭⠇（点字教科書編集資料 算数：□＋3＝5 ⠰⠸⠭⠭⠇⠢⠼⠉⠒⠒⠼⠑。数学検定の点字の空欄の番号 MA=（1）□ ⠶⠼⠁⠶⠸⠭⠭⠇）
   for (const [src, want] of [['□+3=7', '⠰⠸⠭⠭⠇⠢⠼⠉⠒⠒⠼⠛'], ['（　）×4=20', '⠰⠸⠭⠭⠇⠡⠼⠙⠒⠒⠼⠃⠚'], ['3×□=12', '⠼⠉⠡⠸⠭⠭⠇⠒⠒⠼⠁⠃']]) {
     eq(cells(src), want, '空欄 ' + src); const k = E.brailleToKana(want); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, want, '空欄の往復 ' + src); }
