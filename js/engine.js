@@ -594,6 +594,7 @@
     times: '×', div: '÷', pm: '±', mp: '∓', le: '≦', leq: '≦', leqq: '≦', ge: '≧', geq: '≧', geqq: '≧', ne: '≠', neq: '≠', approx: '≒', fallingdotseq: '≒',
     equiv: '≡', to: '→', rightarrow: '→', infty: '∞', in: '∈', notin: '∉', subset: '⊂', cup: '∪', cap: '∩', emptyset: '∅', varnothing: '∅',
     cdot: '·', circ: '∘', cdots: '…', ldots: '…', dots: '…', int: '∫', sum: '∑', prod: '∏', angle: '∠', triangle: '△', prime: '′', mid: '|', lt: '<', gt: '>',
+    '|': '‖', Vert: '‖', lVert: '‖', rVert: '‖', vert: '|', lvert: '|', rvert: '|', lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉', propto: '∝',
     therefore: '∴', because: '∵', partial: '∂', vdots: '…', nabla: '∇', forall: '∀', exists: '∃', Rightarrow: '⇒', implies: '⇒', Leftrightarrow: '⇔', iff: '⇔', lnot: '¬', neg: '¬', leftarrow: '←', supset: '⊃', subseteq: '⊆', supseteq: '⊇', perp: '⊥', parallel: '∥', ell: 'ℓ',
     sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', exp: 'exp', lim: 'lim', max: 'max', min: 'min', bmod: 'mod', mod: 'mod', pmod: 'mod',
     det: 'det', dim: 'dim', deg: 'deg', gcd: 'gcd', sup: 'sup', inf: 'inf', arg: 'arg', iint: '∫∫', iiint: '∫∫∫', sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', arcsin: 'arcsin', arccos: 'arccos', arctan: 'arctan',
@@ -1272,7 +1273,8 @@
       for (let k = 0; k < A.length; k++) {
         const c = A[k];
         if (c === '⁄' && /[⁰¹²³⁴-⁹]/.test(A[k - 1] || '') && /[₀-₉]/.test(A[k + 1] || '')) { out += c; continue; } // 上付きと下付きの数字の分数 ¹¹⁄₁₃ はそのまま
-        if ((c === '⌊' || c === '⌋') && /[0-9A-Za-zα-ω.+\-−]/.test(A[k + (c === '⌊' ? 1 : -1)] || '')) { out += c; continue; } // 床関数 ⌊x⌋ は数式で書く（ガウス記号 [x]）
+        // （LaTeX の \lfloor 2.7 \rfloor のように、中に空白があるときも：空白をとばして見る）
+        if ((c === '⌊' || c === '⌋') && (() => { let j = k + (c === '⌊' ? 1 : -1); while (A[j] === ' ') j += c === '⌊' ? 1 : -1; return /[0-9A-Za-zα-ω.+\-−]/.test(A[j] || ''); })()) { out += c; continue; } // 床関数 ⌊x⌋ は数式で書く（ガウス記号 [x]）
         const v = SYM.get(c); out += v && v[0] === 'm' ? v[1] : c;
       }
       s = out;

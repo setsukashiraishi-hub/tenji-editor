@@ -260,6 +260,8 @@ const { getTokenizer, engine: E } = require('./harness');
     ['$\\forall x \\in A$', '⠰⠨⠄⠭⠖⠠⠁'],
   ];
   for (const [src, want] of tex) eq(cells(src), want, 'LaTeX: ' + src);
+  // LaTeX のノルム \| ・床関数 \lfloor \rfloor（中に空白があっても）
+  eq(cells('$\\|x\\|=1$'), '⠰⠳⠳⠭⠳⠳⠒⠒⠼⠁', 'LaTeX のノルム'); eq(cells('$\\lfloor 2.7 \\rfloor = 2$'), '⠰⠠⠷⠼⠃⠂⠛⠾⠄⠒⠒⠼⠃', 'LaTeX の床関数');
   // 行列の文の中の2点の名前のベクトル OP⃗ は ⠠⠠（『線形代数30講』の点字 ⠠⠠⠕⠏⠈⠒⠕）。行列の積 AX は1字ずつ ⠠
   { const c1 = cells('行列Aについて、μOP⃗+νOQ⃗ を考える'); assert.ok(c1.includes('⠈⠍⠠⠠⠕⠏⠈⠒⠕⠢⠈⠝⠠⠠⠕⠟⠈⠒⠕'), c1); n++;
     const c2 = cells('行列Aの固有値について、AX=XA を考える'); assert.ok(c2.includes('⠠⠁⠠⠭⠒⠒⠠⠭⠠⠁'), c2); n++; }
