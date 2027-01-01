@@ -9461,7 +9461,9 @@
       const cmpP = n1 && /^(が|は|も)$/.test(n1.surface_form) && (predAdj(n2, n3, tokens[i + 4]) || cmpAfterGa(n2, n3));
       const choose = n1 && n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採|使|買)/.test(n2.surface_form);
       // 「お困りの方が多い」「ご希望の方は」：お・ご＋語 の の方 は人（団体と同じに、より などがあるときだけ比べる ホー）
-      const honor = !!(tokens[i - 3] && tokens[i - 3].pos === '接頭詞' && /^(お|ご|御)$/.test(tokens[i - 3].surface_form) && p2 && (p2.pos === '動詞' || p2.pos_detail_1 === 'サ変接続'));
+      // （「お使いの方が多い」「お住まいの方」：お＋動詞の連用形からできた名詞（使い・住まい・持ち・困り）も同じ）
+      const honor = !!(tokens[i - 3] && tokens[i - 3].pos === '接頭詞' && /^(お|ご|御)$/.test(tokens[i - 3].surface_form) && p2 && (p2.pos === '動詞' || p2.pos_detail_1 === 'サ変接続' ||
+        (p2.pos === '名詞' && /^[一-鿿々][ぁ-ゖ]{1,3}$/.test(p2.surface_form) && /[いきぎしちにびみりえけげせてねべめれ]$/.test(p2.surface_form))));
       // 「10名の方から応募があり」「3人の方が」：人を数える 名・人 のあとの の方 は人
       // （「一人の方が好き」「一人の方が気楽だ」：ひとり の 方が＋好き・楽 などは比べる言い方なので人でない）
       const cntP = !!(p2 && /^(名|人)$/.test(p2.surface_form) && tokens[i - 3] && (tokens[i - 3].isNumber || tokens[i - 3].pos_detail_1 === '数' || /^[0-9０-９一二三四五六七八九十百千何数]+$/.test(tokens[i - 3].surface_form))) &&
@@ -9494,7 +9496,9 @@
       // 「後発品の方に」「扶助費の方が」「一番下の方に」：お金・物・制度・方法などの語や、〜下・〜上 のあとは ホー（国会会議録で SudachiDict と比べて）
       // （「無収入の方」「低所得の方」：無・低・高 のついた語は人のようす。カタ）
       const abst = !org && p2 && p2.pos === '名詞' && !(tokens[i - 3] && /^(無|低|高|有)$/.test(tokens[i - 3].surface_form)) && (/(費|品|料|税|額|率|量|制度|法案|政策|対策|計画|事業|予算|財源|基金|方式|方法|手段|側面|分野|部分|項目|課題|本位|主義|理論|仕組み|システム|モデル|データ|指標|数値|効果|影響|意義|メリット|デメリット|リスク|コスト|価格|単価|収入|支出|給付|手当|ラーニング|プラン|ルール|メニュー|コース|プログラム|サービス|商品|製品|作品|技術|機能|性能|規模|水準|基準|割合|比率|金額|数字|統計|資料|文書|書類|記録|報告書|サイズ|タイプ|セット|バージョン|版|型|説明書|計画書|案件|議題|論点|争点|問題点|改正案|修正案|原案|試案|私案|素案|一番下|一番上|右下|左下|右上|左上|真下|真上|斜め下|斜め上)$/.test(p2s));
-      const person = ((honor || cntP || statP) && !gaze && !(n1 && n1.surface_form === 'へ') && !/より|ずっと|むしろ|よっぽど|よほど|はるかに/.test(sent + after)) || (litDoc() && !!(n1 && /^(です|でし|だっ|だろ|でしょ|たち|達|々)$/.test(n1.surface_form)) && !dir && !thing && !abst) || (!litDoc() && (!(dir || thing || abst || /(一番|いちばん|右|左|真|斜め|最)(下|上|奥|前|後ろ)$/.test(pre) || (side && !org)) || (org && !(n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))))));
+      const person = ((honor || cntP || statP) && !gaze && !(n1 && n1.surface_form === 'へ') && !/より|ずっと|むしろ|よっぽど|よほど|はるかに/.test(sent + after)) || (litDoc() && !!(n1 && /^(です|でし|だっ|だろ|でしょ|たち|達|々)$/.test(n1.surface_form)) && !dir && !thing && !abst) || (!litDoc() && (!(dir || thing || abst || /(一番|いちばん|右|左|真|斜め|最)(下|上|奥|前|後ろ)$/.test(pre) || (side && !org)) || (org && !(n1 && n1.surface_form === 'が' && n2 && ((/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3])) &&
+        // （「保護者の方が多くなってきて」「障害者の方が多く学んで」：人の語のあとの 方が多い・少ない は、より・比べ がなければ人）
+        !(/^(多い|多く|多かっ|少ない|少なく|少なかっ)$/.test(n2.surface_form) && !/より|比べ|比較|に対し|比|割合|男女|両方|双方/.test(sent + after)))))));
       const kana = person ? 'カタ' : 'ホー';
       return { surface: 'の方', kana, options: person ? ['カタ', 'ホー'] : ['ホー', 'カタ'] };
     }
