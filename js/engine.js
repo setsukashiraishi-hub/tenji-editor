@@ -7990,6 +7990,9 @@
       if (surf === '家中' && n1 && /^(が|の|を|に|で)$/.test(n1.surface_form) && !(p1 && p1.surface_form === 'の' && p2 && ((p2.surface_form === '家' && p2.pos_detail_1 === '接尾') || (/.家$/.test(p2.surface_form) && p2.surface_form.length >= 2 && p2.surface_form !== '自家' && p2.surface_form !== '実家' && p2.surface_form !== '一家'))) && !/(藩|家老|侍|武士|殿|城|大名|士|御家|主君|奉公|家臣|重臣|御用|浪人|老臣|主家|お家)/.test(tokens.slice(Math.max(0, i - 10), i + 8).map(x => x.surface_form).join(''))) return R('イエジュー', 'カチュー');
       // 「総数 79,756内点字触読者数 24,415」「494,915内自館製作」：統計の表で、大きな数のすぐあとの 内＋名詞 は うち（そのうちの。全視情協の報告書の点字 9756 ウチ）
       if (surf === '内' && t.reading === 'ナイ' && p1 && (p1.isNumber || p1.pos_detail_1 === '数') && /[0-9０-９]{3}$/.test(p1.surface_form) && n1 && n1.pos !== '助詞' && n1.pos !== '記号' && /^[一-鿿々ァ-ヺ]/.test(n1.surface_form)) return R('ウチ', 'ナイ', { brk: true });
+      // 「源平合戦」「水鉄砲合戦」「大合戦」：の のない名詞＋合戦 は連濁して1語（ゲンペイガッセン・ミズデッポーガッセン。点字データ。手引 連濁を生じた語は続ける）。
+      // 地名＋合戦（関ヶ原合戦・桶狭間合戦）と 〜の合戦 は カッセン
+      if (surf === '合戦' && t.pos === '名詞' && p1 && (p1.pos === '名詞' || p1.pos === '接頭詞') && p1.pos_detail_2 !== '地域' && p1.pos_detail_1 !== '固有名詞' && !/^[ァ-ヺー]+$/.test(p1.surface_form)) return R('ガッセン', 'カッセン', { attach: true });
       // 「奈良勲」「奈良　勲　編」：名字・地名のあとの1字の 勲 は名前の イサオ（日視連の点字図書目録 ナラ イサオ。勲一等・勲章 は クン）
       if (surf === '勲' && t.pos === '名詞' && t.reading === 'クン' && p1 && (p1.pos_detail_2 === '人名' || p1.pos_detail_2 === '地域') && !(n1 && /^[一二三四五六七八等位章記]/.test(n1.surface_form))) return R('イサオ', 'クン', { brk: true });
       // 「彼の人」「彼の二人」「彼の衆」：彼の＋人・衆 は かの・あの の意味（振り仮名注釈コーパス 彼の人 かの 17・あの 16：かれ 6、彼の衆 あの 7：かの 1）
