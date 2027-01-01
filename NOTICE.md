@@ -21,6 +21,8 @@
 | 日本語：Wikipedia の見出しの読み | [Wikipedia 日本語版](https://ja.wikipedia.org/)のデータベース・ダンプ（2026年12月）の記事の頭に書かれた読み（「東京都（とうきょうと）は…」）から、エディタとほかのパックの読みと違う語を選び、点字の書き方に直したもの（変更あり。記事の本文は入っていません）。著作者は Wikipedia の執筆者 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.ja)。このパックも CC BY-SA 4.0 |
 | 外国語の点字 | [liblouis](https://github.com/liblouis/liblouis) 3.39.0（コミット 011cfb3）を Emscripten で WebAssembly にしたものと、liblouis の点字の表 | GNU Lesser General Public License 2.1 以降。ビルドに使ったソースは `packs/src/liblouis-3.39.0-src.tar.gz`、作り方は `tools/build-liblouis.sh` |
 
+`js/name-readings.js`（名字と名前の読みの表。ひらがなだけで書いた名前 かどのえいこ を カドノ エイコ と分けるため）は、kuromoji.js に入っている辞書 mecab-ipadic-2.7.0-20070801（© Nara Institute of Science and Technology。ICOT Free Software を含む。使用許諾は `vendor/kuromoji-NOTICE.md`）の 人名・姓／名 の語のうち、見出しが漢字のものの読みを並べたものです。
+
 `js/word-modern.js`（今の文章の語の読み、約1万項目）は、Google の日本語入力 [Mozc](https://github.com/google/mozc) のオープンソース版の辞書（`src/data/dictionary_oss`。mecab-ipadic-2.7.0-20070801 © Nara Institute of Science and Technology（ICOT Free Software を含む）と沖縄辞書（パブリック・ドメイン）がもとで、Mozc は BSD 3-Clause License © Google Inc.）と、上の SudachiDict（Apache License 2.0）の2つで読みが同じなのに、エディタの読みが違った語の表記と読みを選んだものと、SudachiDict の読みのうち上の JMdict（CC BY-SA 4.0。読みを確かめるためだけに使い、表の読みは SudachiDict のもの）とも同じものです。動詞・形容詞は活用した形も入れています。辞書のデータそのものはリポジトリに入れていません。市町村の名前（恩納村 オンナソン・南三陸町 ミナミサンリクチョー など約520）は、日本郵便の郵便番号データ（「郵便番号データに限っては日本郵便株式会社は著作権を主張しません。自由に配布していただいて結構です。」）の読みで、エディタの読みが違ったものです（同じ字の町名がほかの読みであるものは除いています）。
 
 `js/kanji-yomi.js`（1字の漢字の読み、約1,840字）は、上の UniDic・SudachiDict・NEologd の1字の見出しから、エディタの辞書が1字だけでは読めない漢字の読みを選んだものです（UniDic：BSD、SudachiDict・NEologd：Apache License 2.0）。

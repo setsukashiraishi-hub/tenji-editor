@@ -314,6 +314,22 @@
   // 辞書にない長いカタカナの複合語（コロナウイルスワクチンコールセンター）を、知っているカタカナの語に分ける
   // （点字データ：コール センター 108：0、コロナ ウイルス 296：0、プラグイン ハイブリッド 1：0）
   // 語の候補は、分かち書きの表で区切って書かれている語（約4,300語）と、エディタの辞書（IPA辞書）の1語のカタカナの名詞（3字以上）
+  // ひらがなだけで書いた名前（かどのえいこ・なかがわりえこ）を 名字と名前 に分ける（js/name-readings.js：IPADIC の 姓・名 の読み）。
+  // 分け方が1つに決まるときだけ [名字, 名前]、決まらないとき（いぬじゅん・ながしんた）は null
+  let NAME_READ = null;
+  function hiraNameSplit(h) {
+    if (!/^[ぁ-ゖー]{4,12}$/.test(h)) return null;
+    if (!NAME_READ) {
+      const nr = typeof TENJI_NAME_READINGS !== 'undefined' ? TENJI_NAME_READINGS : (typeof require === 'function' ? (() => { try { return require('./name-readings.js'); } catch (e) { return null; } })() : null);
+      NAME_READ = nr ? { sei: new Set(nr.sei.split(' ')), mei: new Set(nr.mei.split(' ')) } : { sei: new Set(), mei: new Set() };
+    }
+    const K = h.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+    const c = []; for (let k = 2; k <= K.length - 2; k++) if (NAME_READ.sei.has(K.slice(0, k)) && NAME_READ.mei.has(K.slice(k))) c.push(k);
+    return c.length === 1 ? [h.slice(0, c[0]), h.slice(c[0])] : null;
+  }
+  // 目録の「かどのえいこ作」「いもとようこ絵」「いしいももこ訳」：ひらがなの名前＋作・絵・訳 など
+  const HIRA_AUTH_RE = /^([ぁ-ゖー]{4,12})(作|文|絵|訳|著|編|監修|詩|さく|ぶん|え|やく)(?=[・　 ]|$|[0-9０-９、。，])/;
+  const hiraAuthor = s => { const m = HIRA_AUTH_RE.exec(s); return !!(m && (hiraNameSplit(m[1]) || /^(著|訳|監修)$/.test(m[2]))); };
   let KVOCAB = null;
   const kataKnown = new Map();
   function kataSegment(w, tokenize) {
@@ -543,6 +559,8 @@
       if (catalog && m[0] === '　') continue;
       const a = text.slice(Math.max(0, m.index - 6), m.index), b = text.slice(m.index + 1, m.index + 7);
       if (/[ 　]/.test(a.slice(-2)) || /^[ 　]/.test(b)) continue;
+      // 「魔女の宅急便　かどのえいこ作」：空白のあとが ひらがなの名前＋作・訳 なら目録の項目の区切り（か を助詞と見て詰めない）
+      if (hiraAuthor(text.slice(m.index + 1, m.index + 18))) continue;
       // 「取組の促進　など②インターネット…」：項目の終わりに離して置いた など・等 は区切り（文部科学省の点字 ソクシン ナド）
       if (/^(など|等)[①-⑳㉑-㉟❶-❿⑴-⒇⒈-⒛（(・■□●○◆◇▼▽▲△※]/.test(b)) continue;
       // 行頭の項目の番号・条の見出し（第六条　国及び…、一　次に掲げる…、（１）　…）のあとの空白は区切り（詰めない）
@@ -1092,7 +1110,10 @@
         const qs = p.split(NAME_GAP);
         const rs = qs.map((q, k) => {
           // （名字　名前　著 の3つに分けたときの部分は8字まで1語：にかいどう・こうしろう。名前と 著 の2つのときは4字まで：いしいももこ は名字と名前）
-          if ((qs.length >= 3 ? /^[ぁ-ゖー]{2,8}$/ : /^[ぁ-ゖー]{2,4}$/).test(q) && !/^(さく|やく|ぶん|ほか)$/.test(q)) return { kana: toKatakana(q).replace(/([オコゴソゾトドノホボポモヨロョォウクグスズツヅヌフブプムユルュゥヴ])ウ/g, '$1ー'), unresolved: [], checks: [] };
+          const hk = x => toKatakana(x).replace(/([オコゴソゾトドノホボポモヨロョォウクグスズツヅヌフブプムユルュゥヴ])ウ/g, '$1ー');
+          // （名字と名前を続けて書いた ひらがなの名前（かどのえいこ作）は、名字と名前の読みの表で分けられれば分ける：カドノ エイコ）
+          { const sp = k < qs.length - 1 && qs.length === 2 ? hiraNameSplit(q) : null; if (sp) return { kana: sp.map(hk).join(' '), unresolved: [], checks: [] }; }
+          if ((qs.length >= 3 ? /^[ぁ-ゖー]{2,8}$/ : /^[ぁ-ゖー]{2,4}$/).test(q) && !/^(さく|やく|ぶん|ほか)$/.test(q)) return { kana: hk(q), unresolved: [], checks: [] };
           // （名字のあとの漢字1・2字の名前（奈良　勲　編・鈴木　恵　訳）は、よくある名字 山田 をつけて辞書で引き、名前として読めればその読み：イサオ。1字だけだと クン と読む）
           // （1字の名前のうち、名前の読みがほぼ決まっている字だけ：礼 は レイ・アヤ の両方があるので入れない）
           if (k >= 1 && q.length === 1 && /[勲茂進勇実学豊清修隆剛武忠博弘稔仁均薫誠聡崇恵浩宏昇登守治保亨徹透悟覚望緑翼勉努肇旭晃彰栄環操勝繁稔衛満巌巖宏寛]/.test(q) && /^[一-鿿々]{1,3}$/.test(qs[k - 1]) && typeof tokenize === 'function') {
@@ -1561,6 +1582,11 @@
     // （手引 第6章 テラダ□トラヒコ□チョ・タケヒサ□ユメジ□エ。点字 カスガ ミカゲ チョ、イイダ リョースケ ヤク、マサタカ ホカ ヤク）。
     // 名字と名前のあいだの全角の空白は、下で1マスにする（手引。日視連点字図書館ニュースの点字は ワダ□□ヒデキ□□チョ と2マス）
     const AUTH_SUF = '編著|監修|監訳|編訳|訳注|原作|作画|脚本|共著|写真|著|訳|編|絵|画|作|選';
+    // 「魔女の宅急便　かどのえいこ作」「いもとようこ絵」：区切り（空白・』・行頭）のあとの ひらがなの名前＋作・絵・訳 は、名前と 作 を分ける
+    // （名前は名字と名前の読みの表で分けて読む。ほしおさなえ のように、え・さく まで入れて名前になるものは分けない）
+    if (/[ぁ-ゖー](?:作|文|絵|訳|著|編|監修|詩|さく|ぶん|え|やく)/.test(line))
+      line = line.replace(/(^|[ 　\t」』）)\ue020])([ぁ-ゖー]{4,12})(作|文|絵|訳|著|編|監修|詩|さく|ぶん|え|やく)(?=[・　 ]|$|[0-9０-９、。，])/g, (m, pre, nm, d) =>
+        (hiraNameSplit(nm) || /^(著|訳|監修)$/.test(d)) && !(/^[ぁ-ゖ]+$/.test(d) && hiraNameSplit(nm + d)) ? pre + nm + NAME_GAP + d : m);
     // 絵本の目録「ディック・ブルーナさく」「シェル・シルヴァスタインさく・え」「ひがしくんぺいえ・ぶん」：カタカナの名前のあとの さく・やく・ぶん・え、
     // ひらがなの名前のあとの さく・え のような組は区切る（日視連の点字図書目録 ブルーナ サク、シルヴァスタイン サク・エ、クンペイ エ・ブン）
     if (/(?:さく|やく|ぶん|え)(?:[ 　]|$)/.test(line) && !/(?:(?:^|[ 　])[^ 　][ 　]){6}/.test(line))
