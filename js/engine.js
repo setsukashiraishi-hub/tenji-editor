@@ -2978,7 +2978,9 @@
       const comp = /[A-Za-zα-ωΑ-Ω)][ 　]*∘[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t); // 写像の合成 g∘f・ψ∘φ
       const norm = /‖[^‖\s]*[A-Za-zα-ω][^‖]*‖/.test(t) && (t.match(/‖/g) || []).length % 2 === 0; // ノルム ‖v‖
       const trigA = /(?:^|[^A-Za-z])(?:sin|cos|tan)[ 　]?(?:[A-Z]|∠[A-Z]{1,3})(?![A-Za-z])/.test(t); // 三角形の角の cos B・sin A
-      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || negN || trans || comp || norm || trigA || /⌊[^⌋]+⌋/.test(t) || /∂[A-Za-zα-ω]/.test(t) || /∇[ 　]*[·⋅×]?[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-zα-ωΑ-Ω]|[A-Z]{2,3})[\u0302\u0303\u0304\u0305\u0307]|\)[\u0303\u0304\u0305]|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]![ 　]*[=＝+×<>≦≧]/.test(t) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
+      const strong = tuple || fapp || setLit || fracL || ratio || piW || vecW || ivl || negT || negN || trans || comp || norm || trigA || /⌊[^⌋]+⌋/.test(t) || /∂[A-Za-zα-ω]/.test(t) || /∇[ 　]*[·⋅×]?[ 　]*[A-Za-zα-ωΑ-Ω(]/.test(t) || /^[ℕℤℚℝℂ∅]$/.test(t) || /(?<![A-Za-z])[A-Za-z]_(?:[0-9A-Za-z](?![A-Za-z])|\{|\()/.test(t) || /(?<![A-Za-z])(?:[A-Za-zα-ωΑ-Ω]|[A-Z]{2,3})[\u0302\u0303\u0304\u0305\u0307]|\)[\u0303\u0304\u0305]|(?<![A-Za-zĀ-ſ])[ĀāĒēĪīŌōŪūȲȳÃãẼẽĨĩÕõŨũỸỹẋẏẍᾱŶŷ](?![A-Za-zĀ-ſ])/.test(t) || /[√^²³¹⁰⁴-⁹₀-₉ⁿⁱ⁺⁻⁼⁽⁾ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥ₊₋₌₍₎½¼¾⅐-⅞÷∈∉⊂∪∩∅ℕℤℚℝℂˣʸᵏᵐ]/.test(t) || /[A-Za-z][′″']\(/.test(t) || /[0-9a-z)]!{1,2}[ 　]*[=＝+×<>≦≧]/.test(t) ||
+        // 「n! は n の階乗」「(n − 1)! 通り」：1字の文字・カッコのあとの 階乗 だけの式。数の階乗（5! 通り）は 階乗・通り・並べ などの話のとき
+        (/^(?:[a-z]|\([^()]+\))!{1,2}$/.test(t) || (/^[0-9]+!{1,2}$/.test(t) && /階乗|通り|並べ|順列|組合せ|組み合わせ/.test(text))) && !/^[A-Za-z0-9]/.test(text.slice(end, end + 1)) || /(?<![A-Za-z])[a-z][ 　]*→[ 　]*(?:[-−+]?[0-9]|∞|[a-z](?![A-Za-z]))|→[ 　]*[-−+]?∞/.test(t) || /\{[^{}|]+\|[^{}|]+\}/.test(t) || /(?<![A-Za-z])(?:arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|log|ln|exp)[ 　]?(?:[a-zθα-ω]|[0-9]+[a-zθα-ω])(?![A-Za-z])/.test(t) || /[∑∏∫∬∭][ 　]*[0-9A-Za-z(_^]/.test(t) || /△[A-Z]{3}(?![A-Za-z])|∠[A-Z](?:[A-Z]{2})?(?![A-Za-z])/.test(t) || absv;
       const binary = /[0-9A-Za-z)\]}²³½¼¾⅐-⅞α-ωΑ-Ω∞°\u20d7…⋯□][+×·⋅∘=＝<>＜＞÷＋－±∓≦≤≧≥≠≒≈≡∥⊥⊃⊇⊆≃≅∽][-−－±∓]?[0-9A-Za-z(\[{√½¼¾⅐-⅞α-ωΑ-Ω∞△∠|□]/.test(t.replace(/[ 　]/g, '').replace(/（/g, '(').replace(/）/g, ')'));
       const alg = !strong && isAlgebra(t);
       if (!strong && !binary && !alg) continue;
@@ -3628,6 +3630,8 @@
   // 数式の語か（演算記号・分数・根号が、数や文字のあいだに使われている）
   function isMathWord(w) {
     const t = w.join('');
+    // 数の階乗だけの語（5! 通り ⠼⠑⠰⠖・7!! ⠼⠛⠰⠖⠰⠖）
+    if (/^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+(?:⠰⠖){1,2}$/.test(t)) return true;
     // 数と単位カッコの単位（⠼⠓⠐⠶⠉⠍⠣⠶⠂ = 8cm²。手引 第8章第4節）
     { const ub = /^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠂]+⠐⠶([^⠶⠀]{1,20})⠶⠂$/.exec(t); if (ub) { const u = unitFromCells(ub[1]); if (u && (UNIT_FULL_RE.test(u) || SIMPLE_UNIT_RE.test(u))) return true; } }
     // 経度・緯度と方角（⠼⠁⠉⠊⠰⠙・⠼⠙⠋⠤⠠⠑・⠰⠠⠝⠼⠃⠑⠰⠙⠠⠑・⠼⠉⠚⠰⠙⠠⠠⠎⠑。手引 第8章第4節）
