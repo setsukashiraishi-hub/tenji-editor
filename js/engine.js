@@ -1722,6 +1722,8 @@
     s = s.replace(/([\u2460-\u2473\u3251-\u325F\u32B1-\u32BF])(?=番)/g, c => String(circledNumber(c.codePointAt(0))));
     s = s.replace(/[\u2460-\u2473\u24ea\u3251-\u325f\u32b1-\u32bf\u2776-\u2793\u24eb-\u24ff\u3248-\u324f]/g, c => '（' + circledNumber(c.codePointAt(0)) + '）');
     s = s.replace(/℃|℉/g, m => READ[m]); // NFKC で °C にならないよう先に読む
+    // ℻・℡ の記号は NFKC で FAX・TEL にせず、☎ と同じように読む（広報の点字：℻ は ファクス 2,100 か所余り、FAX と書いたものは 0）
+    s = s.replace(/℻(?=[：:])/g, 'ファクス').replace(/℡(?=[：:])/g, 'デンワ').replace(/℻[ 　]*/g, 'ファクス ').replace(/℡[ 　]*/g, 'デンワ ');
     s = s.replace(COMPAT_RE, c => { const v = SYM.get(c); return v && v[0] !== 'm' ? c : c.normalize('NFKC'); });
     // 通貨記号は数のあとに読む（¥1,000 → 1,000エン）
     CUR_RE.lastIndex = 0;
