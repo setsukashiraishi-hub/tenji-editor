@@ -1093,6 +1093,15 @@
         const rs = qs.map((q, k) => {
           // （名字　名前　著 の3つに分けたときの部分は8字まで1語：にかいどう・こうしろう。名前と 著 の2つのときは4字まで：いしいももこ は名字と名前）
           if ((qs.length >= 3 ? /^[ぁ-ゖー]{2,8}$/ : /^[ぁ-ゖー]{2,4}$/).test(q) && !/^(さく|やく|ぶん|ほか)$/.test(q)) return { kana: toKatakana(q).replace(/([オコゴソゾトドノホボポモヨロョォウクグスズツヅヌフブプムユルュゥヴ])ウ/g, '$1ー'), unresolved: [], checks: [] };
+          // （名字のあとの漢字1・2字の名前（奈良　勲　編・鈴木　恵　訳）は、よくある名字 山田 をつけて辞書で引き、名前として読めればその読み：イサオ。1字だけだと クン と読む）
+          // （1字の名前のうち、名前の読みがほぼ決まっている字だけ：礼 は レイ・アヤ の両方があるので入れない）
+          if (k >= 1 && q.length === 1 && /[勲茂進勇実学豊清修隆剛武忠博弘稔仁均薫誠聡崇恵浩宏昇登守治保亨徹透悟覚望緑翼勉努肇旭晃彰栄環操勝繁稔衛満巌巖宏寛]/.test(q) && /^[一-鿿々]{1,3}$/.test(qs[k - 1]) && typeof tokenize === 'function') {
+            let tt = null; try { tt = tokenize('山田' + q); } catch (e) { tt = null; }
+            if (tt && tt.length >= 2 && tt[0].surface_form === '山田') {
+              const rest = tt.slice(1);
+              if (rest.map(x => x.surface_form).join('') === q && rest.every(x => x.pos_detail_2 === '人名' && x.pos_detail_3 === '名' && x.pronunciation && x.pronunciation !== '*')) return { kana: rest.map(x => x.pronunciation).join(''), unresolved: [], checks: [] };
+            }
+          }
           KNAME_NEXT = !!(qs[k + 1] && KNAME_AFTER.test(qs[k + 1]));
           try { return symbolsToKana(q, tokenize, opts); } finally { KNAME_NEXT = false; }
         });
@@ -7917,6 +7926,8 @@
       if (surf === '家中' && n1 && n1.surface_form === 'の' && /^(もの|者|士|面々|一同|若者|若侍|老臣|重臣|人々|武士|侍|奥女中)/.test(n2s)) return R('カチュー', 'イエジュー');
       // 「家中が力を合わせて」「家中の電灯」：うちじゅうの 家中 は イエジュー（藩の 家中 は カチュー）
       if (surf === '家中' && n1 && /^(が|の|を|に|で)$/.test(n1.surface_form) && !(p1 && p1.surface_form === 'の' && p2 && ((p2.surface_form === '家' && p2.pos_detail_1 === '接尾') || (/.家$/.test(p2.surface_form) && p2.surface_form.length >= 2 && p2.surface_form !== '自家' && p2.surface_form !== '実家' && p2.surface_form !== '一家'))) && !/(藩|家老|侍|武士|殿|城|大名|士|御家|主君|奉公|家臣|重臣|御用|浪人|老臣|主家|お家)/.test(tokens.slice(Math.max(0, i - 10), i + 8).map(x => x.surface_form).join(''))) return R('イエジュー', 'カチュー');
+      // 「奈良勲」「奈良　勲　編」：名字・地名のあとの1字の 勲 は名前の イサオ（日視連の点字図書目録 ナラ イサオ。勲一等・勲章 は クン）
+      if (surf === '勲' && t.pos === '名詞' && t.reading === 'クン' && p1 && (p1.pos_detail_2 === '人名' || p1.pos_detail_2 === '地域') && !(n1 && /^[一二三四五六七八等位章記]/.test(n1.surface_form))) return R('イサオ', 'クン', { brk: true });
       // 「彼の人」「彼の二人」「彼の衆」：彼の＋人・衆 は かの・あの の意味（振り仮名注釈コーパス 彼の人 かの 17・あの 16：かれ 6、彼の衆 あの 7：かの 1）
       // （「彼の人の扱い方」：彼の 人の〜 は かれの のまま）
       if (surf === '彼' && t.pos === '名詞' && n1 && n1.surface_form === 'の' && /^(人|二人|衆|連中|人々)$/.test(n2s) && !(tokens[i + 3] && /^(生|柄|格|間|物|影|の)/.test(tokens[i + 3].surface_form))) return R(/^(衆|連中)$/.test(n2s) ? 'ア' : 'カ', 'カレ');
