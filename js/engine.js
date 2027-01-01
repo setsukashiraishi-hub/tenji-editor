@@ -929,6 +929,18 @@
           wf.push({ start: m.index, end: m.index + m[0].length, raw });
         }
       }
+      // 地学の経度・緯度と方角（139°46′E・走向 N25°E・傾斜 30°SE）：° は ⠰⠙、′ は ⠤、方角は大文字（手引 第8章第4節
+      // ⠼⠁⠉⠊⠰⠙⠀⠼⠙⠋⠤⠠⠑・⠰⠠⠝⠼⠃⠑⠰⠙⠠⠑・⠼⠉⠚⠰⠙⠠⠠⠎⠑）。度と分のあいだは1マスあける
+      if (/[°º]/.test(t) && /[NSEW]/.test(t)) {
+        const geo = [];
+        for (const m of t.matchAll(/(?<![0-9.A-Za-z])([0-9]{1,3}[°º])[ 　]?([0-9]{1,2}(?:\.[0-9]+)?[′'’](?:[0-9]{1,2}(?:\.[0-9]+)?[″"”])?)[ 　]?([NSEW])(?![A-Za-z])/g)) {
+          const a = m.index, b = a + m[1].length, c = a + m[0].length - m[3].length - m[2].length - (/[ 　]$/.test(m[0].slice(0, -1)) ? 1 : 0);
+          geo.push({ start: a, end: b, raw: m[1].replace('º', '°') }, { start: m.index + m[0].indexOf(m[2], m[1].length), end: a + m[0].length, raw: (m[2] + m[3]).replace(/['’]/, '′').replace(/["”]/, '″') });
+        }
+        for (const m of t.matchAll(/(?<![0-9.A-Za-z])(?:[NS][ 　]?)?[0-9]{1,2}[°º](?:[NS][EW]|[NSEW])(?![A-Za-z])|(?<![0-9.A-Za-z])[NS][0-9]{1,2}[°º][EW](?![A-Za-z])/g))
+          if (!geo.some(g => g.start < m.index + m[0].length && m.index < g.end)) geo.push({ start: m.index, end: m.index + m[0].length, raw: m[0].replace(/[ 　]/g, '').replace('º', '°') });
+        for (const g of geo) if (!wf.some(w => w.start < g.end && g.start < w.end)) wf.push(g);
+      }
       // LaTeX の $…$ から作った式（印 \ue0f1 … \ue0f2）は必ず式にする
       const forced = [];
       // （中を数式の範囲の探し方で分けられて、式でない字が残らないとき（場合分けの x (x ≧ 0), −x (x < 0)）は、その分け方を使う）
@@ -987,7 +999,22 @@
     }
     // 〔 〕【 】［ ］は第1カッコ（ ）にする。丸カッコの中や、中に丸カッコがあるときだけそのまま（第2カッコ ⠐⠶ ⠶⠂）
     // （点字の手本：【】→（） 名古屋市会だより 564・愛盲時報 217・厚労省 4、〔〕［］も（）。第2カッコの例 0）
-    return { kana: sqToParen(kana.replace(/ +$/, '')), unresolved, checks, foreign };
+    return { kana: geneMark(sqToParen(kana.replace(/ +$/, '')), text), unresolved, checks, foreign };
+  }
+  // 遺伝子の記号（AaBb・AABB・aabb）：顕性（大文字）は大文字符、潜性（小文字）は外字符を1字ずつ付ける（手引 第8章第4節 ＡａＢｂ 外大Ａ外Ａ大ｂ外ｂ）。
+  // 印 \ue0e9 を語の前に付ける。同じ字の大文字・小文字の組（Aa）があるか、遺伝の話の行だけ
+  const GENE_CTX = /遺伝|顕性|潜性|優性|劣性|交配|対立形質|純系|配偶子|受粉|メンデル|表現型|雑種|ホモ接合|ヘテロ接合/;
+  function geneMark(kana, src) {
+    if (!/[A-Za-z]{2}/.test(kana)) return kana;
+    const ctx = GENE_CTX.test(src);
+    const geno = w => { if (w.length < 2 || w.length % 2 || w.length > 8) return 0; const ls = new Set(); let mixed = false;
+      for (let k = 0; k < w.length; k += 2) { const a = w[k], b = w[k + 1]; if (a.toLowerCase() !== b.toLowerCase() || ls.has(a.toLowerCase())) return 0; ls.add(a.toLowerCase()); if (a !== b) mixed = true; }
+      return mixed ? 2 : 1; };
+    if (!ctx && !/(?<![A-Za-z])(?:[A-Za-z]{2}){1,4}(?![A-Za-z])/.test(kana.replace(/[⟮⟬⟦][^⟯⟭⟧]*[⟯⟭⟧]/g, ' '))) return kana;
+    return kana.split(/([⟮⟬⟦][^⟯⟭⟧]*[⟯⟭⟧])/).map((part, k) => k % 2 ? part : part.replace(/⟪((?:[A-Za-z]{2}){1,4})⟫|(?<![A-Za-z'’ʼ\ue0e9])((?:[A-Za-z]{2}){1,4})(?![A-Za-z'’ʼ])/g, (m, a, b) => {
+      const w = a || b, g = geno(w);
+      return g === 2 || (g === 1 && ctx) ? '\ue0e9' + w : m;
+    })).join('');
   }
 
   // ---------- 点字に専用の記号がないものの読み替え ----------
@@ -2022,7 +2049,7 @@
     'ɏ': '⠈⠒⠽', 'ᵽ': '⠈⠒⠏', 'ⱥ': '⠈⠡⠁', 'ⱦ': '⠈⠡⠞', 'ɨ': '⠈⠒⠊', 'ŋ': '⠘⠝', 'ə': '⠸⠢', 'ĳ': '⠊⠘⠖⠚', 'ƿ': '⠼⠺', 'ȝ': '⠼⠽' };
   const LAT = 'A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ';
   // 語のあいだは1マスだけ（2マスあけた「ADHD  LD」は別々の項目なので、ひとつの語句にしない）
-  const EN_PHRASE_RE = new RegExp(`[${LAT}][${LAT}0-9'’ʼ.\\-]*(?:,? (?:&|[${LAT}0-9][${LAT}0-9'’ʼ.\\-]*))+[.?!]?`, 'g');
+  const EN_PHRASE_RE = new RegExp(`(?<!\ue0e9)[${LAT}][${LAT}0-9'’ʼ.\\-]*(?:,? (?:&|[${LAT}0-9][${LAT}0-9'’ʼ.\\-]*))+[.?!]?`, 'g');
   // 日本語の文中の英単語：外国語引用符で囲む語か、外字符で書く語（略語・単位・ローマ数字）か
   // 公式の点字データ（厚生労働省・自治体の広報など）では、小文字を含む4文字以上の英単語は外国語引用符（2766例 対 81例）、
   // 大文字だけの略語（NPO・ALT）は外字符。2〜3文字は、ふつうの英単語（new・the・in など）は引用符、略語（id・hp・vs）は外字符。
@@ -2041,7 +2068,7 @@
     if (letters.length >= 4) return true;
     return EN_SHORT.has(letters.toLowerCase());
   }
-  const EN_WORD_RE = new RegExp(`(?<![${LAT}0-9⟪'’ʼ\\-.])[${LAT}](?:[${LAT}'’ʼ\\-]*[${LAT}])?(?![${LAT}0-9'’ʼ\\-]|\\.[${LAT}0-9])`, 'gu');
+  const EN_WORD_RE = new RegExp(`(?<![${LAT}0-9⟪'’ʼ\\-.\ue0e9])[${LAT}](?:[${LAT}'’ʼ\\-]*[${LAT}])?(?![${LAT}0-9'’ʼ\\-]|\\.[${LAT}0-9])`, 'gu');
   const isUpperL = ch => ch !== ch.toLowerCase() && ch === ch.toUpperCase();
   const isLowerL = ch => ch !== ch.toUpperCase() && ch === ch.toLowerCase();
   const isEnLetter = ch => /\p{L}/u.test(ch) && (isUpperL(ch) || isLowerL(ch));
@@ -2440,6 +2467,10 @@
     return /[₀-₉⁺⁻]/.test(body) || (els.length >= 2 && /[A-Za-z)][0-9]/.test(body)); // H₂O・CO2・H2SO4・Na⁺（A4・B5 は化学式にしない）
   };
   function chemBraille(raw) {
+    // 示性式の中の二重結合 ＝（CH₂=CH₂）は点字価標記号 ⠐⠣（手引 第8章第4節 ⠰⠠⠉⠓⠆⠐⠣⠉⠓⠆）。
+    // 前後をあけない ＝ で、反応式の →・＋ の区切りでないもの（2H₂+O₂=2H₂O の ＝ は反応の ＝）
+    raw = String(raw);
+    if (/[→⟶]/.test(raw) || !/[+＋]/.test(raw)) raw = raw.replace(/(?<=[A-Za-z₀-₉)])=(?=[A-Z(])/g, '\u2550');
     // 反応式：＋と→は前後を1マスあける。式の頭は ⠰⠠、係数があれば ⠼2⠠、2つめからの化学式は係数がなければそのまま（⠕⠆）
     const parts = String(raw).split(/[ 　]*([+＋]|→|⟶|=)[ 　]*/);
     if (parts.length > 1) return parts.map((p, k) => k % 2 ? (p === '→' || p === '⟶' ? '⠀⠒⠕⠀' : p === '=' ? '⠀⠒⠒⠀' : '⠀⠢⠀') : chemBraille1(p, k === 0)).join('');
@@ -2463,6 +2494,7 @@
       else if (isDigit(ch)) out += LOW_DIGIT[ch];
       else if (ch === '(') out += '⠣';
       else if (ch === ')') out += '⠜';
+      else if (ch === '\u2550') out += '⠐⠣';
     }
     return out;
   }
@@ -3178,6 +3210,12 @@
         }
       }
       if (isSpace(c)) { out += SIGN.BLANK; inNum = false; inLatin = false; continue; }
+      if (c === '\ue0e9') { // 遺伝子の記号：1字ずつ大文字符か外字符（⠰⠠⠁⠰⠁⠠⠃⠰⠃）
+        let j = i + 1; while (j < s.length && /[A-Za-z]/.test(s[j])) j++;
+        out += SIGN.FOREIGN + s.slice(i + 1, j).map((ch, k) => (ch !== ch.toLowerCase() ? SIGN.CAP : k ? SIGN.FOREIGN : '') + LETTER[ch.toLowerCase()]).join('');
+        if (s[j] && isKana(s[j])) out += SIGN.TSUNAGI;
+        inLatin = true; inNum = false; i = j - 1; continue;
+      }
       // 年号の略（'80年代）：数符のあとにアポストロフィ（⠼⠄⠓⠚。日本点字委員会『日本の点字』）
       if ((c === "'" || c === '’') && next && isDigit(next) && !inNum && !inLatin) { out += SIGN.NUM + '⠄'; inNum = true; continue; }
       if (c === '.' && next && isDigit(next) && !inNum && !inLatin && !isDigit(s[i - 1] || '')) { out += SIGN.NUM + '⠂'; inNum = true; continue; } // .5（⠼⠂⠑）
@@ -3445,7 +3483,7 @@
         if (c === '⠰' && (w[i + 1] === '⠦' || (REV_LETTER[w[i + 1]] && w[i + 2] !== '⠀' && i + 2 < w.length || REV_LETTER[w[i + 1]] && /^[a-z]$/.test(e)) || (w[i + 1] === '⠠' && REV_LETTER[w[i + 2]] && (/∫$/.test(e) || /^[A-Za-zα-ωΑ-Ω]$/.test(e)))) && /[A-Za-zα-ωΑ-Ω∫]$/.test(e) && !/^[0-9]/.test(e)) {
           i++; const x = element() || ''; e += '_' + (x.length > 1 && !/^\(/.test(x) ? '(' + x + ')' : x); continue;
         }
-        if (c === '⠰' && w[i + 1] === '⠙' && /^[0-9.]+$/.test(e) && !REV_LETTER[w[i + 2]] && !(w[i + 2] === '⠠' && !/[⠉⠋]/.test(w[i + 3] || ''))) { e += '°'; i += 2; continue; } // 30° ⠼⠉⠚⠰⠙（30°C ⠰⠙⠠⠉。1dL ⠰⠙⠠⠇ は単位）
+        if (c === '⠰' && w[i + 1] === '⠙' && /^[0-9.]+$/.test(e) && !REV_LETTER[w[i + 2]] && !(w[i + 2] === '⠠' && !/[⠉⠋]/.test(w[i + 3] || '') && !/^⠠(?:[⠑⠝⠎⠺]|⠠[⠝⠎][⠑⠺])$/.test(w.slice(i + 2).join('')))) { e += '°'; i += 2; continue; } // 30° ⠼⠉⠚⠰⠙（30°C ⠰⠙⠠⠉。1dL ⠰⠙⠠⠇ は単位）
         if (c === '⠘') { i++; const x = element() || ''; e += /^[0-9]+$/.test(x) && x !== '2' && x !== '3' ? Array.from(x).map(SUP_OF).join('') : '^' + (x.length > 1 && !/^[({[]/.test(x) || /^\((?:[0-9]+|[A-Za-zα-ωΑ-Ω])\)$/.test(x) ? '(' + x + ')' : x); continue; } // ⠘⠼⠃ は ^2（² の ⠣ と分ける）。f⁽ⁿ⁾ の ⠘⠦⠝⠴ は ^((n))
         if (c === '⠠' && REV_LOW[w[i + 1]] !== undefined) { e += SUB_OF(REV_LOW[w[i + 1]]); i += 2; continue; }
         if (c === '⠰' && w[i + 1] === '⠼') { i++; const x = element() || ''; e += Array.from(x).map(SUB_OF).join(''); continue; }
@@ -3466,6 +3504,11 @@
         if (w[i] === '⠍' && w[i + 1] === '⠕' && w[i + 2] === '⠙' && w[i + 3] === '⠀' && (/\($/.test(out) || w[i - 1] === '⠦')) { out += 'mod '; i += 4; prevOp = true; continue; } // (mod 3)
         // 式のあとの単位（2⅖m の ⠾⠰⠍）：要らないところの外字符からは式の外（数字のあとの a〜j は式の文字）
         // 式の中の単位（93.3km+100km=193.3km の ⠼⠊⠉⠂⠉⠰⠅⠍⠢…）：数のあとの ⠰＋単位のあとに演算記号が続けば、単位として式に入れる（印 \ue0ee 単位 \ue0ed）
+        // 単位カッコ ⠐⠶ ⠶⠂ で囲んだ単位（V = 8cm² × 4cm ⠰⠠⠧⠒⠒⠼⠓⠐⠶⠉⠍⠣⠶⠂⠡⠼⠙⠐⠶⠉⠍⠶⠂。手引 第8章第4節「単位の表記」）
+        if (out && w[i] === '⠐' && w[i + 1] === '⠶' && /[0-9]$/.test(out)) {
+          const rest = w.slice(i + 2, i + 30).join(''), ub = /^([^⠶⠀]{1,20})⠶⠂/.exec(rest), txt = ub && unitFromCells(ub[1]);
+          if (txt && (UNIT_FULL_RE.test(txt) || SIMPLE_UNIT_RE.test(txt) || UNIT_ANY_RE.test(txt))) { out += '\ue0ee' + txt + '\ue0ed'; i += 2 + Array.from(ub[0]).length; prevOp = false; continue; }
+        }
         if (end === undefined && out && w[i] === '⠰' && /[0-9]$/.test(out)) {
           const rest = w.slice(i + 1, i + 40).join(''), um = /^((?:⠠?[⠁-⠵]|[⠌⠄⠣⠩]|⠘⠦⠔⠼[⠁⠃⠉]⠴)+?)(?=⠢|⠔|⠡|⠌⠌|⠒⠒|⠐⠒|⠔⠔|⠢⠢|⠖⠖|⠲⠲|⠀|$)/.exec(rest);
           const txt = um && unitFromCells(um[1]);
@@ -3496,8 +3539,8 @@
   // 化学式・化学反応式を読む。s[i] が ⠰⠠。戻り値 [文字列, 次の位置] か null
   const CHEM_PREFER2 = new Set(['Si', 'Sn', 'Hg', 'Hf', 'Nb', 'Bi']); // 2文字の元素として読むもの（S と I などより多い）
   const REV_LOW_CHEM = { __proto__: null, '⠂': '1', '⠆': '2', '⠒': '3', '⠲': '4', '⠢': '5', '⠖': '6', '⠶': '7', '⠦': '8', '⠔': '9', '⠴': '0' };
-  function chemFromBraille(s, i0) {
-    let i = i0 + 2, out = '\ue0f0', seenLow = false, seenCharge = false;
+  function chemFromBraille(s, i0, inParen) {
+    let i = i0 + 2, out = '\ue0f0', seenLow = false, seenCharge = false, seenBond = false;
     if (s[i0] === '⠼') { // 係数から始まる（2H₂ + O₂ → 2H₂O）
       i = i0 + 1; let d = '';
       while (REV_DIGIT[s[i]] !== undefined) d += REV_DIGIT[s[i++]];
@@ -3516,7 +3559,10 @@
           else return null; // 元素記号でない字（30プン ⠼⠉⠚⠠⠭⠴ の ⠠⠭ を X と読まない）
           any = true; continue;
         }
+        // カッコの中の化学式のあとの ⠶ は閉じカッコ（エチレン（C₂H₄） ⠶⠰⠠⠉⠆⠓⠲⠶。K₂Cr₂O₇） は ⠕⠶⠶）
+        if (c === '⠶' && inParen && (i + 1 >= s.length || /[⠀⠲⠂⠆]/.test(s[i + 1]))) break;
         if (REV_LOW_CHEM[c] !== undefined && any) { t += SUB_OF(REV_LOW_CHEM[c]); i++; seenLow = true; continue; }
+        if (c === '⠐' && s[i + 1] === '⠣' && any && REV_LETTER[s[i + 2]]) { t += '='; i += 2; seenBond = true; continue; } // 二重結合の価標記号（CH₂=CH₂）
         // イオンの電荷：元素記号のあとの ⠄ ＋ ⠢（＋）・⠔（－）を価数だけ（Fe³⁺ ⠋⠑⠄⠢⠢⠢、SO₄²⁻ ⠎⠕⠲⠄⠔⠔。手引 第8章）
         if (c === '⠄' && any && /[⠢⠔]/.test(s[i + 1] || '')) {
           const sg = s[i + 1]; let n = 0, j = i + 1; while (s[j] === sg && n < 4) { n++; j++; }
@@ -3535,6 +3581,7 @@
       let sym = null;
       if (s.slice(i, i + 3).join('') === '⠀⠢⠀') sym = ' + ';
       else if (s.slice(i, i + 4).join('') === '⠀⠒⠕⠀') sym = ' → ';
+      else if (s.slice(i, i + 4).join('') === '⠀⠒⠒⠀' && /^⠀⠒⠒⠀(?:⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠠)?[⠁-⠵]/.test(s.slice(i, i + 12).join(''))) sym = ' = '; // 反応の ＝（2H₂ + O₂ = 2H₂O）
       if (!sym) break;
       const save = i; i += sym === ' + ' ? 3 : 4;
       let coef = '';
@@ -3543,16 +3590,20 @@
       if (!c2) { i = save; break; }
       out += sym + coef + c2;
     }
-    if (!seenLow && !seenCharge && !out.includes(' → ')) return null; // （下がり数字のない反応式 Fe + S → FeS は、矢印でつながっていれば化学式）
+    if (!seenLow && !seenCharge && !seenBond && !out.includes(' → ')) return null; // （下がり数字のない反応式 Fe + S → FeS は、矢印でつながっていれば化学式）
     if (/(?<![₀-₉])[₀₁](?![₀-₉])/.test(out)) return null; // 化学式に1字だけの右下の 0・1 は書かない（C(n, r) の ⠦⠝⠂ を C₈N₁、30プン を 30X₀ と読まない）
     if (/(?<![₀-₉])₀/.test(out)) return null; // 右下の数は 0 で始まらない（1便。⠼⠁⠠⠧⠴⠲ を 1V₀₄ と読まない）
     if ((out.match(/\(/g) || []).length !== (out.match(/\)/g) || []).length) return null; // カッコが対にならない（10匹（※ を 10V(₇₉ と読まない）
-    if (i < s.length && !/[⠀⠲⠰⠴⠤]/.test(s[i])) return null; // 化学式のあとは区切りか句読点（V=RI の ⠒⠒ を下がり数字と読まない）
+    if (i < s.length && !/[⠀⠲⠰⠴⠤]/.test(s[i]) && !(s[i] === '⠶' && inParen)) return null; // 化学式のあとは区切りか句読点（V=RI の ⠒⠒ を下がり数字と読まない）
     return [out, i];
   }
   // 数式の語か（演算記号・分数・根号が、数や文字のあいだに使われている）
   function isMathWord(w) {
     const t = w.join('');
+    // 数と単位カッコの単位（⠼⠓⠐⠶⠉⠍⠣⠶⠂ = 8cm²。手引 第8章第4節）
+    { const ub = /^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠂]+⠐⠶([^⠶⠀]{1,20})⠶⠂$/.exec(t); if (ub) { const u = unitFromCells(ub[1]); if (u && (UNIT_FULL_RE.test(u) || SIMPLE_UNIT_RE.test(u))) return true; } }
+    // 経度・緯度と方角（⠼⠁⠉⠊⠰⠙・⠼⠙⠋⠤⠠⠑・⠰⠠⠝⠼⠃⠑⠰⠙⠠⠑・⠼⠉⠚⠰⠙⠠⠠⠎⠑。手引 第8章第4節）
+    if (/^(?:⠰⠠[⠝⠎])?⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+(?:⠰⠙(?:⠠[⠑⠝⠎⠺⠉⠋]|⠠⠠[⠝⠎][⠑⠺])?|⠤(?:⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠤⠤)?(?:⠠[⠑⠝⠎⠺]|⠠⠠[⠝⠎][⠑⠺]))$/.test(t) && !/^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠤$/.test(t)) return true;
     // 「−(−8)」「−3x」：⠔（マイナス）で始まる式（語の頭の ヲ のあとに数符・カッコ・外字符は来ない）
     if (/^⠔[⠼⠦⠰⠷⠜]/.test(t) && !/⠴$/.test(t.replace(/^⠔⠦[^⠴]*⠴$/, '')) ) return true;
     // 「(−3)×2」「(2+3)×4」：カッコで始まる式（外国語引用符ではない）
@@ -3849,8 +3900,18 @@
         }
         if (ok && /\+/.test(raw)) { out += '⟮\ue0f0' + raw + '⟯'; i = j - 1; continue; }
       }
+      // 遺伝子の記号（⠰⠠⠁⠰⠁⠠⠃⠰⠃ = AaBb）：英字の語の中の ⠰ のあとの字は小文字、⠠ のあとは大文字（手引 第8章第4節）
+      if (c === '⠰' && atStart(i)) {
+        const gm = /^⠰(?:⠠?[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵])(?:[⠠⠰][⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]){1,7}(?=⠀|⠤|$|[⠲⠂⠆⠖⠶])/.exec(s.slice(i, i + 20).join(''));
+        if (gm && /^.[⠠⠁-⠿].*⠰/.test(gm[0].slice(0, 3) + gm[0].slice(3)) && /.⠰[⠁-⠿]/.test(gm[0].slice(1))) {
+          const B = Array.from(gm[0]); let w = '';
+          for (let q = 1; q < B.length; q++) { if (B[q] === '⠠') { w += REV_LETTER[B[++q]].toUpperCase(); continue; } if (B[q] === '⠰') { w += REV_LETTER[B[++q]]; continue; } w += REV_LETTER[B[q]]; }
+          // 同じ字の組（AA・Aa・aa）が並ぶものだけ（数式の aₙ ⠰⠁⠰⠝ は遺伝子でない）
+          if (w.length % 2 === 0 && [...Array(w.length / 2)].every((_, q) => w[2 * q].toLowerCase() === w[2 * q + 1].toLowerCase() && !w.slice(0, 2 * q).toLowerCase().includes(w[2 * q].toLowerCase()))) { out += w; i += B.length - 1; if (s[i + 1] === '⠤') i++; continue; }
+        }
+      }
       if (((c === '⠰' && n1 === '⠠') || (c === '⠼' && /^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠠[⠁-⠵]/.test(s.slice(i, i + 8).join('')))) && atStart(i)) { // 化学式（⠰⠠ か 係数⠠ から。右下の数は下がり数字）
-        const r = chemFromBraille(s, i);
+        const r = chemFromBraille(s, i, kakko);
         if (r) { out += '⟮' + r[0] + '⟯'; i = r[1] - 1; continue; }
       }
       // 前の行の式の続き（行末 ⠠ のあと、記号で始まる行）：⠒⠒⠼⠁⠋⠭… を ⟮=16x…⟯ と読む
@@ -6843,6 +6904,8 @@
     '何世代': 'ナンセダイ', '部活動': 'ブカツドー', '惜しみない': 'オシミナイ', '惜しみなく': 'オシミナク', '惜しみなさ': 'オシミナサ', 'まま母': 'ママハハ', 'まま子': 'ママコ', 'まま父': 'ママチチ', '一人旅': 'ヒトリタビ', '宿探し': 'ヤドサガシ', '家探し': 'イエサガシ', '羊飼い': 'ヒツジカイ', '牛飼い': 'ウシカイ', '今大会': 'コンタイカイ', '商取引': 'ショートリヒキ', '旅慣れ': 'タビナレ', '旅慣れた': 'タビナレタ', '瓦屋根': 'カワラヤネ', '良し悪し': 'ヨシアシ', '善し悪し': 'ヨシアシ', '貴方がた': 'アナタガタ', 'あなたがた': 'アナタガタ', 'こんなの': 'コンナノ', 'そんなの': 'ソンナノ', 'あんなの': 'アンナノ', 'どんなの': 'ドンナノ', '座り心地': 'スワリゴコチ', '住み心地': 'スミゴコチ', '乗り心地': 'ノリゴコチ', '寝心地': 'ネゴコチ', '着心地': 'キゴコチ', '核反応': 'カクハンノー', '疲れ果て': 'ツカレハテ', '疲れ果てる': 'ツカレハテル', '疲れ果てた': 'ツカレハテタ', '蹴散らす': 'ケチラス', '蹴散らし': 'ケチラシ', '蹴散らさ': 'ケチラサ', '夢の如く': 'ユメノゴトク', '夢の如し': 'ユメノゴトシ',
     // 数字で書く語（点訳ナビゲーター（『点訳のてびき』準拠）：数4キ、数4ハンキ、数12シ、数2サンカ■タンソ、数1ダイ■イベント、数1シュー、数1テキ、コー数1ツイ、数1■タイ■数1。点字データ ダイ1ポ 86：1、1パク 100：1）。同士（オヤドーシ 44：4、ニタモノ ドーシ）
     '第一歩': 'ダイ1ポ', '四季': '4キ', '四季報': '4キホー', '四半期': '4ハンキ', '十二支': '12シ', '十干': '10カン', '二酸化炭素': '2サンカ タンソ', '一酸化炭素': '1サンカ タンソ', '二酸化': '2サンカ', '一酸化': '1サンカ', '一大': '1ダイ', '一周': '1シュー', '一周年': '1シューネン', '一滴': '1テキ', '好一対': 'コー1ツイ', '一対一': '1 タイ 1', '似た者同士': 'ニタモノ ドーシ',
+    // 化学物質名の数（四塩化炭素・五酸化二リン・アデノシン三リン酸）は数字で、あとの語に続ける（手引 第8章第4節 二酸化炭素 数２さんか□たんそ）
+    '二塩化': '2エンカ', '二硫化': '2リューカ', '二フッ化': '2フッカ', '二臭化': '2シューカ', '二ヨウ化': '2ヨーカ', '二窒化': '2チッカ', '三酸化': '3サンカ', '三塩化': '3エンカ', '三硫化': '3リューカ', '三フッ化': '3フッカ', '三臭化': '3シューカ', '三ヨウ化': '3ヨーカ', '三窒化': '3チッカ', '四酸化': '4サンカ', '四塩化': '4エンカ', '四フッ化': '4フッカ', '五酸化': '5サンカ', '五塩化': '5エンカ', '五フッ化': '5フッカ', '六酸化': '6サンカ', '六塩化': '6エンカ', '六フッ化': '6フッカ', '七酸化': '7サンカ', '十酸化': '10サンカ', '一酸化二窒素': '1サンカ 2チッソ', '五酸化二リン': '5サンカ 2リン', '十酸化四リン': '10サンカ 4リン', '四酸化三鉄': '4サンカ 3テツ', '三酸化二鉄': '3サンカ 2テツ', '四酸化二窒素': '4サンカ 2チッソ', '三酸化二窒素': '3サンカ 2チッソ', '五酸化二窒素': '5サンカ 2チッソ', '七酸化二塩素': '7サンカ 2エンソ', '三酸化二ヒ素': '3サンカ 2ヒソ', '三酸化二ホウ素': '3サンカ 2ホーソ', '三酸化二クロム': '3サンカ 2クロム', '二クロム酸': '2クロムサン', '一リン酸': '1リンサン', '二リン酸': '2リンサン', '三リン酸': '3リンサン', '過酸化水素': 'カサンカ スイソ', '塩化ナトリウム': 'エンカ ナトリウム', '塩化カリウム': 'エンカ カリウム', '硫酸アンモニウム': 'リューサン アンモニウム', '硝酸カリウム': 'ショーサン カリウム', '硝酸アンモニウム': 'ショーサン アンモニウム', '亜硝酸': 'アショーサン', 'リン酸カルシウム': 'リンサン カルシウム', 'チオ硫酸アンモニウム': 'チオリューサン アンモニウム', 'シアン化カリウム': 'シアンカ カリウム', 'リン酸二水素': 'リンサン 2スイソ', 'リン酸水素二': 'リンサン スイソ 2', '亜硝酸カリウム': 'アショーサン カリウム', '亜硝酸アンモニウム': 'アショーサン アンモニウム', 'リン酸水素二ナトリウム': 'リンサン スイソ 2ナトリウム', 'リン酸水素二カリウム': 'リンサン スイソ 2カリウム', 'リン酸二水素ナトリウム': 'リンサン 2スイソ ナトリウム', 'リン酸二水素カリウム': 'リンサン 2スイソ カリウム', '四塩化炭素': '4エンカ タンソ', '二硫化炭素': '2リューカ タンソ', '六フッ化硫黄': '6フッカ イオー', '三酸化硫黄': '3サンカ イオー', '二酸化硫黄': '2サンカ イオー', '二酸化窒素': '2サンカ チッソ', '二酸化ケイ素': '2サンカ ケイソ', '二酸化マンガン': '2サンカ マンガン',
     // 読み（点字データ ヨクトシ 315：148、ソバニ、心疾患 シンシッカン、点訳ナビゲーター 今日明日 キョー アス）。点字関係者の名前（日本点字委員会・日視連の点字資料の読み）
     '傍': 'ソバ', '心機能': 'シンキノー', '心血管': 'シンケッカン', '今日明日': 'キョー アス', '舵輪': 'ダリン', '当山啓': 'トーヤマ ヒラク', '塩谷治': 'シオノヤ オサム', '長岡英司': 'ナガオカ ヒデジ', '南谷和範': 'ミナタニ カズノリ', '指田忠司': 'サシダ チュージ', '加藤三保子': 'カトー ミオコ', '橋井正喜': 'ハシイ マサキ', '吉泉豊晴': 'ヨシイズミ トヨハル', '愼英弘': 'シン ヨンホン', '慎英弘': 'シン ヨンホン', '木塚泰弘': 'キヅカ ヤスヒロ', '田中徹二': 'タナカ テツジ',
     // X部＋活動 は 部活動 と読まない（セイネンブ カツドー：日視連の点字）
