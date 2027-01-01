@@ -9472,6 +9472,9 @@
       (n1.surface_form === 'の' && tokens[i + 2] && (/^(戸|雨戸|大戸|板戸|格子戸|門|通り|間|座敷|口|方|障子|格子|縁|店|店台|土間|往来|窓|庭|玄関|二階|帖|畳)$/.test(tokens[i + 2].surface_form) || (/^[一二三四五六七八九十]+$/.test(tokens[i + 2].surface_form) && tokens[i + 3] && /^(番|帖|畳|間)$/.test(tokens[i + 3].surface_form)) || /^[一二三四五六七八九十][番帖畳間]$/.test(tokens[i + 2].surface_form))) ||
       (n1.surface_form === 'を' && tokens[i + 2] && /^(閉め|締め|開け|明け|あけ|しめ)/.test(tokens[i + 2].surface_form)) ||
       (n1.surface_form === 'から' && tokens[i + 2] && /^(入|はい|帰|かえ|呼|よ[びばん]|声|戻|もど|覗|のぞ)/.test(tokens[i + 2].surface_form)))) return { surface: '表', kana: 'オモテ', options: ['オモテ', 'ヒョー'] };
+    // 「カードの点字シールを表にして」：シール・カード・紙 などを 表にする は おもてを上にする（オモテ。日盲社協の点字）。「データを表にする」は ヒョー
+    if (surf === '表' && t.pos === '名詞' && n1 && n1.surface_form === 'に' && tokens[i + 2] && /^(し|する|すれ|さ)/.test(tokens[i + 2].surface_form) && p1 && p1.surface_form === 'を' && p2 &&
+      /(シール|カード|紙|用紙|封筒|札|はがき|ハガキ|葉書|コイン|硬貨|写真|シート|トランプ|名刺|便箋|チケット|券|皿|布)$/.test(p2.surface_form)) return { surface: '表', kana: 'オモテ', options: ['オモテ', 'ヒョー'] };
     // 小説の文書では、表の入り口・表にいる・表に面した・その表には（封筒の表）も オモテ（振り仮名注釈コーパス オモテ 2,508：ヒョー 323。江戸川乱歩『怪人二十面相』の点字）。
     // 下の表・次の表・表に示す・表のとおり は ヒョー
     if (surf === '表' && t.pos === '名詞' && t.pos_detail_1 !== '接尾' && litDoc() && n1 && /^(の|に|を|で|から|へ|は|も|が|には|では)$/.test(n1.surface_form) &&
