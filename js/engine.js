@@ -6050,7 +6050,7 @@
       // 「市長一行」：人や役職のあとの 一行 は イッコー（点字の手本 イッコー 512）
       if (t.surface_form === '一' && t.pos_detail_1 === '数' && tokens[i + 1] && tokens[i + 1].surface_form === '行' && res.length) {
         const pv = res[res.length - 1];
-        if (pv.pos === '名詞' && !pv.isNumber && (pv.pos_detail_2 === '人名' || /(長|者|団|員|人|氏|様|さん|殿|臣|領|相|事|妻|家|表|使|陛下|殿下|ら)$/.test(pv.surface_form))) {
+        if (pv.pos === '名詞' && !pv.isNumber && (pv.pos_detail_2 === '人名' || /(長|者|団|員|人|氏|様|さん|殿|臣|領|相|事|妻|家|表|使|陛下|殿下|ら|匠|王|皇|公|卿|君|僧|師|士|官|守|隊|軍|衆|奉行|巡見|大名|親王)$/.test(pv.surface_form))) {
           res.push({ ...t, surface_form: '一行', pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', reading: 'イッコウ', pronunciation: 'イッコー', basic_form: '一行' }); i++; continue;
         }
       }
