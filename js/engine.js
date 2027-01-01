@@ -6839,6 +6839,8 @@
   function needsBreak(t, prev, ctx) {
     if (!prev) return false;
     if (t.surface_form === '一押し' && /^(あと|もう|後)$/.test(prev.surface_form || '')) return true; // あと 一押し（アト ヒトオシ）
+    // 「あと半分」「あと半年で卒業」「あと半刻ぐらい」「あと少し」：残りの量を言う あと のあとは区切る（アト ハンブン。山本周五郎『赤ひげ診療譚』の点字 アト ハントキ）
+    if (prev.surface_form === 'あと' && prev.pos === '名詞' && /^(半|数|何|幾)/.test(t.surface_form || '') && (t.pos === '名詞' || t.pos === '接頭詞')) return true;
     // 「元県点字図書館館長」「元職場の」「元ひめゆり学徒」：以前の、の意味の 元（モト）のあとは区切る（点字データ モト ケン、モト ショクバノ、モト カイコーシキヲ 19：元町 などの名前を除いて 0）
     // （元通り・元々 は1語。「元助が」のように1字の漢字のあとが助詞なら名前。の で始まる ひらがな（元のべか舟 の のべ）は区切らない）
     if (prev.surface_form === '元' && prev.pos === '接頭詞' && (prev.reading === 'モト' || prev.pronunciation === 'モト') && (t.pos === '名詞' || t.pos === '接頭詞' || (t.pos === '動詞' && /^[ぁ-ゖ]+$/.test(t.surface_form || ''))) && !/^(接尾|代名詞|数|非自立|固有名詞)$/.test(t.pos_detail_1) && !/^[ァ-ヺー]{1,2}$/.test(t.surface_form || '') &&
