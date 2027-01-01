@@ -3562,7 +3562,11 @@
           any = true; continue;
         }
         // カッコの中の化学式のあとの ⠶ は閉じカッコ（エチレン（C₂H₄） ⠶⠰⠠⠉⠆⠓⠲⠶。K₂Cr₂O₇） は ⠕⠶⠶）
-        if (c === '⠶' && inParen && (i + 1 >= s.length || /[⠀⠲⠂⠆]/.test(s[i + 1]))) break;
+        if (c === '⠶' && inParen) {
+          const nx = s[i + 1], a1 = nx && REV_LETTER[nx] ? REV_LETTER[nx].toUpperCase() : '', b1 = REV_LETTER[s[i + 2]] || '';
+          // 区切りか、行のあとに ⠶ がないか、次が元素記号でも ⠶ でもないときは閉じカッコ（（K₂Cr₂O₇）は ⠕⠶⠶⠄：はじめの ⠶ は ₇）
+          if (i + 1 >= s.length || /[⠀⠲⠂⠆]/.test(nx) || !s.slice(i + 1).includes('⠶') || (nx !== '⠶' && !ELEMENTS.has(a1) && !ELEMENTS.has(a1 + b1))) break;
+        }
         if (REV_LOW_CHEM[c] !== undefined && any) { t += SUB_OF(REV_LOW_CHEM[c]); i++; seenLow = true; continue; }
         if (c === '⠐' && s[i + 1] === '⠣' && any && REV_LETTER[s[i + 2]]) { t += '='; i += 2; seenBond = true; continue; } // 二重結合の価標記号（CH₂=CH₂）
         // イオンの電荷：元素記号のあとの ⠄ ＋ ⠢（＋）・⠔（－）を価数だけ（Fe³⁺ ⠋⠑⠄⠢⠢⠢、SO₄²⁻ ⠎⠕⠲⠄⠔⠔。手引 第8章）
@@ -3905,11 +3909,12 @@
       // 遺伝子の記号（⠰⠠⠁⠰⠁⠠⠃⠰⠃ = AaBb）：英字の語の中の ⠰ のあとの字は小文字、⠠ のあとは大文字（手引 第8章第4節）
       if (c === '⠰' && atStart(i)) {
         const gm = /^⠰(?:⠠?[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵])(?:[⠠⠰][⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵]){1,7}(?=⠀|⠤|$|[⠲⠂⠆⠖⠶])/.exec(s.slice(i, i + 20).join(''));
-        if (gm && /^.[⠠⠁-⠿].*⠰/.test(gm[0].slice(0, 3) + gm[0].slice(3)) && /.⠰[⠁-⠿]/.test(gm[0].slice(1))) {
+        // 語の中の ⠰ のあとの字（潜性）か、1字ずつの大文字符（AABB ⠰⠠⠁⠠⠁⠠⠃⠠⠃。ふつうの書き方は ⠰⠠⠠⠁⠁⠃⠃）
+        if (gm && (/.⠰[⠁-⠿]/.test(gm[0].slice(1)) || /^⠰(?:⠠[⠁-⠿])+$/.test(gm[0]))) {
           const B = Array.from(gm[0]); let w = '';
           for (let q = 1; q < B.length; q++) { if (B[q] === '⠠') { w += REV_LETTER[B[++q]].toUpperCase(); continue; } if (B[q] === '⠰') { w += REV_LETTER[B[++q]]; continue; } w += REV_LETTER[B[q]]; }
           // 同じ字の組（AA・Aa・aa）が並ぶものだけ（数式の aₙ ⠰⠁⠰⠝ は遺伝子でない）
-          if (w.length % 2 === 0 && [...Array(w.length / 2)].every((_, q) => w[2 * q].toLowerCase() === w[2 * q + 1].toLowerCase() && !w.slice(0, 2 * q).toLowerCase().includes(w[2 * q].toLowerCase()))) { out += w; i += B.length - 1; if (s[i + 1] === '⠤') i++; continue; }
+          if (w.length % 2 === 0 && [...Array(w.length / 2)].every((_, q) => w[2 * q].toLowerCase() === w[2 * q + 1].toLowerCase() && !w.slice(0, 2 * q).toLowerCase().includes(w[2 * q].toLowerCase()))) { out += '\ue0e9' + w; i += B.length - 1; if (s[i + 1] === '⠤') i++; continue; }
         }
       }
       if (((c === '⠰' && n1 === '⠠') || (c === '⠼' && /^⠼[⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚]+⠠[⠁-⠵]/.test(s.slice(i, i + 8).join('')))) && atStart(i)) { // 化学式（⠰⠠ か 係数⠠ から。右下の数は下がり数字）

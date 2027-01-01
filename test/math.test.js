@@ -417,7 +417,7 @@ const { getTokenizer, engine: E } = require('./harness');
     eq(cells(src), want, '化学反応式 ' + src); const k = E.brailleToKana(want); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, want, '化学反応式の往復 ' + src);
   }
   // 手引 第8章第4節：示性式の二重結合・遺伝子の記号・経度緯度と方角・単位カッコ・化学物質名の数
-  const rd8 = (b, st) => { const k = E.brailleToKana(b, st); return (typeof k === 'string' ? k : k.kana).replace(/[⟮⟯\ue0f0\ue0ed\ue0ee]/g, ''); };
+  const rd8 = (b, st) => { const k = E.brailleToKana(b, st); return (typeof k === 'string' ? k : k.kana).replace(/[⟮⟯\ue0f0\ue0ed\ue0ee\ue0e9]/g, ''); };
   eq(cells('CH₂=CH₂'), '⠰⠠⠉⠓⠆⠐⠣⠉⠓⠆', '示性式の二重結合'); eq(rd8('⠰⠠⠉⠓⠆⠐⠣⠉⠓⠆'), 'CH₂=CH₂', '二重結合の読み');
   eq(rd8(cells('2H₂+O₂=2H₂O')), '2H₂ + O₂ = 2H₂O', '＝ の反応式の読み');
   eq(rd8(cells('エチレン（C₂H₄）')), 'エチレン（C₂H₄）', 'カッコの中の化学式のあとの ⠶');
@@ -425,6 +425,8 @@ const { getTokenizer, engine: E } = require('./harness');
   eq(cells('AaBb'), '⠰⠠⠁⠰⠁⠠⠃⠰⠃', '遺伝子 AaBb'); eq(rd8('⠰⠠⠁⠰⠁⠠⠃⠰⠃'), 'AaBb', '遺伝子の読み');
   eq(cells('遺伝子型がAABBとaabbの個体を交配する'), cells('遺伝子型が').replace(/$/, '') + '⠀⠰⠠⠁⠠⠁⠠⠃⠠⠃⠀⠞⠀⠰⠁⠰⠁⠰⠃⠰⠃⠀⠎⠀⠪⠕⠃⠔⠀⠪⠒⠥⠃⠀⠹⠙', '遺伝の話の AABB・aabb');
   eq(rd8('⠰⠁⠰⠁⠰⠃⠰⠃'), 'aabb', '潜性の遺伝子の読み');
+  eq(rd8('⠰⠠⠁⠠⠁⠠⠃⠠⠃'), 'AABB', '顕性の遺伝子の読み'); { const k = E.brailleToKana('⠰⠠⠁⠠⠁⠠⠃⠠⠃'); eq(E.kanaToBraille(typeof k === 'string' ? k : k.kana).cells, '⠰⠠⠁⠠⠁⠠⠃⠠⠃', '遺伝子の往復'); }
+  eq(rd8('⠶⠰⠠⠉⠆⠓⠲⠶⠞⠶⠰⠠⠅⠆⠉⠗⠆⠕⠶⠶⠄'), '（C₂H₄）ト（K₂Cr₂O₇）ワ', 'カッコの中の化学式と閉じカッコ 2');
   eq(cells('AABBという略語'), '⠰⠠⠠⠁⠁⠃⠃⠀⠞⠀⠃⠉⠀⠈⠑⠩⠐⠪', '遺伝の話でない AABB');
   eq(cells('139°46′E 35°43′N'), '⠼⠁⠉⠊⠰⠙⠀⠼⠙⠋⠤⠠⠑⠀⠼⠉⠑⠰⠙⠀⠼⠙⠉⠤⠠⠝', '経度・緯度');
   eq(cells('N25°E'), '⠰⠠⠝⠼⠃⠑⠰⠙⠠⠑', '走向'); eq(cells('30°SE'), '⠼⠉⠚⠰⠙⠠⠠⠎⠑', '傾斜');
