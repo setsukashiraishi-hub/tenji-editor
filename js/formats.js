@@ -229,7 +229,87 @@
   const FRAME_BOTTOM = '└────────────┘';
   const RULE_LINE = '────────────';
 
-  function paraText(p) {
+  // ---------- Word の数式（OMML：<m:oMath>）を LaTeX の式（$…$）にする ----------
+  // Word の数式の機能で入れた式は、本文の w:t ではなく m:t に字があり、分数・根号・添え字は入れ子の要素で書いてある。
+  // LaTeX の形にすれば、点字の変換の LaTeX の読み方（分数囲み・根号の1要素・累乗根）でそのまま書ける
+  function parseXmlTree(x) {
+    const root = { name: '#root', attrs: {}, children: [] }, stack = [root];
+    const re = /<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*"[^"]*")*)\s*(\/?)>|([^<]+)/g; let m;
+    while ((m = re.exec(x))) {
+      if (m[5] !== undefined) { stack[stack.length - 1].children.push({ text: xmlUnescape(m[5]) }); continue; }
+      if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+      const attrs = {}; for (const a of m[3].matchAll(/([\w:.-]+)\s*=\s*"([^"]*)"/g)) attrs[a[1]] = xmlUnescape(a[2]);
+      const node = { name: m[2], attrs, children: [] };
+      stack[stack.length - 1].children.push(node);
+      if (!m[4]) stack.push(node);
+    }
+    return root;
+  }
+  const OMML_ACC = { '\u20d7': '\\vec', '\u2192': '\\vec', '\u0302': '\\hat', '^': '\\hat', '\u0303': '\\tilde', '~': '\\tilde', '\u0304': '\\bar', '\u0305': '\\bar', '\u00af': '\\bar', '\u0307': '\\dot', '\u02d9': '\\dot' };
+  function ommlToLatex(node, st) {
+    const kids = n => (n.children || []).filter(c => c.name);
+    const child = (n, nm) => kids(n).find(c => c.name === nm);
+    const val = (n, nm) => { const c = n && child(n, nm); return c ? (c.attrs['m:val'] !== undefined ? c.attrs['m:val'] : '') : undefined; };
+    const grp = x => '{' + x + '}';
+    // 添え字の底：1字・カッコの組・命令1つはそのまま、ほかはカッコに入れる（{r}^{2} を集合のカッコにしない。(ab)^{2}）
+    const base = x => { const t = x.trim(); return /^(?:[A-Za-z0-9α-ωΑ-Ωπθ∞]|\\[A-Za-z]+(?:\{[^{}]*\})*|\([^()]*\)|\[[^\[\]]*\]|[0-9]+(?:\.[0-9]+)?)$/.test(t) || /^\\(?:vec|hat|bar|dot|tilde|overline)\{[^{}]*\}$/.test(t) ? t : '(' + t + ')'; };
+    const conv = n => {
+      if (!n) return '';
+      if (n.text !== undefined) return '';
+      switch (n.name) {
+        case 'm:r': { let t = ''; const walk = x => { for (const c of x.children || []) { if (c.text !== undefined) { if (/:t$/.test(x.name)) t += c.text; } else walk(c); } }; walk(n);
+          return t.replace(/[{}]/g, c => '\\' + c); }
+        case 'm:f': { const pr = child(n, 'm:fPr'), ty = val(pr, 'm:type'); const a = conv(child(n, 'm:num')), b = conv(child(n, 'm:den'));
+          return ty === 'lin' || ty === 'skw' ? '(' + a + ')/(' + b + ')' : '\\frac' + grp(a) + grp(b); }
+        case 'm:sSup': return base(conv(child(n, 'm:e'))) + '^' + grp(conv(child(n, 'm:sup')));
+        case 'm:sSub': return base(conv(child(n, 'm:e'))) + '_' + grp(conv(child(n, 'm:sub')));
+        case 'm:sSubSup': return base(conv(child(n, 'm:e'))) + '_' + grp(conv(child(n, 'm:sub'))) + '^' + grp(conv(child(n, 'm:sup')));
+        case 'm:sPre': { const sb = conv(child(n, 'm:sub')), sp = conv(child(n, 'm:sup')); return '{}' + (sb ? '_' + grp(sb) : '') + (sp ? '^' + grp(sp) : '') + base(conv(child(n, 'm:e'))); }
+        case 'm:rad': { const pr = child(n, 'm:radPr'), hide = val(pr, 'm:degHide'); const d = conv(child(n, 'm:deg')).trim();
+          return '\\sqrt' + (d && !(hide === '1' || hide === 'on' || hide === 'true' || hide === '') ? '[' + d + ']' : '') + grp(conv(child(n, 'm:e'))); }
+        case 'm:d': { const pr = child(n, 'm:dPr'); const b = val(pr, 'm:begChr'), e = val(pr, 'm:endChr'), sp = val(pr, 'm:sepChr');
+          const es = kids(n).filter(c => c.name === 'm:e').map(conv);
+          const B = b === undefined ? '(' : b, E = e === undefined ? ')' : e;
+          const esc = c => c === '{' ? '\\{' : c === '}' ? '\\}' : c;
+          return esc(B) + es.join(sp === undefined ? ', ' : sp + ' ') + esc(E); }
+        case 'm:nary': { const pr = child(n, 'm:naryPr'); let c = val(pr, 'm:chr'); if (c === undefined) c = '∫';
+          const subH = val(pr, 'm:subHide'), supH = val(pr, 'm:supHide');
+          const sub = conv(child(n, 'm:sub')), sup = conv(child(n, 'm:sup'));
+          const op = { '∑': '\\sum', '∏': '\\prod', '∫': '\\int', '∬': '\\iint', '∭': '\\iiint', '∮': '∮' }[c] || c;
+          return op + (sub && subH !== '1' && subH !== 'on' ? '_' + grp(sub) : '') + (sup && supH !== '1' && supH !== 'on' ? '^' + grp(sup) : '') + ' ' + conv(child(n, 'm:e')); }
+        case 'm:func': { const f = conv(child(n, 'm:fName')).trim(); const a = conv(child(n, 'm:e'));
+          return (/^[A-Za-z]+$/.test(f) ? '\\operatorname' + grp(f) : f) + ' ' + a; }
+        case 'm:limLow': return conv(child(n, 'm:e')) + '_' + grp(conv(child(n, 'm:lim')));
+        case 'm:limUpp': return conv(child(n, 'm:e')) + '^' + grp(conv(child(n, 'm:lim')));
+        case 'm:acc': { const pr = child(n, 'm:accPr'); let c = val(pr, 'm:chr'); if (c === undefined) c = '\u0302';
+          const cmd = OMML_ACC[c]; const e = conv(child(n, 'm:e')); if (!cmd) st.unknown.add('アクセント ' + c); return cmd ? cmd + grp(e) : e; }
+        case 'm:bar': { const pr = child(n, 'm:barPr'), pos = val(pr, 'm:pos'); const e = conv(child(n, 'm:e')); return pos === 'bot' ? e : '\\overline' + grp(e); }
+        case 'm:groupChr': case 'm:box': case 'm:borderBox': case 'm:phant': return conv(child(n, 'm:e'));
+        case 'm:eqArr': return kids(n).filter(c => c.name === 'm:e').map(conv).join(', ');
+        case 'm:m': { const rows = kids(n).filter(c => c.name === 'm:mr').map(r => kids(r).filter(c => c.name === 'm:e').map(conv).join(' & '));
+          return '\\begin{pmatrix}' + rows.join(' \\\\ ') + '\\end{pmatrix}'; }
+        case 'm:oMath': case 'm:oMathPara': case 'm:e': case 'm:num': case 'm:den': case 'm:sup': case 'm:sub': case 'm:deg': case 'm:lim': case 'm:fName':
+          return kids(n).map(conv).join('');
+        default:
+          if (/Pr$/.test(n.name) || /^w:(?:rPr|proofErr|bookmark)/.test(n.name) || n.name === 'm:argPr' || n.name === 'm:ctrlPr') return '';
+          if (/^w:r$/.test(n.name)) { let t = ''; const walk = x => { for (const c of x.children || []) { if (c.text !== undefined) { if (x.name === 'w:t') t += c.text; } else walk(c); } }; walk(n); return t; }
+          st.unknown.add(n.name); return kids(n).map(conv).join('');
+      }
+    };
+    return conv(node).replace(/\s+/g, ' ').trim();
+  }
+  // 段落の中の数式（m:oMathPara・m:oMath）を $LaTeX$ の w:t に置きかえる（st.count：数式の数、st.unknown：読めなかった要素）
+  function replaceOmml(p, st) {
+    if (!/<m:oMath\b/.test(p)) return p;
+    return p.replace(/<m:oMathPara\b[\s\S]*?<\/m:oMathPara>|<m:oMath\b[\s\S]*?<\/m:oMath>/g, m => {
+      const inner = m.match(/<m:oMath\b[\s\S]*?<\/m:oMath>/g) || [m];
+      const tex = inner.map(x => ommlToLatex(parseXmlTree(x).children.find(c => c.name) || { name: '#', children: [] }, st)).filter(Boolean);
+      if (st) st.count += tex.length;
+      return tex.length ? '<w:t xml:space="preserve">' + xmlEscape(tex.map(x => ' $' + x + '$ ').join('')) + '</w:t>' : '';
+    });
+  }
+  function paraText(p, st) {
+    p = replaceOmml(p, st || { count: 0, unknown: new Set() });
     let t = '';
     const re = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>/g;
     let m;
@@ -281,6 +361,7 @@
     };
 
     const lines = [], types = [], figures = [];
+    const mathSt = { count: 0, unknown: new Set() };
     let figNo = 0, inBox = false, chartCount = 0, photoCount = 0;
     const push = (text, type) => { lines.push(text); if (type) types.push([text, type]); };
     const closeBox = () => { if (inBox) { push(FRAME_BOTTOM); inBox = false; } };
@@ -293,13 +374,13 @@
         push(FRAME_TOP);
         for (const tr of blk.match(/<w:tr\b[\s\S]*?<\/w:tr>/g) || []) {
           const cells = (tr.match(/<w:tc\b[\s\S]*?<\/w:tc>/g) || []).map(tc =>
-            (tc.match(/<w:p\b[\s\S]*?<\/w:p>/g) || []).map(paraText).join(' ').replace(/\s+/g, ' ').trim());
+            (tc.match(/<w:p\b[\s\S]*?<\/w:p>/g) || []).map(x => paraText(x, mathSt)).join(' ').replace(/\s+/g, ' ').trim());
           push(cells.join('\t'));
         }
         push(FRAME_BOTTOM);
         continue;
       }
-      const text = paraText(blk).replace(/\n+$/, '');
+      const text = paraText(blk, mathSt).replace(/\n+$/, '');
       // 画像
       const imgs = [...blk.matchAll(/<a:blip\b[^>]*r:embed="([^"]+)"|<v:imagedata\b[^>]*r:id="([^"]+)"/g)];
       // 段落の罫線：上下左右に線があれば枠、下（上）だけなら区切り線
@@ -335,7 +416,9 @@
       }
     }
     closeBox();
-    return { kind: 'docx', mode: 'sumiji', raw: lines.join('\n'), rawKind: 'text', types, figures, note: figureNote(figures, chartCount) };
+    let note = figureNote(figures, chartCount);
+    if (mathSt.count) note = (note ? note + ' ' : '') + `Word の数式 ${mathSt.count} 個を LaTeX の形（$…$）にして読みました。` + (mathSt.unknown.size ? `読み方の分からない数式の部品（${[...mathSt.unknown].slice(0, 5).join('・')}）は、中の字だけを読んでいます。校正のときに確かめてください。` : '');
+    return { kind: 'docx', mode: 'sumiji', raw: lines.join('\n'), rawKind: 'text', types, figures, note };
   }
 
   function figureNote(figures, chartCount) {
@@ -995,7 +1078,8 @@
     const body = xml.replace(/<w:del\b[\s\S]*?<\/w:del>/g, ''); // 削除済みの変更履歴は除く
     const paras = body.match(/<w:p\b[\s\S]*?<\/w:p>|<w:p\b[^>]*\/>/g) || [];
     const lines = [];
-    for (const p of paras) {
+    for (const p0 of paras) {
+      const p = replaceOmml(p0, { count: 0, unknown: new Set() });
       let t = '';
       const re = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>/g;
       let m;
@@ -1169,7 +1253,7 @@ ${pages.map(p => '        <page>\n' + p.map(l => '          ' + rowXml(l)).join(
   const textFile = text => enc(withBOM(text.replace(/\r?\n/g, '\r\n')) + '\r\n');
   const docxFromText = text => docxFile(text.replace(/\r/g, '').split('\n'));
 
-  const api = { makeFigure, parseEDL, toEDL, readFile, parseRaw, exportFile, textFile, docxFromText, readXlsx, readDocxStructured, EXPORTS, KINDS, UNSUPPORTED, PAGE_MARK, extOf, decodeText, readDocxText };
+  const api = { ommlToLatex: x => ommlToLatex(parseXmlTree(x).children.find(c => c.name), { count: 0, unknown: new Set() }), makeFigure, parseEDL, toEDL, readFile, parseRaw, exportFile, textFile, docxFromText, readXlsx, readDocxStructured, EXPORTS, KINDS, UNSUPPORTED, PAGE_MARK, extOf, decodeText, readDocxText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TenjiFormats = api;
 })(typeof self !== 'undefined' ? self : this);

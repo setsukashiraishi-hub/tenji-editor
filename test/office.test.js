@@ -17,6 +17,23 @@ const load = n => { const b = fs.readFileSync(path.join(__dirname, 'fixtures', n
   assert.ok(lines.includes('1825年\tブライユが点字を考案'), '表の行');
   assert.ok(lines.includes('［図：図1］'), '図');
   console.log('OK docx');
+  // Word の数式（OMML）：m:t の字と分数・根号・添え字の組み立てを LaTeX の $…$ にして読む（知らせなしに消えないこと）
+  {
+    const JSZip = require('../vendor/jszip.min.js');
+    const zip = new JSZip();
+    const M = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
+    const omath = '<m:oMath><m:r><m:t>V=</m:t></m:r><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>3</m:t></m:r></m:den></m:f><m:r><m:t>π</m:t></m:r><m:sSup><m:e><m:r><m:t>r</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>h</m:t></m:r></m:oMath>';
+    const rad = '<m:oMath><m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e><m:r><m:t>2x</m:t></m:r></m:e></m:rad></m:oMath>';
+    zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ${M}><w:body>` +
+      `<w:p><w:r><w:t>円錐の体積は</w:t></w:r>${omath}<w:r><w:t>で求められる。</w:t></w:r></w:p>` +
+      `<w:p><m:oMathPara>${rad}</m:oMathPara></w:p></w:body></w:document>`);
+    const buf = await zip.generateAsync({ type: 'arraybuffer' });
+    const w = await F.readFile('math.docx', buf);
+    assert.ok(w.raw.includes('円錐の体積は') && w.raw.includes('$V=\\frac{1}{3}πr^{2}h$') && w.raw.includes('で求められる。'), 'Word の数式: ' + w.raw);
+    assert.ok(w.raw.includes('$\\sqrt{2x}$'), 'Word の根号: ' + w.raw);
+    assert.ok(/Word の数式 2 個/.test(w.note || ''), '数式を読んだことを知らせる: ' + w.note);
+    console.log('OK docx math');
+  }
 
   const x = await F.readFile('test.xlsx', load('test.xlsx'));
   assert.strictEqual(new Map(x.types).get('時間割'), 'h2');
