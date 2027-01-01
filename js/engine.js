@@ -555,7 +555,7 @@
     times: '×', div: '÷', pm: '±', mp: '∓', le: '≦', leq: '≦', leqq: '≦', ge: '≧', geq: '≧', geqq: '≧', ne: '≠', neq: '≠', approx: '≒', fallingdotseq: '≒',
     equiv: '≡', to: '→', rightarrow: '→', infty: '∞', in: '∈', notin: '∉', subset: '⊂', cup: '∪', cap: '∩', emptyset: '∅', varnothing: '∅',
     cdot: '·', circ: '∘', cdots: '…', ldots: '…', dots: '…', int: '∫', sum: '∑', prod: '∏', angle: '∠', triangle: '△', prime: '′', mid: '|', lt: '<', gt: '>',
-    partial: '∂', vdots: '…', nabla: '∇', forall: '∀', exists: '∃', Rightarrow: '⇒', implies: '⇒', Leftrightarrow: '⇔', iff: '⇔', leftarrow: '←', supset: '⊃', subseteq: '⊆', supseteq: '⊇', perp: '⊥', parallel: '∥', ell: 'ℓ',
+    partial: '∂', vdots: '…', nabla: '∇', forall: '∀', exists: '∃', Rightarrow: '⇒', implies: '⇒', Leftrightarrow: '⇔', iff: '⇔', lnot: '¬', neg: '¬', leftarrow: '←', supset: '⊃', subseteq: '⊆', supseteq: '⊇', perp: '⊥', parallel: '∥', ell: 'ℓ',
     sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', exp: 'exp', lim: 'lim', max: 'max', min: 'min', bmod: 'mod', mod: 'mod', pmod: 'mod',
     det: 'det', dim: 'dim', deg: 'deg', gcd: 'gcd', sup: 'sup', inf: 'inf', arg: 'arg', iint: '∫∫', iiint: '∫∫∫', sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', arcsin: 'arcsin', arccos: 'arccos', arctan: 'arctan',
     '{': '{', '}': '}', '%': '%', '$': '＄', ',': ' ', ';': ' ', ':': ' ', '!': '', ' ': ' ', quad: ' ', qquad: ' ', left: '', right: '', displaystyle: '', textstyle: '' };
@@ -949,6 +949,17 @@
       if (t.includes('\ue0f1')) for (const fm of t.matchAll(/\ue0f1([^\ue0f1\ue0f2]*)\ue0f2/g)) {
         const inner = fm[1], st = fm.index + 1, en = fm.index + fm[0].length;
         if (!inner.trim()) { forced.push({ start: fm.index, end: en, raw: '', empty: true }); continue; }
+        // 論理の ⇒ ⇔ をはさむ式（$p \Rightarrow q$）は、矢印の前後で別の式にする（数学の点字書：⠰⠽⠒⠒⠜⠭⠀⠪⠒⠒⠕⠀⠰⠭⠒⠒⠽⠘⠼⠃）
+        // （否定の ¬ も式の外に出して ヒテイ と読む：点字の記号を確かめていないので）
+        if (/[⇒⇔¬]/.test(inner)) {
+          forced.push({ start: fm.index, end: st, raw: '', empty: true }); let off = st;
+          for (const piece of inner.split(/([⇒⇔¬])/)) {
+            if (piece && !/^[⇒⇔¬]$/.test(piece) && piece.trim()) { const a = off + piece.length - piece.replace(/^[ 　]+/, '').length; forced.push({ start: a, end: a + piece.trim().length, raw: piece.trim() }); }
+            off += piece.length;
+          }
+          forced.push({ start: en - 1, end: en, raw: '', empty: true });
+          continue;
+        }
         const sub = findMath(inner);
         let rest = '', q = 0; for (const x of sub) { rest += inner.slice(q, x.start); q = x.end; } rest += inner.slice(q);
         if (sub.length && !/[^\s　,，]/.test(rest)) {
@@ -2461,6 +2472,8 @@
     // 集合の記号（サクセスの数学の点字書『集合への30講』：x∈M ⠰⠭⠖⠠⠍ 15、a∉M ⠰⠁⠨⠖⠠⠍、N⊂M ⠰⠠⠝⠖⠂⠠⠍、M∪N ⠰⠠⠍⠬⠠⠝ 20、M∩N ⠰⠠⠍⠩⠠⠝ 16）
     // 矢印（『微分積分30講』：lim の下の x→a ⠦⠭⠀⠒⠕⠀⠁⠴ 100 か所。前後を1マスあける）
     '∈': '⠖', '∉': '⠨⠖', '⊂': '⠖⠂', '∪': '⠬', '∩': '⠩', '→': '⠀⠒⠕⠀', ':': '⠐⠂',
+    // 式の中に入った論理の ⇒ ⇔（LaTeX の \( p \Rightarrow q \)）は、数学の点字書と同じく前後をあけた矢印（⠀⠒⠒⠕⠀・⠀⠪⠒⠒⠕⠀）
+    '⇒': '⠀⠒⠒⠕⠀', '⇔': '⠀⠪⠒⠒⠕⠀',
     // 全称・存在・ナブラ（筑波技術短期大学 テクノレポート No.4 の対照表 85 ∀ ⠨⠄・86 ∃ ⠨⠢・83 ∇ ⠨⠚。同じ表の Σ ⠨⠎・Π ⠨⠏ で点の位置を確かめた）
     '∀': '⠨⠄', '∃': '⠨⠢', '∇': '⠨⠚',
     // かけ算・内積の点 ·（『微分積分30講』：(x²·x)′ ⠦⠭⠘⠼⠃⠄⠭⠴⠤、(f·gh)′ ⠦⠋⠄⠛⠓⠴⠤。筑波技短テクノレポートの対照表も ⠄）
@@ -4184,6 +4197,8 @@
       // 矢印 ⠒⠒⠕（前後ろを一マスあける。手引 第6章 トーキョー□…□ーーた□ナガノ）：1語の ⠒⠒⠕ は →（―タ と読まない）
       // 式と式（小文字の文字）のあいだの ⠒⠒⠕ は論理の ⇒（『微分積分30講』f′(p)>0 ⇒ …。→ と読むと写像の矢印 ⠒⠕ に書き戻ってしまう）
       if (c === '⠒' && n1 === '⠒' && s[i + 2] === '⠕' && atStart(i) && blank(i + 3)) { out += /(?:^|[ 　])(?:[a-z]|⟮[^⟯]*⟯) $/.test(out) && s[i + 4] === '⠰' && /[⠁-⠵⠦⠷⠔⠈]/.test(s[i + 5] || '') ? '⇒' : '→'; i += 2; continue; }
+      // 式と式のあいだの ⠪⠒⠒⠕ は論理の ⇔（数学の点字書：y=√x ⇔ x=y² ⠰⠽⠒⠒⠜⠭⠀⠪⠒⠒⠕⠀⠰⠭⠒⠒⠽⠘⠼⠃）
+      if (c === '⠪' && n1 === '⠒' && s[i + 2] === '⠒' && s[i + 3] === '⠕' && atStart(i) && blank(i + 4) && /⟯ $/.test(out) && s[i + 5] === '⠰') { out += '⇔'; i += 3; continue; }
       if (c === '⠒' && n1 === '⠒') { out += '―'; i++; continue; }
       if (c === '⠂' && n1 === '⠂' && s[i + 2] === '⠂') { out += '…'; i += 2; continue; }
       if (REV_BASE[c]) { out += REV_BASE[c]; continue; }
