@@ -1406,6 +1406,7 @@
     }
     return line;
   }
+  function litDoc() { return !!(RUBY_MAP && RUBY_MAP.get('\u0003lit')); }
   function collectRubyMap(text) {
     const m = new Map(), bad = new Set();
     // 終わりが っ のルビ（御父《おとっ》さん）はその所だけの話しことばの言い方なので集めない（夏目漱石『それから』の点字：ほかの所は オトーサン）
@@ -1418,6 +1419,13 @@
     // 送り仮名が続く語（思《おも》う）は語の一部なので集めない（あとが ひらがな で、助詞でない）
     // 行列の文書（線形代数の本）：ほかの行の AX=XA も行列の積（大文字を1字ずつ。『線形代数30講』の点字）。\u0003 のキーで渡す
     if ((T.match(/行列|固有値|固有ベクトル|線形写像|線型写像|一次変換|線形変換|線型変換/g) || []).length >= 3) m.set('\u0003matrix', '1');
+    // 小説の文書（「〜」と話す行が10行以上、行の5%以上）：「会社の方に」「殺した方が」の 方 は ホー が普通（人の カタ は お・ご のついた語など）。
+    // お知らせ・広報では「障害のある方」「利用者の方」の カタ が多いので、文書ごとに決める（夏目漱石『それから』の点字 ホー）
+    // （「〜」と云った・答えた が5回以上で行の2%以上か、「〜」だけの行が2割以上。「する」は動詞 のような例を引く文書は入れない）
+    const LS = T.split('\n').filter(l => l.trim()); const dl = LS.filter(l => /^\s*「/.test(l) && /」\s*$|」と/.test(l)).length;
+    const sp = (T.match(/」と(?:[^。、「」\n]{0,8}?)(?:云|言|い)った|」と(?:答え|こたえ|尋ね|たずね|訊い|叫ん|さけん|呟い|つぶやい|頷い|うなずい|囁い|ささやい|怒鳴っ|どなっ)/g) || []).length;
+    const pure = LS.filter(l => /^\s*「[^」]{2,}」\s*$/.test(l)).length;
+    if (dl >= 10 && dl >= LS.length * 0.05 && ((sp >= 5 && sp >= LS.length * 0.02) || pure >= LS.length * 0.2)) m.set('\u0003lit', '1');
     return m;
   }
   function modernizeKana(s, full) {
@@ -9326,7 +9334,7 @@
       // 「後発品の方に」「扶助費の方が」「一番下の方に」：お金・物・制度・方法などの語や、〜下・〜上 のあとは ホー（国会会議録で SudachiDict と比べて）
       // （「無収入の方」「低所得の方」：無・低・高 のついた語は人のようす。カタ）
       const abst = !org && p2 && p2.pos === '名詞' && !(tokens[i - 3] && /^(無|低|高|有)$/.test(tokens[i - 3].surface_form)) && (/(費|品|料|税|額|率|量|制度|法案|政策|対策|計画|事業|予算|財源|基金|方式|方法|手段|側面|分野|部分|項目|課題|本位|主義|理論|仕組み|システム|モデル|データ|指標|数値|効果|影響|意義|メリット|デメリット|リスク|コスト|価格|単価|収入|支出|給付|手当|ラーニング|プラン|ルール|メニュー|コース|プログラム|サービス|商品|製品|作品|技術|機能|性能|規模|水準|基準|割合|比率|金額|数字|統計|資料|文書|書類|記録|報告書|サイズ|タイプ|セット|バージョン|版|型|説明書|計画書|案件|議題|論点|争点|問題点|改正案|修正案|原案|試案|私案|素案|一番下|一番上|右下|左下|右上|左上|真下|真上|斜め下|斜め上)$/.test(p2s));
-      const person = ((honor || cntP || statP) && !gaze && !(n1 && n1.surface_form === 'へ') && !/より|ずっと|むしろ|よっぽど|よほど|はるかに/.test(sent + after)) || !(dir || thing || abst || /(一番|いちばん|右|左|真|斜め|最)(下|上|奥|前|後ろ)$/.test(pre) || (side && !org)) || (org && !(n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))));
+      const person = ((honor || cntP || statP) && !gaze && !(n1 && n1.surface_form === 'へ') && !/より|ずっと|むしろ|よっぽど|よほど|はるかに/.test(sent + after)) || (litDoc() && !!(n1 && /^(です|でし|だっ|だろ|でしょ)$/.test(n1.surface_form)) && !dir && !thing && !abst) || (!litDoc() && (!(dir || thing || abst || /(一番|いちばん|右|左|真|斜め|最)(下|上|奥|前|後ろ)$/.test(pre) || (side && !org)) || (org && !(n1 && n1.surface_form === 'が' && n2 && (/^(よい|良い|いい|良く|よく|多い|少ない|大きい|小さい|早い|遅い|まし)/.test(n2.surface_form) || cmpAfterGa(n2, tokens[i + 3]))))));
       const kana = person ? 'カタ' : 'ホー';
       return { surface: 'の方', kana, options: person ? ['カタ', 'ホー'] : ['ホー', 'カタ'] };
     }
@@ -9434,6 +9442,12 @@
       const cmpWa = n1 && n1.surface_form === 'は' && /より|ずっと|はるかに|むしろ/.test(tokens.slice(Math.max(0, i - 10), i + 6).map(x => x.surface_form).join(''));
       if (!ppl && n1 && (((n1.surface_form === 'が' || cmpWa) && (predAdj(n2, tokens[i + 3], tokens[i + 4]) || cmpAfterGa(n2, tokens[i + 3]))) || (n1.surface_form === 'を' && n2 && /^(選|えら|取|と[らりるれろっ]|好|この|重視|優先|採)/.test(n2.surface_form))) &&
         !(p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || ''))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
+      // 小説の文書では、動詞のあとの 方 も ホー（殺した方が・貰う方が・話す方が都合が好い。夏目漱石『それから』の点字）。
+      // いらっしゃる・なさる・お〜 などの敬語のあとと、方が多い・いない（人）は カタ
+      // （「裏門のところにいた方ですか」「話さない方だから」：方です・方だ は人。江戸川乱歩・山本周五郎の点字 カタ）
+      // （「まじめな方は」「御高名な方は」：形容動詞の な のあとは人）
+      if (litDoc() && !ppl && !(p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || '')) && !(n1 && /^(です|でし|だ|だっ|だろ|でしょ|な|なら)$/.test(n1.surface_form)) && p1.surface_form !== 'な' &&
+        !tokens.slice(Math.max(0, i - 4), i).some(x => /^(いらっしゃ|おっしゃ|なさ|下さ|くださ|おいで|お見え|お越し|見え)/.test(x.surface_form) || (x.pos === '接頭詞' && /^(お|ご|御)$/.test(x.surface_form)))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
       if (p1.pos === '動詞' && /^連用/.test(p1.conjugated_form || '')) return { surface: p1.surface_form + '方', kana: 'カタ', options: ['カタ', 'ホー'] };
       // 「二人のすわっている方へだんだん近づいて来る」「米の積んである方へ出かけて行く」「青年たちのいる方をのぞかせた」：動く向き・見る向きは ホー
       const mvAt = k => { while (tokens[k] && (tokens[k].pos === '副詞' || /^(も|と|まで|は)$/.test(tokens[k].surface_form))) k++; const x = tokens[k]; return !!(x && x.pos === '動詞' && /^(近づ|近寄|ちかづ|ちかよ|歩|走|駆け|行|い[かきくけこっ]$|来|き[たて]$|やって|出かけ|でかけ|向か|向い|向き|進ん|進む|戻|帰|逃げ|飛ん|寄っ|寄る|移っ|移る|廻っ|回っ|まわっ|曲が|まが|傾|転が|流れ)/.test(x.surface_form)); };
@@ -9463,6 +9477,8 @@
         (n1 && n1.surface_form === 'で' && n2 && n2.surface_form === 'は' && tokens[i + 3] && /^(ない|なかっ|なく|あり)/.test(tokens[i + 3].surface_form)) ||
         (n1 && n1.surface_form === 'で' && n2 && /^(ある|あっ|あり|す)$/.test(n2.surface_form) && /^(大き|小さ|高|低|多|少な|長|短|早|遅|近|遠|重|軽|広|狭|強|弱|新し|古|安|濃|薄|太|細|明る|暗|うるさ|深|浅|厚|硬|固|速|良|よ|い|うま|上手|下手|まし)い$/.test(p1.surface_form));
       if (cmp) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
+      // 小説の文書では 怖い方が先に立つ・肉の多い方だった も ホー（若い方・お〜 は人）
+      if (litDoc() && !/^(若い|わかい)$/.test(p1.surface_form) && !tokens.slice(Math.max(0, i - 3), i).some(x => x.pos === '接頭詞' && /^(お|ご|御)$/.test(x.surface_form))) return { surface: '方', kana: 'ホー', options: ['ホー', 'カタ'], brk: true };
       return { surface: '方', kana: 'カタ', options: ['カタ', 'ホー'], brk: true };
     }
     // 「実施した後に」「終わった後」：動詞・た のあとの「後」はアト（公式 222：105）

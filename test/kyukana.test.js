@@ -83,5 +83,13 @@ const { getTokenizer, engine: E } = require('./harness');
   // 辞書にある地名の1語のルビ（大分《だいぶん》）は、ほかの所（大分飲んだ → ダイブ）に広げない（夏目漱石『それから』の点字）
   { const doc = '両人は其所で大分飲んだ。\n大分《だいぶん》暖かい。'; const rm2 = E.collectRubyMap(doc); const ls = doc.split('\n').map(l => E.sumijiToKana(l, x => tk.tokenize(x), { rubyMap: rm2 }).kana);
     assert.ok(ls[0].includes('ダイブ ノンダ') && ls[1].startsWith('ダイブン'), ls.join(' / ')); n++; }
+  // 小説の文書（「〜」と話す行が多い）：の方・動詞のあとの方 は ホー（夏目漱石『それから』の点字）。方です・まじめな方・お知らせの文書の 方 は カタ のまま
+  { const talk = Array.from({ length: 12 }, (_, k) => '「そうかね」と彼は云った。' + k);
+    const doc = talk.concat(['午からは、会社の方に居る事はいるが', '殺した方が切腹をしなければならない。', 'まず怖い方が先に立つ。', '裏門のところにいた方ですか。', 'まじめな方はいない。']).join('\n');
+    const rm3 = E.collectRubyMap(doc); const rk3 = s => E.sumijiToKana(s, x => tk.tokenize(x), { rubyMap: rm3 }).kana;
+    for (const [s, want] of [['午からは、会社の方に居る事はいるが', 'カイシャノ ホーニ'], ['殺した方が切腹をしなければならない。', 'コロシタ ホーガ'], ['まず怖い方が先に立つ。', 'コワイ ホーガ'],
+      ['裏門のところにいた方ですか。', 'イタ カタデスカ'], ['まじめな方はいない。', 'マジメナ カタワ']]) { const got = rk3(s); assert.ok(got.includes(want), s + ' → ' + got); n++; }
+    const doc2 = ['会社の方に居る事はいるが', '障害のある方は窓口へ'].join('\n'); const rm4 = E.collectRubyMap(doc2);
+    assert.ok(!rm4.get('\u0003lit')); assert.ok(E.sumijiToKana('障害のある方は窓口へ', x => tk.tokenize(x), { rubyMap: rm4 }).kana.includes('アル カタワ')); n++; }
   console.log('kyukana: all passed (' + n + ')');
 })().catch(e => { console.error(e); process.exit(1); });
