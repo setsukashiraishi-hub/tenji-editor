@@ -854,6 +854,8 @@
       const wf = [];
       for (const m of t.matchAll(wfRe)) {
         if (!new RegExp(WT).test(m[0]) || !/[×÷＋＝=+]|[0-9０-９）)][ 　]*[－−]/.test(m[0])) continue;
+        // 注の印・曜日・会社の略などのカッコ（割合（注）＋1％・（株）＋…）は、ことばの式の項でない（国税庁の点字 ワリアイ※1 プラス 1％）
+        if (new RegExp(WT, 'g').test(m[0]) && m[0].match(new RegExp(WT, 'g')).some(w => /^[（(](?:注[0-9０-９]*|註|※|続|略|笑|株|有|財|社|祝|休|[月火水木金土日]|税込|税抜|仮称|予定|敬称略|予|案)[）)]$/.test(w))) continue;
         if (typeof tokenize !== 'function') continue;
         const raw = m[0].replace(/[ 　]/g, '').replace(new RegExp(WT, 'g'), w => '（' + toKatakana(symbolsToKana(w.slice(1, -1), tokenize, opts).kana.replace(/[ 　]/g, '')) + '）');
         wf.push({ start: m.index, end: m.index + m[0].length, raw });
@@ -1733,7 +1735,8 @@
       .replace(/([0-9０-９])[ 　]?([kMmG])[ΩΩ]/g, (m, d, p) => d + { k: 'キロ', M: 'メガ', m: 'ミリ', G: 'ギガ' }[p] + 'オーム').replace(/([0-9０-９])[ 　]?[ΩΩ]/g, '$1オーム').replace(/([0-9０-９])[ 　]?Å/g, '$1オングストローム').replace(/(^|[ 　])Å(?=[ 　、。,.）)]|$)/g, '$1オングストローム')
       .replace(/[µμ](?=(?:m|g|l|L|s|Sv|F|A|V|W|mol|Pa)(?![A-Za-z]))(m|g|l|L|s|Sv|F|A|V|W|mol|Pa)/g, (m, u) => 'マイクロ' + ({ m: 'メートル', g: 'グラム', l: 'リットル', L: 'リットル', s: 'ビョー', Sv: 'シーベルト', F: 'ファラド', A: 'アンペア', V: 'ボルト', W: 'ワット', mol: 'モル', Pa: 'パスカル' })[u]);
     // 数式：数字にはさまれた演算記号は記号のまま、ほかは読む
-    const D = '[0-9０-９）)]', N = '(?=[ 　]?[0-9０-９(（])';
+    // （閉じカッコは、中が数や文字の式のときだけ：（2＋3）＋4 は式、割合（注）＋1％ の ＋ は プラス）
+    const D = '(?:[0-9０-９]|(?<=[0-9０-９A-Za-z])[）)])', N = '(?=[ 　]?[0-9０-９(（])';
     const MATH = { __proto__: null, '＝': '\ue001', '+': '\ue002', '×': '\ue003', '÷': '\ue004', '−': '\ue005' };
     s = s.replace(new RegExp(`(${D})[ 　]?[=＝][ 　]?${N}`, 'g'), '$1\ue001')
       .replace(new RegExp(`(${D})[ 　]?[+＋][ 　]?${N}`, 'g'), '$1\ue002')
@@ -3031,6 +3034,14 @@
     // 点 A'・直線 l'・メッセージ m'（1字の文字のダッシュ）：日本語が続くときは式（A′ ⠰⠠⠁⠤）。英語のアポストロフィ（don't・I'm）は字が続くので除く
     { const PR = /(?<![A-Za-z0-9'’′])([A-Za-z])(['’′]{1,2}|″)(?=[ぁ-ゖァ-ヺ一-鿿々、。，．,)）」』 　]|$)/g; let mp;
       while ((mp = PR.exec(text))) if (!spans.some(sp => sp.start < mp.index + mp[0].length && mp.index < sp.end)) spans.push({ start: mp.index, end: mp.index + mp[0].length, raw: mp[1] + mp[2].replace(/['’]/g, '′') }); }
+    // 対になる開きカッコのない閉じカッコで始まる式（割合（注）＋1％ の「）＋1」）は、閉じカッコを式に入れない。残りが符号つきの数だけなら式にしない
+    for (let k = spans.length - 1; k >= 0; k--) {
+      const sp = spans[k], r = String(sp.raw);
+      if (!/^[）)]/.test(r) || sp.unit || sp.chem) continue;
+      const rest = r.replace(/^[）)][ 　]*/, '');
+      if (/^[+＋\-−－±]?[ 　]*[0-9]+(?:[.．][0-9]+)?$/.test(rest) || !rest) { spans.splice(k, 1); continue; }
+      sp.start += r.length - rest.length; sp.raw = rest;
+    }
     spans.sort((a, b) => a.start - b.start);
     // 式のすぐあとの単位（g = 9.8 m/s²・R = 8.31 J/(mol·K)・F = 2.0 N）は式の中の単位にする（単位を含む関係式。手引 第8章第4節）
     for (let k = 0; k + 1 < spans.length; k++) {
