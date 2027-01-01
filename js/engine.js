@@ -5910,6 +5910,12 @@
     }
     const res = [];
     for (let i = 0; i < tokens.length; i++) {
+      // 「障害者差別解消法って知っていますか」：名詞のあとの 法っ＋て（辞書は 法る ノットル）は、法律の 法（ホー）＋って（内閣府のリーフレットの点字 カイショーホーッテ）
+      if (tokens[i].basic_form === '法る' && tokens[i].surface_form === '法っ' && res.length && res[res.length - 1].pos === '名詞' && tokens[i + 1] && tokens[i + 1].surface_form === 'て') {
+        res.push({ ...tokens[i], surface_form: '法', basic_form: '法', pos: '名詞', pos_detail_1: '接尾', pos_detail_2: '一般', conjugated_type: '*', conjugated_form: '*', reading: 'ホウ', pronunciation: 'ホー' },
+          { ...tokens[i + 1], surface_form: 'って', basic_form: 'って', pos: '助詞', pos_detail_1: '格助詞', pos_detail_2: '連語', reading: 'ッテ', pronunciation: 'ッテ' });
+        i++; continue;
+      }
       // 「第３土曜はいーらサロン」：名詞のあとの はい（感動詞）＋ー は、助詞の は＋ー のついたひらがなの名前（ドヨーワ イーラ。静岡県 EYEサポートニュースの点字）
       if (tokens[i].surface_form === 'はい' && tokens[i].pos === '感動詞' && res.length && res[res.length - 1].pos === '名詞' && tokens[i + 1] && /^ー/.test(tokens[i + 1].surface_form || '')) {
         res.push({ ...tokens[i], surface_form: 'は', basic_form: 'は', pos: '助詞', pos_detail_1: '係助詞', pos_detail_2: '*', reading: 'ハ', pronunciation: 'ワ' });
