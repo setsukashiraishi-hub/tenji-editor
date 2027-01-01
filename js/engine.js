@@ -9351,7 +9351,9 @@
       }
       if (!fixed && !ctxCheck && !t.wd && !WORD_READ[surf] && !t.isNumber && r.kana && !r.eatNext && (FIX_W.size || FIX_N.size)) {
         const pv = tokens[i - 1], nx = tokens[i + 1];
-        if (!(pv && pv.isNumber) && !(nx && nx.isNumber)) {
+        // （中点でつないだ外国の人名のカタカナ（ケン・リュウ）は書いてあるとおり：動物の リュウ（竜）の直しを当てない。点字図書館の目録 ケン リュウ）
+        const kataName = /^[ァ-ヺー]+$/.test(surf) && pv && pv.surface_form === '・' && (!nx || /^(著|訳|編|作|絵|氏|さん|監修|ほか|他)$/.test(nx.surface_form) || /^[\s　、。，．）)」』]+$/.test(nx.surface_form));
+        if (!(pv && pv.isNumber) && !(nx && nx.isNumber) && !kataName) {
           const base = surf + '\t' + t.pos + '\t' + (t.pos_detail_1 || '') + '\t' + r.kana;
           const fw = FIX_W.get(base);
           let to = null;
