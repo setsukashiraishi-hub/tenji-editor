@@ -6082,6 +6082,21 @@
           continue;
         }
       }
+      // 「ボランティア養成について行っていない」：辞書が1語にした ついて行っ（付いて行く）が 〜に のあとなら、について（〜に関して）＋行っ に分ける。
+      // 前が 養成・支援・調査 のような事柄の語なら 行う（オコナッテ。全視情協の報告書の点字 ツイテ オコナッテ）、人や場所なら 行く（ツイテ イッタ）
+      { const T = tokens[i], pv = res[res.length - 1], pv2 = res[res.length - 2];
+        const m = T && T.pos === '動詞' && /^(ついて|付いて)(行|い)([かきくけこっ])$/.exec(T.surface_form || '');
+        if (m && pv && pv.surface_form === 'に' && pv.pos === '助詞') {
+          const act = !!(pv2 && pv2.pos === '名詞' && (pv2.pos_detail_1 === 'サ変接続' || /(事業|活動|取組|取り組み|業務|作業|講習|研修|調査|支援|養成|貸出|提供|製作|制作|点検|対応|相談|広報|募集|配布|運営)$/.test(pv2.surface_form)));
+          if (act) {
+            const stem = m[2] + m[3], vr = 'オコナ' + (m[3] === 'っ' ? 'ッ' : toKatakana(m[3] === 'か' ? 'わ' : m[3]));
+            // （について を 連語 から分けたときと同じ形：に ＋ ついて（動詞の部分。ニ ツイテ と区切る））
+            res.push({ surface_form: 'ついて', pos: '動詞', pos_detail_1: '自立', pos_detail_2: '*', reading: 'ツイテ', pronunciation: 'ツイテ', basic_form: 'ついて', fromRengo: true },
+              { ...T, surface_form: stem, basic_form: '行う', pos: '動詞', pos_detail_1: '自立', reading: vr, pronunciation: vr, keepRead: true });
+            continue;
+          }
+        }
+      }
       // 「だーいすき」「ほんとーに」「いーよ」：語の中に長音の印 ー を入れたひらがなの並びは、ー を除いた形（だいすき）をこのアプリが1語に読むなら、
       // ー のまま1語にする（ダーイスキ。辞書は だ＋ー＋いす＋き と切る）
       if (CUR_TOKENIZE && /^[ぁ-ゖ]{1,3}$/.test(tokens[i].surface_form || '') && tokens[i].pos !== '記号' && tokens[i + 1] && /^ー+$/.test(tokens[i + 1].surface_form) && tokens[i + 2] && /^[ぁ-ゖー]+$/.test(tokens[i + 2].surface_form)) {
@@ -7971,6 +7986,8 @@
       if (surf === '家中' && n1 && n1.surface_form === 'の' && /^(もの|者|士|面々|一同|若者|若侍|老臣|重臣|人々|武士|侍|奥女中)/.test(n2s)) return R('カチュー', 'イエジュー');
       // 「家中が力を合わせて」「家中の電灯」：うちじゅうの 家中 は イエジュー（藩の 家中 は カチュー）
       if (surf === '家中' && n1 && /^(が|の|を|に|で)$/.test(n1.surface_form) && !(p1 && p1.surface_form === 'の' && p2 && ((p2.surface_form === '家' && p2.pos_detail_1 === '接尾') || (/.家$/.test(p2.surface_form) && p2.surface_form.length >= 2 && p2.surface_form !== '自家' && p2.surface_form !== '実家' && p2.surface_form !== '一家'))) && !/(藩|家老|侍|武士|殿|城|大名|士|御家|主君|奉公|家臣|重臣|御用|浪人|老臣|主家|お家)/.test(tokens.slice(Math.max(0, i - 10), i + 8).map(x => x.surface_form).join(''))) return R('イエジュー', 'カチュー');
+      // 「総数 79,756内点字触読者数 24,415」「494,915内自館製作」：統計の表で、大きな数のすぐあとの 内＋名詞 は うち（そのうちの。全視情協の報告書の点字 9756 ウチ）
+      if (surf === '内' && t.reading === 'ナイ' && p1 && (p1.isNumber || p1.pos_detail_1 === '数') && /[0-9０-９]{3}$/.test(p1.surface_form) && n1 && n1.pos !== '助詞' && n1.pos !== '記号' && /^[一-鿿々ァ-ヺ]/.test(n1.surface_form)) return R('ウチ', 'ナイ', { brk: true });
       // 「奈良勲」「奈良　勲　編」：名字・地名のあとの1字の 勲 は名前の イサオ（日視連の点字図書目録 ナラ イサオ。勲一等・勲章 は クン）
       if (surf === '勲' && t.pos === '名詞' && t.reading === 'クン' && p1 && (p1.pos_detail_2 === '人名' || p1.pos_detail_2 === '地域') && !(n1 && /^[一二三四五六七八等位章記]/.test(n1.surface_form))) return R('イサオ', 'クン', { brk: true });
       // 「彼の人」「彼の二人」「彼の衆」：彼の＋人・衆 は かの・あの の意味（振り仮名注釈コーパス 彼の人 かの 17・あの 16：かれ 6、彼の衆 あの 7：かの 1）
@@ -8747,6 +8764,8 @@
       // 留まることを知らない トドマル（目に留まる は トマル）
       if (/^留ま/.test(surf) && /^トマ/.test(rd) && !(p1 && p1.surface_form === 'に' && p2 && /^(目|心|耳|気|お目|眼)$/.test(p2.surface_form))) return fix(/^トマ/, 'トドマ');
       // 行く・行う：近い格助詞が を なら オコナウ、に・へ・まで や、ないときは イク（先週行ってみた イッテ、店を手分けして行った オコナッタ）
+      // （prepareTokens で 行う と決めたもの（養成について行っていない）はそのまま）
+      if (t.keepRead && /^行/.test(surf)) return { surface: surf, kana: rd, options: [rd, rd.replace(/^オコナ(ッ)?/, 'イ$1')] };
       if (/^行[っかきくけこわ]/.test(surf) && /^(オコナ|イ)/.test(rd) && (t.basic_form === '行う' || t.basic_form === '行く')) {
         // 「142館（45.8％）行っていない」：かっこの閉じのすぐあとで、辞書が 行う と読んだものはそのまま（アンケートの答え。全視情協の報告書の点字）
         if (t.basic_form === '行う' && /^オコナ/.test(rd) && p1 && /^[）)]$/.test(p1.surface_form) && n1 && n1.surface_form === 'て') return { surface: surf, kana: rd, options: [rd, rd.replace(/^オコナ/, 'イ')] };
@@ -8754,6 +8773,8 @@
         for (let k = i - 1; k >= Math.max(0, i - 8); k--) {
           const x = tokens[k];
           if (/^[、。,.！？「」]$/.test(x.surface_form)) break;
+          // （「養成について行っていない」：について・に対して などの動詞の部分で止める。その前の に は 行く の行き先でない）
+          if (x.fromRengo && k === i - 1 && /^(ついて|対して|たいして|関して|かんして|おいて|於いて|よって|より|とって|向けて|むけて)$/.test(x.surface_form)) break;
           if (x.pos === '名詞' && !IKU_MOVE.test(x.surface_form) && (x.pos_detail_1 === 'サ変接続' || /(活動|運動|事業|作業|業務|取組|取り組み|行事|儀式|式典|祭り|会議|手術|治療|検査|試験|授業|講義|研修|訓練|工事|貸出|貸し出し|受付|受け付け|取扱い|取り扱い|取扱|手続き|手続|申込み|申し込み|申込|問合せ|問い合わせ|持ち込み|払い戻し|払戻し|引き渡し|聞き取り|立ち入り|貸付|貸し付け|割引|値引き|仕分け|振込|振り込み|切り替え|見直し|呼びかけ|呼び掛け|働きかけ|働き掛け|話し合い|打ち合わせ|打合せ|聞き取り調査|下見|見回り|見守り|炊き出し|読み聞かせ)$/.test(x.surface_form))) sahen = true;
           if (c === null && x.pos === '助詞' && /^(を|に|へ|まで|から|で|が)$/.test(x.surface_form) && x.pos_detail_1 !== '接続助詞' && !(x.surface_form === 'に' && tokens[k + 1] && k + 1 < i && /^(よる|より|よっ|よれ|対する|対し|関する|関し|おける|おい|つい|とっ|応じ|基づく|基づい|沿っ|沿う|わたる|わたっ|伴う|伴っ|際し|向け|かけ|まつわる|ともなう|ともなっ|当たっ|あたっ|あたり|当たり)$/.test(tokens[k + 1].surface_form))) { c = x.surface_form; ck = k; }
         }
@@ -9797,7 +9818,9 @@
         !(SPACING && SPACING.join && SPACING.join[r.kana + ' ' + (nt.pronunciation && nt.pronunciation !== '*' ? nt.pronunciation : (nt.reading || ''))]);
       // 接頭語が2つ重なるときも区切る（シン フクカイチョー、リョー フクイインチョー、ゼン シンカイイン：点訳ナビゲーター）
       // 「超現実的」「非人道的」：超・非・反・脱 のあとが 〜的 の語なら区切る（手引 第6章 チョー□ゲンジツテキ、ヒ□ジンドーテキ。点字データ ハン シャカイテキ 11：0、ヒ カガクテキ 8：0。超特急・非人情 は続ける）
-      const tekiPrefix = t.pos === '接頭詞' && /^(超|非|反|脱|没)$/.test(surf) && nt && nt.pos === '名詞' && (/的$/.test(nt.surface_form) || (nnt && nnt.surface_form === '的'));
+      // 「超ベテラン」「超かわいい」「超スピード」：超 のあとが3字以上のカタカナ語・ひらがなの形容詞や動詞なら区切る（全視情協の報告書の点字 チョー ベテラン。超特急・超高速 は続ける）
+      const tekiPrefix = t.pos === '接頭詞' && /^(超|非|反|脱|没)$/.test(surf) && nt && ((nt.pos === '名詞' && (/的$/.test(nt.surface_form) || (nnt && nnt.surface_form === '的'))) ||
+        (surf === '超' && (/^[ァ-ヺー]{3,}$/.test(nt.surface_form) || (/^(形容詞|動詞)$/.test(nt.pos) && /^[ぁ-ゖ]/.test(nt.surface_form)))));
       if (tekiPrefix) { ctx.forceBreak = true; ctx.prefixSep = true; }
       const joinPrefix = /^(新|前|両|全|総|元)$/.test(surf) && nt && ((nt.pos === '接頭詞' && /^(副|新|前|元|現|名|総|全|旧|両)$/.test(nt.surface_form) && nnt && nnt.pos === '名詞') || nt.isNumber || nt.pos_detail_1 === '数' || (nt.pos_detail_1 === '固有名詞' && surf !== '全' && nt.surface_form.length >= 2) || compoundAfter || (/^(前|元)$/.test(surf) && PREFIX_PERSON.test(nt.surface_form)));
       const sepPrefix = t.pos === '接頭詞' && ((SEP_PREFIX.has(surf) && !(surf === '旧' && nt && KYU_JOIN.test(nt.surface_form)) && !(surf === '現' && nt && GEN_JOIN.test(nt.surface_form)) && !(surf === '同' && nt && DOU_JOIN.test(nt.surface_form)) && !(surf === '要' && nt && /^(介護|支援|援護|注意|保護|治療|観察|精密|再検査|配慮|医療|看護)/.test(nt.surface_form))) || joinPrefix) && nt && (nt.pos === '名詞' || (joinPrefix && nt.pos === '接頭詞')) && (surf === '各' || joinPrefix || nt.isNumber || nt.pos_detail_1 === '固有名詞' || isLatinWord(nt.surface_form) || /^[一-鿿々](?:[一-鿿々]|[ヶヵ][一-鿿])/.test(nt.surface_form) || /^[ァ-ヺー]{3,}$/.test(nt.surface_form)) &&
