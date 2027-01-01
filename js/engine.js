@@ -6075,6 +6075,18 @@
           continue;
         }
       }
+      // 「だーいすき」「ほんとーに」「いーよ」：語の中に長音の印 ー を入れたひらがなの並びは、ー を除いた形（だいすき）をこのアプリが1語に読むなら、
+      // ー のまま1語にする（ダーイスキ。辞書は だ＋ー＋いす＋き と切る）
+      if (CUR_TOKENIZE && /^[ぁ-ゖ]{1,3}$/.test(tokens[i].surface_form || '') && tokens[i].pos !== '記号' && tokens[i + 1] && /^ー+$/.test(tokens[i + 1].surface_form) && tokens[i + 2] && /^[ぁ-ゖー]+$/.test(tokens[i + 2].surface_form)) {
+        let j = i, run = ''; while (tokens[j] && /^[ぁ-ゖー]+$/.test(tokens[j].surface_form) && run.length < 12) run += tokens[j++].surface_form;
+        const de = run.replace(/ー/g, '');
+        let dk = null; try { dk = tokensToKana(CUR_TOKENIZE(de).map(t => ({ ...t })), { tokenize: CUR_TOKENIZE }).kana; } catch (e) { dk = null; }
+        if (dk && de.length >= 3 && !/[\s　]/.test(dk) && /[ぁ-ゖ]ー+[ぁ-ゖ]/.test(run)) {
+          const rd = toKatakana(run);
+          res.push({ ...tokens[i], surface_form: run, basic_form: run, pos: '名詞', pos_detail_1: '一般', pos_detail_2: '*', conjugated_type: '*', conjugated_form: '*', reading: rd, pronunciation: rd, word_type: 'KNOWN', hiraLex: true });
+          i = j - 1; continue;
+        }
+      }
       // 「すげー」「まじかー」「かわいー」「すごーい」：ひらがなのあとの長音の印 ー は前の語に続ける（スゲー。スゲ ー と区切らない）
       if (tokens[i + 1] && /^ー+[ぁ-ゖ]{0,2}$/.test(tokens[i + 1].surface_form) && /[ぁ-ゖ]$/.test(tokens[i].surface_form || '') && tokens[i].pos !== '記号' &&
         !(tokens[i + 2] && /^ー/.test(tokens[i + 2].surface_form))) {
