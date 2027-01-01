@@ -1077,7 +1077,8 @@
         // （ひらがなだけの名前（もりうち　すみこ）は1語：モリウチ スミコ。とちぎの目録の点字 スガハラ ヒロクニ）
         const qs = p.split(NAME_GAP);
         const rs = qs.map((q, k) => {
-          if (/^[ぁ-ゖー]{2,4}$/.test(q) && !/^(さく|やく|ぶん|ほか)$/.test(q)) return { kana: toKatakana(q).replace(/([オコゴソゾトドノホボポモヨロョォウクグスズツヅヌフブプムユルュゥヴ])ウ/g, '$1ー'), unresolved: [], checks: [] };
+          // （名字　名前　著 の3つに分けたときの部分は8字まで1語：にかいどう・こうしろう。名前と 著 の2つのときは4字まで：いしいももこ は名字と名前）
+          if ((qs.length >= 3 ? /^[ぁ-ゖー]{2,8}$/ : /^[ぁ-ゖー]{2,4}$/).test(q) && !/^(さく|やく|ぶん|ほか)$/.test(q)) return { kana: toKatakana(q).replace(/([オコゴソゾトドノホボポモヨロョォウクグスズツヅヌフブプムユルュゥヴ])ウ/g, '$1ー'), unresolved: [], checks: [] };
           KNAME_NEXT = !!(qs[k + 1] && KNAME_AFTER.test(qs[k + 1]));
           try { return symbolsToKana(q, tokenize, opts); } finally { KNAME_NEXT = false; }
         });
